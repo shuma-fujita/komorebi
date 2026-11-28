@@ -1,3 +1,4 @@
+import {priorityDistanceSq,comparePriority,shouldReprioritize} from './map-priority.js?v=shared-distance-v1-20261129';
 import {inferBuildingLevelsFromTenants} from './map-tenant-levels.js?v=level-format-v1-20261124';
 import {matchLoveHotelBuildings,resolveLoveHotelColor,resolveLoveHotelFloorSpans} from '../objects/buildings/love-hotel/osm-adapter.js?v=brothel-floor5-20261119';
 import {paintLoveHotelWall} from '../objects/buildings/love-hotel/common.js?v=brothel-floor5-20261119';
@@ -24,25 +25,25 @@ function createFeatureWorkQueue(elements,xy,priorityX,priorityZ){
    minX=Math.min(minX,x);maxX=Math.max(maxX,x);
    minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
   }
-  const dx=(minX+maxX)/2-priorityX,dz=(minZ+maxZ)/2-priorityZ;
-  return {element,index,centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2,distanceSq:Number.isFinite(dx)&&Number.isFinite(dz)?dx*dx+dz*dz:Infinity};
- }).sort((a,b)=>a.distanceSq-b.distanceSq||a.index-b.index);
- const compare=(a,b)=>a.distanceSq-b.distanceSq||a.index-b.index;
+  const centerX=(minX+maxX)/2,centerZ=(minZ+maxZ)/2;
+  return {element,index,centerX,centerZ,distanceSq:priorityDistanceSq(centerX,centerZ,priorityX,priorityZ)};
+ }).sort(comparePriority);
+ const compare=comparePriority;
  const total=entries.length;
  let pending=entries,cursor=0,focusX=priorityX,focusZ=priorityZ;
  return {
   total,
   takeNext(){return cursor<pending.length?pending[cursor++]:null;},
   *reprioritize(x,z){
-   if(!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-focusX,z-focusZ)<50)return false;
+   if(!shouldReprioritize(focusX,focusZ,x,z))return false;
    focusX=x;focusZ=z;
    const remaining=pending.length-cursor;
    if(remaining<2)return false;
    let source=pending.slice(cursor),destination=new Array(remaining);
    // Do not change the active queue until the new order is fully prepared.
    for(let i=0;i<remaining;i++){
-    const entry=source[i],dx=entry.centerX-x,dz=entry.centerZ-z;
-    entry.distanceSq=Number.isFinite(dx)&&Number.isFinite(dz)?dx*dx+dz*dz:Infinity;
+    const entry=source[i];
+    entry.distanceSq=priorityDistanceSq(entry.centerX,entry.centerZ,x,z);
     if((i+1)%512===0)yield {type:'priority',phase:'distance'};
    }
    // Incremental stable mergesort: bounded work per yield (no 20k-item sort spike).
@@ -299,7 +300,8 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    if(candidateIds.length){
      const names=Object.fromEntries((logoBuildings.get(e.id)||[]).filter(store=>store.brand?.wikidataId&&store.name)
       .map(store=>[store.brand.wikidataId,store.name]));
-     genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:candidateIds,names});
+     genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:candidateIds,names,
+      centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2});
     }
    paintLogoBuilding(quad,buildingMesh,p,logoBuildings.get(e.id),tags,height,
     inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
