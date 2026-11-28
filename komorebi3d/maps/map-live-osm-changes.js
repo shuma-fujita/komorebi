@@ -157,7 +157,7 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
 // A successful remote logo and both renderer uploads are prerequisites.
 // Reuse the same one-building replacement path as OSM edits, without a tile rebuild.
 export function refreshGenericWikidataBuilding(world,id,ids,createMeshGeometry){
- if(!world?.ready||!world.sourceMap||!world.buildingSlices)return false;
+ if(!world?.sourceMap||!world.buildingSlices?.has(id))return false;
  const building=world.sourceMap.elements.find(e=>keyOf(e)===id);
  if(!building)return false;
  const enabled=new Set(ids);
