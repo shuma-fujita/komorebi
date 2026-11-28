@@ -776,9 +776,9 @@ import {mountLocalStorageManager} from "./local-storage-panel.js?v=auto-release-
 import {loadMap,TEST_TILE_ID} from "./maps/map-loader.js?v=auto-release-20261126";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
 import {recordConfirmedOsmTagChanges} from "./maps/osm-pending-changes.js?v=auto-release-20261126";
-import {patchLiveGeofabrikMap} from "./maps/map-live-osm-changes.js?v=toyoko-white-v2-20261128";
+import {patchLiveGeofabrikMap,refreshGenericWikidataBuilding} from "./maps/map-live-osm-changes.js?v=generic-async-swap-v1-20261129";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=auto-release-20261126";
-import {createMapBuildSteps} from "./maps/map-builder.js?v=commons-aspect-recovery-v1-20261129";
+import {createMapBuildSteps} from "./maps/map-builder.js?v=generic-async-swap-v1-20261129";
 import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129";
 import {matsudoCameraNear,MATSUDO_FAR_M} from "./maps/matsudo-camera-depth.js?v=adaptive-near-v2-20261124";
 import {drawConvenienceSign,drawConvenienceRoof,drawConvenienceWindows} from "./objects/buildings/convenience/common.js?v=convenience-dark-handles-v10-20261112";
@@ -1852,10 +1852,23 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
  const source=activeOsmEditors>0&&matsudoMaps.new?'new':screenConfigs[screen].map;
  const preview=activeOsmEditors>0&&editorBuildingPreview?(screen==='A'?editorBuildingPreview.before:editorBuildingPreview.after):null;
  const faces=preview?preview.texturedFaces:matsudoMaps[source]?.texturedFaces;
- if(!faces?.length&&!facadeTextureLayers[screen])return;
+ const hasPending=Object.values(matsudoMaps).some(world=>world?.genericPending?.size);
+ if(!faces?.length&&!hasPending&&!facadeTextureLayers[screen])return;
  if(!facadeTextureLayers[screen])
   facadeTextureLayers[screen]=createMapFacadeTextureLayer(renderer);
  facadeTextureLayers[screen].render(faces,snapshot.camera);
+ // Each renderer prepares remote textures independently, even for the other
+ // source's map. Geometry is swapped only after A and B can both draw it.
+ for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size)
+  for(const ids of world.genericPending.values())for(const id of ids)
+   facadeTextureLayers[screen].preloadGeneric(id);
+ for(const world of Object.values(matsudoMaps))if(world?.ready&&world.genericPending?.size){
+  for(const [key,ids] of world.genericPending){
+   if(!['A','B'].every(side=>facadeTextureLayers[side]&&ids.every(id=>facadeTextureLayers[side].preloadGeneric(id))))continue;
+   try{if(refreshGenericWikidataBuilding(world,key,ids,createMeshGeometry))world.genericPending.delete(key);}
+   catch(error){console.warn('Deferred Wikidata facade update failed:',key,error);world.genericPending.delete(key);}
+  }
+ }
 }
 function refreshMapFilenameIndicators(){
  for(const screen of ['A','B']){
@@ -1889,7 +1902,7 @@ function productRenderSnapshot(screen,frameId){
   const source=activeOsmEditors>0&&matsudoMaps.new?'new':screenConfigs[screen].map;
   const world=matsudoMaps[source];
   const objs=(world?.meshes||[]).flatMap((geometry,i)=>geometry?[{id:'matsudo:'+source+':'+i,geometry,position:[0,0,0],yaw:0,opacity:1,visible:true}]:[]);
-  if(source==='new')for(const [key,geometry] of world?.liveMeshes||[])
+  for(const [key,geometry] of world?.liveMeshes||[])
    objs.push({id:'matsudo:live:'+key,geometry,position:[0,0,0],yaw:0,opacity:1,visible:true});
   if(ghostIndex>=0)objs.push({id:'ghost-helicopter',geometry:engineMeshes[ghostIndex],position:[game.x,flightAltitude,game.z],yaw:game.angle,opacity:1,visible:true});
   // Only the flight view uses the adaptive near plane; both backends and
@@ -2107,8 +2120,8 @@ async function loadMatsudoMapInBackground(){
      halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,profile
     });
     const displayed={meshes:[],texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
-     sourceMap:source==='new'?map:null,tileFilename:map.tileFilename,
-     buildingSlices:new Map(),liveMeshes:new Map(),
+     sourceMap:map,tileFilename:map.tileFilename,
+     buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),
      ready:false,deferredEdits:new Map(),deferredReviewKeys:new Set()};
     matsudoMaps[source]=displayed;
     refreshMapFilenameIndicators();
@@ -2193,10 +2206,11 @@ async function loadMatsudoMapInBackground(){
        }));
       }
       displayed.texturedFaces.push(...(batch.texturedFaces||[]));
-      if(source==='new')for(const slice of batch.buildingSlices||[])
+      for(const slice of batch.buildingSlices||[])
        displayed.buildingSlices.set(slice.osmKey,{
         meshIndex:meshOffset+slice.meshIndex,start:slice.start,end:slice.end
        });
+      for(const candidate of batch.genericLogoCandidates||[])displayed.genericPending.set(candidate.osmKey,candidate.ids);
       quarterStats.meshCount+=batch.meshes.length;
       displayStats.meshTotal+=batch.meshes.length;
       quarterStats.meshMs+=performance.now()-meshStart;
