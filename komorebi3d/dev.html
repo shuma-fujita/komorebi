@@ -1868,7 +1868,13 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
    // visible renderer(s), never for a renderer whose frame is not running.
    const visibleSides=renderMode==='A'?['A']:renderMode==='B'?['B']:['A','B'];
    if(!visibleSides.every(side=>facadeTextureLayers[side]&&ids.every(id=>facadeTextureLayers[side].preloadGeneric(id))))continue;
-   try{if(refreshGenericWikidataBuilding(world,key,ids,createMeshGeometry))world.genericPending.delete(key);}
+   try{
+    if(!refreshGenericWikidataBuilding(world,key,ids,createMeshGeometry))
+     console.warn('Wikidata logo ready but no eligible sign facade:',key,ids);
+    // A completed image with no eligible floor/wall must retain the ordinary
+    // building, not rebuild the same geometry on every animation frame.
+    world.genericPending.delete(key);
+   }
    catch(error){console.warn('Deferred Wikidata facade update failed:',key,error);world.genericPending.delete(key);}
   }
  }
