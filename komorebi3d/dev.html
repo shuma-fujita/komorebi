@@ -778,7 +778,7 @@ import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=jso
 import {recordConfirmedOsmTagChanges} from "./maps/osm-pending-changes.js?v=auto-release-20261126";
 import {patchLiveGeofabrikMap,refreshGenericWikidataBuilding} from "./maps/map-live-osm-changes.js?v=generic-async-swap-name-v2-20261129";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=auto-release-20261126";
-import {createMapBuildSteps} from "./maps/map-builder.js?v=shared-distance-v1-20261129";
+import {createMapBuildSteps} from "./maps/map-builder.js?v=logo-level-skip-v1-20261129";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
 import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129";
 import {loadWikidataLogo} from "./maps/wikidata-logo.js?v=commons-edge-v1-20261128";
@@ -1855,11 +1855,11 @@ const asyncLogoBuildings=new Map();
 const asyncLogoNames=new Map();
 const asyncLogoFailed=new Map();
 const asyncLogoFetchStarted=new Map();
-function traceAsyncLogo(stage,id,detail=''){
+function traceAsyncLogo(stage,id,detail='',name=null){
  const now=performance.now();
  if(stage==='開始'&&!asyncLogoStarted.has(id))asyncLogoStarted.set(id,now);
  const elapsed=stage==='終了'&&asyncLogoStarted.has(id)?' / '+Math.round(now-asyncLogoStarted.get(id))+'ms':'';
- const displayName=asyncLogoNames.get(id);
+ const displayName=name??asyncLogoNames.get(id);
  const label=displayName?displayName+' ('+id+')':id;
  const line='['+new Date().toLocaleTimeString('ja-JP',{hour12:false})+'] '+stage+' '+label+elapsed+(detail?' / '+detail:'');
  asyncLogoLog.push(line);
@@ -2283,10 +2283,13 @@ async function loadMatsudoMapInBackground(){
         meshIndex:meshOffset+slice.meshIndex,start:slice.start,end:slice.end
        });
       for(const candidate of batch.genericLogoCandidates||[]){
+       const sourceKey=source+' '+candidate.osmKey;
+       for(const skipped of candidate.skipped||[])
+        traceAsyncLogo('取得スキップ',skipped.id,sourceKey+' / '+skipped.reason,skipped.name||null);
+       if(!candidate.ids.length)continue;
        displayed.genericPending.set(candidate.osmKey,candidate.ids);
        displayed.genericLogoPriority.centers.set(candidate.osmKey,{x:candidate.centerX,z:candidate.centerZ});
        displayed.genericLogoPriority.dirty=true;
-       const sourceKey=source+' '+candidate.osmKey;
        asyncLogoBuildings.set(sourceKey,performance.now());
        for(const id of candidate.ids){
         const name=candidate.names?.[id];
