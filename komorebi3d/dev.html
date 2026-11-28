@@ -778,7 +778,8 @@ import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=jso
 import {recordConfirmedOsmTagChanges} from "./maps/osm-pending-changes.js?v=auto-release-20261126";
 import {patchLiveGeofabrikMap,refreshGenericWikidataBuilding} from "./maps/map-live-osm-changes.js?v=generic-async-swap-name-v2-20261129";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=auto-release-20261126";
-import {createMapBuildSteps} from "./maps/map-builder.js?v=generic-async-swap-name-v2-20261129";
+import {createMapBuildSteps} from "./maps/map-builder.js?v=shared-distance-v1-20261129";
+import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
 import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129";
 import {loadWikidataLogo} from "./maps/wikidata-logo.js?v=commons-edge-v1-20261128";
 import {matsudoCameraNear,MATSUDO_FAR_M} from "./maps/matsudo-camera-depth.js?v=adaptive-near-v2-20261124";
@@ -1896,7 +1897,18 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
    facadeTextureLayers[screen].preloadGeneric(id);
  for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size){
   let swappedThisFrame=false;
-  for(const [key,pendingIds] of world.genericPending){
+  const priority=world.genericLogoPriority;
+  if(priority&&(!priority.order||priority.dirty||shouldReprioritize(priority.focusX,priority.focusZ,game.x,game.z))){
+   priority.focusX=game.x;priority.focusZ=game.z;
+   priority.order=[...world.genericPending.keys()].map((key,index)=>{
+    const center=priority.centers.get(key);
+    return {key,index,distanceSq:center?priorityDistanceSq(center.x,center.z,game.x,game.z):Infinity};
+   }).sort(comparePriority).map(item=>item.key);
+   priority.dirty=false;
+  }
+  for(const key of priority?.order||world.genericPending.keys()){
+   const pendingIds=world.genericPending.get(key);
+   if(!pendingIds)continue;
    if(swappedThisFrame)break;
    // The batch must have published the ordinary wall before its replacement.
    if(!world.buildingSlices?.has(key))continue;
@@ -2181,6 +2193,7 @@ async function loadMatsudoMapInBackground(){
     const displayed={meshes:[],texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
      sourceMap:map,tileFilename:map.tileFilename,
      buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),
+     genericLogoPriority:{centers:new Map(),focusX:game.x,focusZ:game.z,order:null,dirty:true},
      ready:false,deferredEdits:new Map(),deferredReviewKeys:new Set()};
     matsudoMaps[source]=displayed;
     refreshMapFilenameIndicators();
@@ -2271,6 +2284,8 @@ async function loadMatsudoMapInBackground(){
        });
       for(const candidate of batch.genericLogoCandidates||[]){
        displayed.genericPending.set(candidate.osmKey,candidate.ids);
+       displayed.genericLogoPriority.centers.set(candidate.osmKey,{x:candidate.centerX,z:candidate.centerZ});
+       displayed.genericLogoPriority.dirty=true;
        const sourceKey=source+' '+candidate.osmKey;
        asyncLogoBuildings.set(sourceKey,performance.now());
        for(const id of candidate.ids){
