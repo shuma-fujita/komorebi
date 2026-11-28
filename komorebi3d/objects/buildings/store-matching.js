@@ -36,9 +36,21 @@ export function matchStoreBuildings(elements,project,halfSize,identifyBrand){
  }
  const matched=new Map(),tolerance=BUILDING_POI_OUTSIDE_TOLERANCE_METRES;
  for(const element of elements){
-  if(element.type!=='node'||!Number.isFinite(element.lat)||!Number.isFinite(element.lon))continue;
   const brand=identifyBrand(element.tags);if(!brand)continue;
-  const point=project(element);
+  // OSM shops may be mapped as an area (way), not only as a node.
+  // Reuse the same smallest-containing-footprint ownership policy.
+  let point=null;
+  if(element.type==='node'&&Number.isFinite(element.lat)&&Number.isFinite(element.lon))
+   point=project(element);
+  else if(element.type==='way'&&Array.isArray(element.geometry)&&element.geometry.length>=3){
+   const coords=element.geometry.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
+   if(coords.length<3)continue;
+   const vertices=coords.length>3&&coords[0].lat===coords.at(-1).lat&&coords[0].lon===coords.at(-1).lon?coords.slice(0,-1):coords;
+   const projected=vertices.map(project);
+   point=[projected.reduce((sum,p)=>sum+p[0],0)/projected.length,
+    projected.reduce((sum,p)=>sum+p[1],0)/projected.length];
+  }
+  if(!point)continue;
   if(Math.abs(point[0])>halfSize||Math.abs(point[1])>halfSize)continue;
   let owner=null;
   for(const b of buildings){
