@@ -1851,13 +1851,16 @@ function disposeFacadeTextureLayer(screen){
 const asyncLogoLog=[];
 const asyncLogoStarted=new Map();
 const asyncLogoBuildings=new Map();
+const asyncLogoNames=new Map();
 const asyncLogoFailed=new Map();
 const asyncLogoFetchStarted=new Map();
 function traceAsyncLogo(stage,id,detail=''){
  const now=performance.now();
  if(stage==='開始'&&!asyncLogoStarted.has(id))asyncLogoStarted.set(id,now);
  const elapsed=stage==='終了'&&asyncLogoStarted.has(id)?' / '+Math.round(now-asyncLogoStarted.get(id))+'ms':'';
- const line='['+new Date().toLocaleTimeString('ja-JP',{hour12:false})+'] '+stage+' '+id+elapsed+(detail?' / '+detail:'');
+ const displayName=asyncLogoNames.get(id);
+ const label=displayName?displayName+' ('+id+')':id;
+ const line='['+new Date().toLocaleTimeString('ja-JP',{hour12:false})+'] '+stage+' '+label+elapsed+(detail?' / '+detail:'');
  asyncLogoLog.push(line);
  if(asyncLogoLog.length>160)asyncLogoLog.shift();
  const output=document.getElementById('async-logo-log');
@@ -1891,8 +1894,12 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
  for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size)
   for(const ids of world.genericPending.values())for(const id of ids)
    facadeTextureLayers[screen].preloadGeneric(id);
- for(const world of Object.values(matsudoMaps))if(world?.ready&&world.genericPending?.size){
+ for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size){
+  let swappedThisFrame=false;
   for(const [key,pendingIds] of world.genericPending){
+   if(swappedThisFrame)break;
+   // The batch must have published the ordinary wall before its replacement.
+   if(!world.buildingSlices?.has(key))continue;
    let ids=pendingIds;
    const sourceKey=(world===matsudoMaps.old?'old':'new')+' '+key;
    const started=asyncLogoBuildings.get(sourceKey);
@@ -1909,6 +1916,7 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
    if(!visibleSides.every(side=>facadeTextureLayers[side]&&ids.every(id=>facadeTextureLayers[side].preloadGeneric(id))))continue;
    try{
     const swapped=refreshGenericWikidataBuilding(world,key,ids,createMeshGeometry);
+    swappedThisFrame=true;
     for(const id of ids)traceAsyncLogo('終了',id,sourceKey+' / '+(swapped?'看板差し替え':'看板生成なし')+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
     if(!swapped)console.warn('Wikidata logo ready but no eligible sign facade:',key,ids);
     // A completed image with no eligible floor/wall must retain the ordinary
@@ -2266,6 +2274,8 @@ async function loadMatsudoMapInBackground(){
        const sourceKey=source+' '+candidate.osmKey;
        asyncLogoBuildings.set(sourceKey,performance.now());
        for(const id of candidate.ids){
+        const name=candidate.names?.[id];
+        if(name&&!asyncLogoNames.has(id))asyncLogoNames.set(id,name);
         traceAsyncLogo('開始',id,sourceKey);
         void loadWikidataLogo(id).catch(()=>{});
        }
