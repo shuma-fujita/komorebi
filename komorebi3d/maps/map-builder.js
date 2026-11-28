@@ -7,6 +7,7 @@ import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/convenience/const.j
 import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
 import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=shared-floor-20261126';
 import {matchLogoBuildings,paintLogoBuilding} from '../objects/buildings/logos/osm-adapter.js?v=commons-aspect-name-v2-20261129';
+import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=shared-floor-20261126';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
@@ -294,15 +295,25 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    // original wall intervals. The fallback solid color is still present even
    // while PNGs are loading or unavailable in the isolated editor preview.
    const paintedGroups=[];
-   // Image discovery must not depend on whether the floor can be painted.
-   // Existing level and facade rules still decide whether a sign is drawn.
-   const candidateIds=[...new Set((logoBuildings.get(e.id)||[]).map(s=>s.brand?.wikidataId).filter(Boolean))];
+   // Reuse the exact drawing floor policy before requesting remote images.
+   // A valid floor is necessary, though facade/occupancy checks can still reject a sign.
+   const logoStores=logoBuildings.get(e.id)||[];
+   const candidateIds=[...new Set(logoStores.map(s=>s.brand?.wikidataId).filter(Boolean))];
    if(candidateIds.length){
-     const names=Object.fromEntries((logoBuildings.get(e.id)||[]).filter(store=>store.brand?.wikidataId&&store.name)
+     const names=Object.fromEntries(logoStores.filter(store=>store.brand?.wikidataId&&store.name)
       .map(store=>[store.brand.wikidataId,store.name]));
-     genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:candidateIds,names,
+     const eligibleIds=[],skipped=[];
+     for(const id of candidateIds){
+      const brandId='wikidata:'+id;
+      if(resolveLogoLevels(logoStores,tags,height,inferredLevels,brandId).length){eligibleIds.push(id);continue;}
+      const matching=logoStores.filter(store=>store.brand?.id===brandId);
+      const reason=matching.every(store=>store.level===undefined||store.level===null||String(store.level).trim()==='')
+       ?'levelタグなし':'描画可能な階なし';
+      skipped.push({id,name:names[id]||'',reason});
+     }
+     genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:eligibleIds,names,skipped,
       centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2});
-    }
+   }
    paintLogoBuilding(quad,buildingMesh,p,logoBuildings.get(e.id),tags,height,
     inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
    building(buildingMesh,p,height,tint,convenienceSpans,frontEdge,tags,pinkSpans,foodSpans,blockedWalls,paintedGroups);
