@@ -2113,7 +2113,8 @@ async function loadMatsudoMapInBackground(){
  mapDebugLog.length=0;mapDebugSummary.length=0;addMapDebug('開始 / 旧2km(A)・新2km Geofabrik(B) / タイル '+TEST_TILE_ID);
  const onLog=line=>{if(isCurrentMatsudoMapRequest(token,controller))addMapDebug(line);};
  publishRuntimeStatus('map-source-status','🗺️ A/B地図 読み込み中');
- const facadeMetadataReady=prepareFacadeImageMetadata();
+ // Start metadata fetch immediately; never hold the map behind its timeout.
+ void prepareFacadeImageMetadata().catch(error=>console.warn('Facade metadata preparation failed:',error));
  try{
   for(const source of ['new','old']){
    if(!isCurrentMatsudoMapRequest(token,controller))return;
@@ -2121,7 +2122,8 @@ async function loadMatsudoMapInBackground(){
    try{
     onLog('取得開始 / '+name);
     const map=await loadMap({source,onLog,signal:controller.signal});
-    await facadeMetadataReady;
+    // Do not block map geometry on remote Commons metadata. Existing PNG
+    // fallbacks remain available while image dimensions load in parallel.
     if(!isCurrentMatsudoMapRequest(token,controller))return;
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
     const profile=createMapBuildProfiler();
