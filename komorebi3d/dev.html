@@ -1863,9 +1863,9 @@ function traceAsyncLogo(stage,id,detail=''){
  const label=displayName?displayName+' ('+id+')':id;
  const line='['+new Date().toLocaleTimeString('ja-JP',{hour12:false})+'] '+stage+' '+label+elapsed+(detail?' / '+detail:'');
  asyncLogoLog.push(line);
- if(asyncLogoLog.length>160)asyncLogoLog.shift();
+ // Keep the complete session log for copying; only the on-screen view is bounded.
  const output=document.getElementById('async-logo-log');
- if(output)output.textContent=asyncLogoLog.join('\n');
+ if(output)output.textContent=asyncLogoLog.slice(-160).join('\n');
 }
 document.getElementById('async-logo-log-copy')?.addEventListener('click',async()=>{
  const value=asyncLogoLog.join('\n')||'ログなし';
