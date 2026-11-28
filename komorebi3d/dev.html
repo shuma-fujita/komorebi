@@ -1892,14 +1892,16 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
   for(const ids of world.genericPending.values())for(const id of ids)
    facadeTextureLayers[screen].preloadGeneric(id);
  for(const world of Object.values(matsudoMaps))if(world?.ready&&world.genericPending?.size){
-  for(const [key,ids] of world.genericPending){
+  for(const [key,pendingIds] of world.genericPending){
+   let ids=pendingIds;
    const sourceKey=(world===matsudoMaps.old?'old':'new')+' '+key;
    const started=asyncLogoBuildings.get(sourceKey);
    const failed=ids.filter(id=>asyncLogoFailed.has(id));
    if(failed.length){
     for(const id of failed)traceAsyncLogo('終了',id,sourceKey+' / 取得失敗・通常壁維持 / '+asyncLogoFailed.get(id)+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
-    world.genericPending.delete(key);
-    continue;
+    ids=ids.filter(id=>!asyncLogoFailed.has(id));
+    if(!ids.length){world.genericPending.delete(key);continue;}
+    world.genericPending.set(key,ids);
    }
    // A and B may be displayed individually. Wait only for the currently
    // visible renderer(s), never for a renderer whose frame is not running.
