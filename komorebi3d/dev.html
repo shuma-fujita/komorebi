@@ -1857,10 +1857,10 @@ function traceAsyncLogo(stage,id,detail=''){
  asyncLogoLog.push(line);
  if(asyncLogoLog.length>160)asyncLogoLog.shift();
  const output=document.getElementById('async-logo-log');
- if(output)output.textContent=asyncLogoLog.join('\\n');
+ if(output)output.textContent=asyncLogoLog.join('\n');
 }
 document.getElementById('async-logo-log-copy')?.addEventListener('click',async()=>{
- const value=asyncLogoLog.join('\\n')||'ログなし';
+ const value=asyncLogoLog.join('\n')||'ログなし';
  try{await navigator.clipboard.writeText(value);}
  catch{const el=document.createElement('textarea');el.value=value;document.body.append(el);el.select();document.execCommand('copy');el.remove();}
 });
