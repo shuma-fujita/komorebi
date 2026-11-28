@@ -1850,8 +1850,10 @@ function disposeFacadeTextureLayer(screen){
  facadeTextureLayers[screen]=null;
 }
 const asyncLogoLog=[];
-// One building-level diagnostic per QID across old/new; never skip the actual rendering.
+// Report at most one skipped candidate and one drawable candidate per QID.
+// Skipping a building must never suppress the first actual image fetch and sign result.
 const asyncLogoReportedQids=new Map();
+const asyncLogoSkippedQids=new Set();
 const asyncLogoStarted=new Map();
 const asyncLogoBuildings=new Map();
 const asyncLogoNames=new Map();
@@ -2286,8 +2288,8 @@ async function loadMatsudoMapInBackground(){
        });
       for(const candidate of batch.genericLogoCandidates||[]){
        const sourceKey=source+' '+candidate.osmKey;
-       for(const skipped of candidate.skipped||[])if(!asyncLogoReportedQids.has(skipped.id)){
-        asyncLogoReportedQids.set(skipped.id,sourceKey);
+       for(const skipped of candidate.skipped||[])if(!asyncLogoSkippedQids.has(skipped.id)){
+        asyncLogoSkippedQids.add(skipped.id);
         traceAsyncLogo('取得スキップ',skipped.id,sourceKey+' / '+skipped.reason,skipped.name||null);
        }
        if(!candidate.ids.length)continue;
