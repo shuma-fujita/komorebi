@@ -1850,6 +1850,8 @@ function disposeFacadeTextureLayer(screen){
  facadeTextureLayers[screen]=null;
 }
 const asyncLogoLog=[];
+// One building-level diagnostic per QID across old/new; never skip the actual rendering.
+const asyncLogoReportedQids=new Map();
 const asyncLogoStarted=new Map();
 const asyncLogoBuildings=new Map();
 const asyncLogoNames=new Map();
@@ -1917,7 +1919,7 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
    const started=asyncLogoBuildings.get(sourceKey);
    const failed=ids.filter(id=>asyncLogoFailed.has(id));
    if(failed.length){
-    for(const id of failed)traceAsyncLogo('終了',id,sourceKey+' / 取得失敗・通常壁維持 / '+asyncLogoFailed.get(id)+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
+    for(const id of failed)if(asyncLogoReportedQids.get(id)===sourceKey)traceAsyncLogo('終了',id,sourceKey+' / 取得失敗・通常壁維持 / '+asyncLogoFailed.get(id)+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
     ids=ids.filter(id=>!asyncLogoFailed.has(id));
     if(!ids.length){world.genericPending.delete(key);continue;}
     world.genericPending.set(key,ids);
@@ -1929,7 +1931,7 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
    try{
     const swapped=refreshGenericWikidataBuilding(world,key,ids,createMeshGeometry);
     swappedThisFrame=true;
-    for(const id of ids)traceAsyncLogo('終了',id,sourceKey+' / '+(swapped?'看板差し替え':'看板生成なし')+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
+    for(const id of ids)if(asyncLogoReportedQids.get(id)===sourceKey)traceAsyncLogo('終了',id,sourceKey+' / '+(swapped?'看板差し替え':'看板生成なし')+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
     if(!swapped)console.warn('Wikidata logo ready but no eligible sign facade:',key,ids);
     // A completed image with no eligible floor/wall must retain the ordinary
     // building, not rebuild the same geometry on every animation frame.
@@ -2284,8 +2286,10 @@ async function loadMatsudoMapInBackground(){
        });
       for(const candidate of batch.genericLogoCandidates||[]){
        const sourceKey=source+' '+candidate.osmKey;
-       for(const skipped of candidate.skipped||[])
+       for(const skipped of candidate.skipped||[])if(!asyncLogoReportedQids.has(skipped.id)){
+        asyncLogoReportedQids.set(skipped.id,sourceKey);
         traceAsyncLogo('取得スキップ',skipped.id,sourceKey+' / '+skipped.reason,skipped.name||null);
+       }
        if(!candidate.ids.length)continue;
        displayed.genericPending.set(candidate.osmKey,candidate.ids);
        displayed.genericLogoPriority.centers.set(candidate.osmKey,{x:candidate.centerX,z:candidate.centerZ});
@@ -2294,7 +2298,10 @@ async function loadMatsudoMapInBackground(){
        for(const id of candidate.ids){
         const name=candidate.names?.[id];
         if(name&&!asyncLogoNames.has(id))asyncLogoNames.set(id,name);
-        traceAsyncLogo('開始',id,sourceKey);
+        if(!asyncLogoReportedQids.has(id)){
+         asyncLogoReportedQids.set(id,sourceKey);
+         traceAsyncLogo('開始',id,sourceKey);
+        }
         void loadWikidataLogo(id).catch(()=>{});
        }
       }
