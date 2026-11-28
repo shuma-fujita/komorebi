@@ -6,6 +6,7 @@ import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/convenience/const.j
 import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
 import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=shared-floor-20261126';
 import {matchLogoBuildings,paintLogoBuilding} from '../objects/buildings/logos/osm-adapter.js?v=commons-aspect-recovery-v1-20261129';
+import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=shared-floor-20261126';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
@@ -75,7 +76,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,profile=null}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,profile=null,enabledGenericLogos=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -159,6 +160,7 @@ function strip(m,points,width,t,y=.045){
 function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1],[x1,-.22,z0],t);}
  let buildings=palette.map(builder),roads=builder(),walks=builder(),rails=builder(),parkings=builder();
  let buildingSlices=[]; // Per-building spans inside existing grouped batch meshes.
+ let genericLogoCandidates=[]; // Defer only unknown-QID signage; normal walls remain.
  let texturedFaces=[]; // UV-mapped facade surfaces live outside the fixed Engine mesh contract.
  const floor=builder(),labels=[],mapFeatures=[],poiLabels=[];
  const facilityKeys=['shop','amenity','tourism','office','leisure','healthcare'];
@@ -180,14 +182,14 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
   const meshes=[...buildings,roads,walks,rails,parkings].filter(m=>m.positions.length>0);
   const batch={meshes,start:batchStart,end,labels:[...labels.slice(lastLabelIndex),...poiLabels.slice(lastPoiIndex)],mapFeatures:mapFeatures.slice(lastFeatureIndex),
    buildingSlices:buildingSlices.map(slice=>({osmKey:slice.osmKey,meshIndex:meshes.indexOf(slice.mesh),start:slice.start,end:slice.end})),
-   texturedFaces};
+   genericLogoCandidates,texturedFaces};
   if(meshes.length||batch.labels.length||batch.mapFeatures.length){
    displayBatches.push(batch);
    for(let i=batchStart;i<=end;i++)completedBatchByIndex[processedIndices[i]]=batch;
   }
   lastLabelIndex=labels.length;lastFeatureIndex=mapFeatures.length;lastPoiIndex=poiLabels.length;
   buildings=palette.map(builder);roads=builder();walks=builder();rails=builder();parkings=builder();
-  buildingSlices=[];texturedFaces=[];
+  buildingSlices=[];genericLogoCandidates=[];texturedFaces=[];
   batchStart=end+1;
   return batch;
  }
@@ -292,8 +294,11 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    // original wall intervals. The fallback solid color is still present even
    // while PNGs are loading or unavailable in the isolated editor preview.
    const paintedGroups=[];
+   const candidateIds=[...new Set((logoBuildings.get(e.id)||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&
+    resolveLogoLevels(logoBuildings.get(e.id),tags,height,inferredLevels,'wikidata:'+id).length))];
+   if(candidateIds.length)genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:candidateIds});
    paintLogoBuilding(quad,buildingMesh,p,logoBuildings.get(e.id),tags,height,
-    inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment);
+    inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
    building(buildingMesh,p,height,tint,convenienceSpans,frontEdge,tags,pinkSpans,foodSpans,blockedWalls,paintedGroups);
    buildingSlices.push({osmKey:e.type+'/'+e.id,mesh:buildingMesh,start:buildingStart,end:buildingMesh.positions.length});
    {const feature={type:'building',points:p,height,area,osmType:e.type,osmId:e.id,osmVersion:e.version??null,tags:{...tags},bounds:[minX,maxX,minZ,maxZ]};
