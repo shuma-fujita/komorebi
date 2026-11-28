@@ -1865,7 +1865,7 @@ function traceAsyncLogo(stage,id,detail='',name=null){
  asyncLogoLog.push(line);
  // Append only the new line: keep every entry visible without rebuilding the full log.
  const output=document.getElementById('async-logo-log');
- if(output)output.append(document.createTextNode((output.textContent?'\n':'')+line));
+ if(output)output.append(document.createTextNode((output.hasChildNodes()?'\n':'')+line));
 }
 document.getElementById('async-logo-log-copy')?.addEventListener('click',async()=>{
  const value=asyncLogoLog.join('\n')||'ログなし';
