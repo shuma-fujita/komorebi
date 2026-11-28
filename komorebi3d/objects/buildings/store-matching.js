@@ -63,7 +63,8 @@ export function matchStoreBuildings(elements,project,halfSize,identifyBrand){
   }
   if(!owner)continue;
   if(!matched.has(owner.id))matched.set(owner.id,[]);
-  matched.get(owner.id).push({brand,level:element.tags?.level,wikidata:element.tags?.['brand:wikidata']});
+  matched.get(owner.id).push({brand,level:element.tags?.level,wikidata:element.tags?.['brand:wikidata'],
+   name:String(element.tags?.['name:ja']||element.tags?.name||element.tags?.['brand:ja']||element.tags?.brand||'').trim()});
  }
  return matched;
 }
