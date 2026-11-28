@@ -296,7 +296,11 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    // Image discovery must not depend on whether the floor can be painted.
    // Existing level and facade rules still decide whether a sign is drawn.
    const candidateIds=[...new Set((logoBuildings.get(e.id)||[]).map(s=>s.brand?.wikidataId).filter(Boolean))];
-   if(candidateIds.length)genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:candidateIds});
+   if(candidateIds.length){
+     const names=Object.fromEntries((logoBuildings.get(e.id)||[]).filter(store=>store.brand?.wikidataId&&store.name)
+      .map(store=>[store.brand.wikidataId,store.name]));
+     genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:candidateIds,names});
+    }
    paintLogoBuilding(quad,buildingMesh,p,logoBuildings.get(e.id),tags,height,
     inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
    building(buildingMesh,p,height,tint,convenienceSpans,frontEdge,tags,pinkSpans,foodSpans,blockedWalls,paintedGroups);
