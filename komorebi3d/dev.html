@@ -1858,13 +1858,16 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
   facadeTextureLayers[screen]=createMapFacadeTextureLayer(renderer);
  facadeTextureLayers[screen].render(faces,snapshot.camera);
  // Each renderer prepares remote textures independently, even for the other
- // source's map. Geometry is swapped only after A and B can both draw it.
+ // source's map. A hidden renderer must not block the visible one.
  for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size)
   for(const ids of world.genericPending.values())for(const id of ids)
    facadeTextureLayers[screen].preloadGeneric(id);
  for(const world of Object.values(matsudoMaps))if(world?.ready&&world.genericPending?.size){
   for(const [key,ids] of world.genericPending){
-   if(!['A','B'].every(side=>facadeTextureLayers[side]&&ids.every(id=>facadeTextureLayers[side].preloadGeneric(id))))continue;
+   // A and B may be displayed individually. Wait only for the currently
+   // visible renderer(s), never for a renderer whose frame is not running.
+   const visibleSides=renderMode==='A'?['A']:renderMode==='B'?['B']:['A','B'];
+   if(!visibleSides.every(side=>facadeTextureLayers[side]&&ids.every(id=>facadeTextureLayers[side].preloadGeneric(id))))continue;
    try{if(refreshGenericWikidataBuilding(world,key,ids,createMeshGeometry))world.genericPending.delete(key);}
    catch(error){console.warn('Deferred Wikidata facade update failed:',key,error);world.genericPending.delete(key);}
   }
