@@ -38,9 +38,9 @@ export function contiguousLogoGroups(spans){
  }
  return groups;
 }
-export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredLevels,texturedFaces,ownerKey,occupied=[],entranceEdgeIndex=null,blockedWalls=null,logoWallIndices=null,paintedGroups=null,facadeAssessment=null){
+export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredLevels,texturedFaces,ownerKey,occupied=[],entranceEdgeIndex=null,blockedWalls=null,logoWallIndices=null,paintedGroups=null,facadeAssessment=null,enabledGenericLogos=null){
  let count=0;
- const genericIds=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(Boolean))];
+ const genericIds=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&enabledGenericLogos?.has(id)))];
  const entries=[...LOGO_BRANDS,...genericIds.map(id=>({
   brand:{id:'wikidata:'+id},
   paint:(quad,mesh,polygon,options={})=>paintImageFacade(quad,mesh,polygon,{
