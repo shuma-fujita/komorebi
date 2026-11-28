@@ -6,7 +6,6 @@ import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/convenience/const.j
 import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
 import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=shared-floor-20261126';
 import {matchLogoBuildings,paintLogoBuilding} from '../objects/buildings/logos/osm-adapter.js?v=commons-aspect-recovery-v1-20261129';
-import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=shared-floor-20261126';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
@@ -294,8 +293,9 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    // original wall intervals. The fallback solid color is still present even
    // while PNGs are loading or unavailable in the isolated editor preview.
    const paintedGroups=[];
-   const candidateIds=[...new Set((logoBuildings.get(e.id)||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&
-    resolveLogoLevels(logoBuildings.get(e.id),tags,height,inferredLevels,'wikidata:'+id).length))];
+   // Image discovery must not depend on whether the floor can be painted.
+   // Existing level and facade rules still decide whether a sign is drawn.
+   const candidateIds=[...new Set((logoBuildings.get(e.id)||[]).map(s=>s.brand?.wikidataId).filter(Boolean))];
    if(candidateIds.length)genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:candidateIds});
    paintLogoBuilding(quad,buildingMesh,p,logoBuildings.get(e.id),tags,height,
     inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
