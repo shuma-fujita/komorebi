@@ -163,7 +163,7 @@ export function refreshGenericWikidataBuilding(world,id,ids,createMeshGeometry){
  const enabled=new Set(ids);
  const origin=tileCenterWgs84(world.sourceMap.tile);
  const replacement=rebuildOne(world.sourceMap,building,origin,enabled);
- if(!replacement.data?.positions.length)return false;
+ if(!replacement.data?.positions.length||!replacement.texturedFaces.some(face=>ids.some(qid=>face.texture==='wikidata:'+qid)))return false;
  const geometry=createMeshGeometry({id:'matsudo:generic-logo:'+id+':'+ ++revision,...replacement.data});
  removeOriginalTriangles(world,id,createMeshGeometry);
  world.liveMeshes.set(id,geometry);
