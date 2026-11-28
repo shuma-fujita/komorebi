@@ -422,7 +422,8 @@ export function createMapFacadeTextureLayer(renderer){
     // successfully. Fill the square texture in that case: UV geometry restores
     // the original proportions. Otherwise preserve the old contain fallback.
     const remoteAspect=remote.naturalWidth/remote.naturalHeight;
-    const actualAspect=resource.geometryAspect;
+    if(name.startsWith('wikidata:'))imageAspectRatios.set(name,remoteAspect);
+    const actualAspect=resource.geometryAspect??(name.startsWith('wikidata:')?remoteAspect:null);
     const geometryMatchesCommons=Number.isFinite(actualAspect)&&actualAspect>0&&
      Math.abs(actualAspect/remoteAspect-1)<.01;
     const scale=Math.min(width/sw,height/sh);
@@ -503,6 +504,15 @@ export function createMapFacadeTextureLayer(renderer){
   get state(){return disposed?'disposed':
    [...resources.values()].some(r=>r.ready)?'ready':
    [...resources.values()].some(r=>r.failed)?'failed':'loading';},
+  // Start remote work without rendering placeholder geometry. A fully uploaded
+  // image is required before replacing an ordinary building wall.
+  preloadGeneric(id){
+   if(disposed)return false;
+   const name=registerWikidataFacade(id);
+   const resource=ensureResource(name,null);
+   resource.activate?.();
+   return Boolean(resource.ready&&resource.dynamicReady);
+  },
   render(faces,camera){
    if(disposed)return;
    const all=Array.isArray(faces)?faces.filter(isFace):[];
