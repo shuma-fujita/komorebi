@@ -1,6 +1,6 @@
 // Scene-only update for successfully saved production OSM tags.
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
-import {buildMap} from './map-builder.js?v=toyoko-white-v2-20261128';
+import {buildMap} from './map-builder.js?v=generic-async-swap-v1-20261129';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from './map-occupants.js?v=shared-outside-1m-20261119';
 const facilities=['shop','amenity','tourism','office','leisure','healthcare'];
@@ -52,8 +52,8 @@ function localContext(map,raw,origin){
  }
  return {tile:map.tile,elements};
 }
-function rebuildOne(map,building,origin){
- const result=buildMap(localContext(map,building,origin),{halfSize:1000});
+function rebuildOne(map,building,origin,enabledGenericLogos=null){
+ const result=buildMap(localContext(map,building,origin),{halfSize:1000,enabledGenericLogos});
  const id=keyOf(building);
  const texturedFaces=result.texturedFaces.filter(face=>face.ownerKey===id);
  const feature=result.mapFeatures.find(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id)||null;
@@ -130,7 +130,7 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
  for(const id of affected){
   const building=map.elements.find(e=>keyOf(e)===id);
   if(!building)continue;
-  const replacement=rebuildOne(map,building,origin);
+  const replacement=rebuildOne(map,building,origin,world.genericReady?.get(id));
   const geometry=replacement.data?.positions.length?createMeshGeometry({
    id:'matsudo:live:'+id+':'+ ++revision,...replacement.data
   }):null;
@@ -152,4 +152,22 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
  }
  if(source.type==='node')updatePoiLabel(world,source,origin);
  return {applied:true,rebuiltBuildings:affected.size};
+}
+
+// A successful remote logo and both renderer uploads are prerequisites.
+// Reuse the same one-building replacement path as OSM edits, without a tile rebuild.
+export function refreshGenericWikidataBuilding(world,id,ids,createMeshGeometry){
+ if(!world?.ready||!world.sourceMap||!world.buildingSlices)return false;
+ const building=world.sourceMap.elements.find(e=>keyOf(e)===id);
+ if(!building)return false;
+ const enabled=new Set(ids);
+ const origin=tileCenterWgs84(world.sourceMap.tile);
+ const replacement=rebuildOne(world.sourceMap,building,origin,enabled);
+ if(!replacement.data?.positions.length)return false;
+ const geometry=createMeshGeometry({id:'matsudo:generic-logo:'+id+':'+ ++revision,...replacement.data});
+ removeOriginalTriangles(world,id,createMeshGeometry);
+ world.liveMeshes.set(id,geometry);
+ world.texturedFaces=world.texturedFaces.filter(face=>face.ownerKey!==id).concat(replacement.texturedFaces);
+ world.genericReady.set(id,enabled);
+ return true;
 }
