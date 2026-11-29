@@ -1,3 +1,4 @@
+import {isIgnoredWikidataLogo} from '../objects/buildings/logos/wikidata-logo-ignore.js';
 // Runtime-only Wikimedia logo resolver. One request and decoded image per Wikidata entity.
 // Fail closed: the caller retains its bundled PNG on network/CORS/metadata errors.
 // Report runtime stages without coupling the resolver to a panel or renderer.
@@ -129,6 +130,8 @@ function loadImage(url){
 }
 export function loadWikidataLogo(id){
  if(!/^Q[1-9]\d*$/.test(id))return Promise.reject(Error('Invalid Wikidata id'));
+ // Enforce the same exclusion at the network boundary, including future callers.
+ if(isIgnoredWikidataLogo(id))return Promise.reject(Error('Wikidata logo ignored: '+id));
  if(!pending.has(id))pending.set(id,(async()=>{
   reportWikidataLogoStage(id,'wikidata','loading');
   const api='https://www.wikidata.org/w/api.php?origin=*&format=json&action=wbgetentities&props=claims&ids='+encodeURIComponent(id);
