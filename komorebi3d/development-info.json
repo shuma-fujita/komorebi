@@ -2,5 +2,5 @@
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
   "matsudo": "ロゴ共通識別でbrand:wikidataを必須化し、店舗名だけでは看板ロゴを出さない",
-  "common": "GitHub Actionsの実行一覧・失敗ジョブログを自力取得する手順を開発ルールに記録"
+  "common": "モックに6種類目のChappy Devkitパネルを追加し、Logo Labを選択時だけ読み込む構成にした。"
 }
