@@ -3,7 +3,7 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
-const WIKIDATA_BRANDS=Object.freeze({wikidataQ38076:'Q38076',lawson:'Q1557223',misterDonut:'Q1065819',yoshinoya:'Q776272',familymart:'Q1191685',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
+const WIKIDATA_BRANDS=Object.freeze({wikidataQ38076:'Q38076',lawson:'Q1557223',misterDonut:'Q1065819',yoshinoya:'Q776272',familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
 const dynamicWikidataIds=new Map();
 export function registerWikidataFacade(id){
  if(!/^Q[1-9]\d*$/.test(id))throw Error('Invalid Wikidata logo id');
@@ -15,6 +15,7 @@ const wikidataForTexture=name=>WIKIDATA_BRANDS[name]??dynamicWikidataIds.get(nam
 const hasFacadeTexture=name=>Object.hasOwn(TEXTURE_URLS,name)||dynamicWikidataIds.has(name);
 const TEXTURE_URLS=Object.freeze({
  familymart:null,
+ ministop:null,
  sukiya:null,
  nitori:null,
  yamadaDenki:null,
