@@ -60,6 +60,31 @@ const TEXTURE_URLS=Object.freeze({
  });
  const imageAspectRatios=new Map(Object.entries(COMMONS_ASPECT_FALLBACKS));
  const familymartPalette={green:0x00a76f,blue:0x1687bf};
+ const ministopPalette={yellow:0xffd900,blue:0x0875da};
+ export function getMinistopFacadePalette(){return {...ministopPalette};}
+ // Match fascia colors to dominant opaque colors in the Commons logo.
+ function sampleMinistopPalette(image){
+  try{
+   const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return;
+   ctx.drawImage(image,0,0);
+   const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+   const bins={yellow:new Map(),blue:new Map()};
+   for(let i=0;i<data.length;i+=4){
+    const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
+    if(a<220)continue;
+    const category=r>135&&g>105&&b<Math.min(r,g)*.72?'yellow':
+     b>90&&b>r*1.35&&b>g*1.15?'blue':null;
+    if(!category)continue;
+    const color=((r>>3)<<19)|((g>>3)<<11)|((b>>3)<<3);
+    bins[category].set(color,(bins[category].get(color)||0)+1);
+   }
+   for(const name of ['yellow','blue']){
+    const best=[...bins[name]].sort((a,b)=>b[1]-a[1])[0];
+    if(best)ministopPalette[name]=best[0];
+   }
+  }catch{/* Keep legacy colors if Commons pixels are unavailable. */}
+ }
  export function getFamilymartFacadePalette(){return {...familymartPalette};}
  // Sample the original Commons pixels, not guessed CSS colors.
  function sampleFamilymartPalette(image){
@@ -116,6 +141,7 @@ const TEXTURE_URLS=Object.freeze({
      ]);
      if(remote.naturalWidth>0&&remote.naturalHeight>0){
       if(name==='familymart')sampleFamilymartPalette(remote);
+      if(name==='ministop')sampleMinistopPalette(remote);
       imageAspectRatios.set(name,remote.naturalWidth/remote.naturalHeight);
       return;
      }
