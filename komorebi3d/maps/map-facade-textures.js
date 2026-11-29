@@ -10,11 +10,12 @@ const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q4674469:{reverse:true}, // Acom
  Q244457:{reverse:true}, // Subway
  Q893011:{background:0xee7a00}, // Book Off
- Q2882956:{reverse:true,preserveColors:[0xe60033]} // Mizuho Bank
+ Q2882956:{reverse:true} // Mizuho Bank
 });
-// Swap the background and lettering colors in a Commons image. Each column
-// finds its own lettering color, so two-color wordmarks switch at their boundary.
-function reverseCommonsColors(image,preserveColors=[]){
+// Swap the background and dominant lettering colors. Only colors with
+// substantial foreground coverage qualify; small accents retain their colors.
+// Each column chooses its dominant eligible color for multicolor wordmarks.
+function reverseCommonsColors(image){
  const w=image.naturalWidth,h=image.naturalHeight;
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
@@ -26,30 +27,47 @@ function reverseCommonsColors(image,preserveColors=[]){
  const background=opaque.length>=3
   ?[0,1,2].map(c=>Math.round(opaque.reduce((sum,p)=>sum+p[c],0)/opaque.length))
   :[255,255,255];
- const distance=(p)=>Math.sqrt([0,1,2].reduce((sum,c)=>sum+(p[c]-background[c])**2,0));
- // Accent colors are excluded from lettering detection and kept unchanged.
- const preserved=p=>preserveColors.some(color=>
-  ((p[0]-((color>>16)&255))**2+(p[1]-((color>>8)&255))**2+(p[2]-(color&255))**2)<100**2);
+ const distance=(p,q)=>Math.sqrt([0,1,2].reduce((sum,c)=>sum+(p[c]-q[c])**2,0));
+ const step=Math.max(1,Math.floor(Math.max(w,h)/512));
+ const bins=new Map();let foreground=0;
+ const key=p=>((p[0]>>5)<<6)|((p[1]>>5)<<3)|(p[2]>>5);
+ for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
+  const p=read(x,y);
+  if(p[3]<224||distance(p,background)<55)continue;
+  const k=key(p),bin=bins.get(k)||{count:0,sum:[0,0,0]};
+  bin.count++;for(let c=0;c<3;c++)bin.sum[c]+=p[c];
+  bins.set(k,bin);foreground++;
+ }
+ if(!foreground)return null;
+ const ranked=[...bins.values()].sort((a,b)=>b.count-a.count);
+ const eligible=ranked.filter(bin=>bin.count>=foreground*.08).slice(0,4);
+ if(!eligible.length)eligible.push(ranked[0]);
+ const colors=eligible.map(bin=>bin.sum.map(sum=>Math.round(sum/bin.count)));
  const columns=new Array(w).fill(null);
  for(let x=0;x<w;x++){
-  let count=0,sum=[0,0,0];
+  const votes=new Array(colors.length).fill(0);
   for(let y=0;y<h;y+=Math.max(1,Math.floor(h/256))){
    const p=read(x,y);
-   if(p[3]<96||distance(p)<55||preserved(p))continue;
-   for(let c=0;c<3;c++)sum[c]+=p[c];count++;
+   if(p[3]<160||distance(p,background)<55)continue;
+   let nearest=0;
+   for(let k=1;k<colors.length;k++)if(distance(p,colors[k])<distance(p,colors[nearest]))nearest=k;
+   if(distance(p,colors[nearest])<75)votes[nearest]++;
   }
-  if(count)columns[x]=sum.map(v=>Math.round(v/count));
+  const count=Math.max(...votes);
+  if(count)columns[x]=colors[votes.indexOf(count)];
  }
  const populated=columns.map((v,i)=>v===null?-1:i).filter(i=>i>=0);
  if(!populated.length)return null;
  for(let x=0;x<w;x++)if(columns[x]===null){
-  const nearest=populated.reduce((a,b)=>Math.abs(a-x)<=Math.abs(b-x)?a:b);
+  let nearest=populated[0];
+  for(const i of populated)if(Math.abs(i-x)<Math.abs(nearest-x))nearest=i;
   columns[x]=columns[nearest];
  }
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=(y*w+x)*4,letter=columns[x],alpha=data[i+3]/255;
-  if(preserved([data[i],data[i+1],data[i+2]]))continue;
   const original=[0,1,2].map(c=>data[i+c]*alpha+background[c]*(1-alpha));
+  // Pixels outside both swapped color families are accent details.
+  if(distance(original,background)>55&&distance(original,letter)>75)continue;
   for(let c=0;c<3;c++)data[i+c]=Math.max(0,Math.min(255,Math.round(background[c]+letter[c]-original[c])));
   data[i+3]=255;
  }
@@ -539,7 +557,7 @@ export function createMapFacadeTextureLayer(renderer){
      ' / 配置 '+w.toFixed(1)+'×'+h.toFixed(1)+'px / キャンバス '+width+'×'+height+'px'+
      ' / 追加余白 '+(padding*100)+'% / UV実形状比率 '+(actualAspect||0).toFixed(2)+' / '+(geometryMatchesCommons?'全面配置':'従来配置（比率不一致）'));
     const signOverride=WIKIDATA_SIGN_OVERRIDES[wikidataId];
-    const reverse=signOverride?.reverse?reverseCommonsColors(remote,signOverride.preserveColors):null;
+    const reverse=signOverride?.reverse?reverseCommonsColors(remote):null;
     ctx.drawImage(reverse?.image??remote,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
      resource.commonsCornerColor=WIKIDATA_SIGN_OVERRIDES[wikidataId]?.background??reverse?.background??corners.color;
