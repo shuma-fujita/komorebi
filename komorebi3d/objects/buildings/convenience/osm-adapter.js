@@ -128,7 +128,7 @@ function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blo
  // Keep the legacy storefront colors, glass and fascia, but replace only
  // MINISTOP's hand-drawn emblem/letters with its Commons P154 texture.
  const wikiLogo=brand.id==='ministop'&&entrance&&Array.isArray(texturedFaces);
- const sign=wikiLogo?{...brand.sign,label:'',logo:{background:brand.sign.logo.background}}:brand.sign;
+ const sign=wikiLogo?{...brand.sign,label:'',logo:{background:brand.sign.logo.background,quads:[]}}:brand.sign;
  paintConvenienceSign(rect,(p0,p1,p2,p3,t)=>quad(mesh,p0,p1,p2,p3,t),
    point,sign,{length,bottom:signBottom,top,entrance});
  if(wikiLogo){
