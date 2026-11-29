@@ -132,7 +132,9 @@ function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blo
  const colors=wikiFacade?getMinistopFacadePalette():null;
  const sign=wikiFacade?{...brand.sign,label:'',bands:brand.sign.bands.map(band=>({
   ...band,color:band.color===0xffd900?colors.yellow:band.color===0x0875da?colors.blue:band.color
- })),logo:{background:colors.yellow,quads:[],entranceBands:true}}:brand.sign;
+ })),logo:{background:0xffffff,quads:[],entranceBands:true,
+  entranceBandGap:Math.min(length*.8,entranceLogoSize(length,top-signBottom,
+   getFacadeImageAspectRatio('ministop',3.2),{fit:true}).width+(top-signBottom)*.22)}}:brand.sign;
  // The legacy building mesh is lit, while Commons logos are rendered unlit.
  // Render the yellow/blue strips as unlit solid facade surfaces too, using
  // exactly the palette sampled from the Commons logo. Preserve the legacy
@@ -140,7 +142,7 @@ function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blo
  const signRect=(u0,u1,y0,y1,tint,offset=0)=>{
   if(wikiFacade&&((Math.abs(offset-.006)<1e-7||Math.abs(offset-.018)<1e-7)&&
    (tint===colors.yellow||tint===colors.blue)||
-   Math.abs(offset-.012)<1e-7&&tint===colors.yellow)){
+   Math.abs(offset-.012)<1e-7&&tint===0xffffff)){
    const a=point(u0,y0,offset),b=point(u1,y0,offset);
    const c=point(u1,y1,offset),d=point(u0,y1,offset);
    const surface={texture:'ministop',ownerKey,backgroundColor:tint,
