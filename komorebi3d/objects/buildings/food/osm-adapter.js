@@ -2,13 +2,12 @@
 import {matchStoreBuildings} from '../store-matching.js?v=store-poi-brand-v1-20261122';
 import {resolveImageBrandPaint} from '../store-levels.js?v=shared-floor-20261126';
 import {resolveStorePaint} from '../store-levels.js?v=shared-floor-20261126';
-import {mcdonalds} from './mcdonalds.js?v=mcdonalds-poi-level-v2-20261122';
 import {gusto} from './gusto.js?v=food-gusto-v1-20261122';
 import {torikizoku} from './torikizoku.js?v=food-torikizoku-v1-20261122';
 import {bamiyan} from './bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from './isomaru.js?v=isomaru-wide-v1-20261122';
 // Hidakaya and Yoshinoya now belong to the category-independent image-logo pass.
-const brands=[mcdonalds,gusto,torikizoku,bamiyan,isomaru];
+const brands=[gusto,torikizoku,bamiyan,isomaru];
 const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
 function identifyFood(tags){
  const amenity=tags?.amenity;
@@ -19,7 +18,6 @@ function identifyFood(tags){
  if(amenity==='pub')
   return names.some(v=>{const n=normalize(v);return n&&torikizoku.names.some(alias=>n.startsWith(normalize(alias)));})
    ?torikizoku:null;
- if(tags?.['brand:wikidata']==='Q38076')return mcdonalds;
  return brands.find(brand=>names.some(v=>{const n=normalize(v);return n&&brand.names.some(alias=>n.startsWith(normalize(alias)));}))||null;
 }
 export function matchFoodBuildings(elements,project,halfSize){
@@ -28,14 +26,8 @@ export function matchFoodBuildings(elements,project,halfSize){
 // Same strict floor-spanning rules as every storefront.
 export function resolveFoodPaint(stores,tags,height,inferredLevels=null){
  // Image-backed brands draw on UV wall faces rather than ordinary food stripes.
- const imageBrands=new Set(['mcdonalds','gusto','torikizoku','bamiyan','isomaru']);
+ const imageBrands=new Set(['gusto','torikizoku','bamiyan','isomaru']);
  return resolveStorePaint(stores?.filter(s=>!imageBrands.has(s.brand?.id)),tags,height,inferredLevels);
-}
-// Use the same zero-based OSM 'level' interpretation as convenience stores.
-// No hard-coded building IDs or floors. An absent/invalid level must not
-// accidentally turn the ENTIRE tower into a McDonald's facade.
-export function resolveMcDonaldsPaint(stores,tags,height,inferredLevels=null){
- return resolveImageBrandPaint(stores,tags,height,inferredLevels,'mcdonalds');
 }
 export function resolveGustoPaint(stores,tags,height,inferredLevels=null){
  return resolveImageBrandPaint(stores,tags,height,inferredLevels,'gusto');
