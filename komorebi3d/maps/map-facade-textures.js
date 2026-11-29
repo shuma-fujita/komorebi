@@ -4,6 +4,8 @@
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',yoshinoya:'Q776272',familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
+// Optional per-brand sign background; other Commons logos keep automatic sampling.
+const WIKIDATA_BACKGROUND_OVERRIDES=Object.freeze({Q848773:0xffdd4d}); // Matsuya
 const dynamicWikidataIds=new Map();
 export function registerWikidataFacade(id){
  if(!/^Q[1-9]\d*$/.test(id))throw Error('Invalid Wikidata logo id');
@@ -487,8 +489,8 @@ export function createMapFacadeTextureLayer(renderer){
      ' / 追加余白 '+(padding*100)+'% / UV実形状比率 '+(actualAspect||0).toFixed(2)+' / '+(geometryMatchesCommons?'全面配置':'従来配置（比率不一致）'));
     ctx.drawImage(remote,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
-     resource.commonsCornerColor=corners.color;
-     reportWikidataLogoStage(wikidataId,'adoptedColor','success',corners.color===null?'判定不可（従来色）':'#'+corners.color.toString(16).padStart(6,'0'));
+     resource.commonsCornerColor=WIKIDATA_BACKGROUND_OVERRIDES[wikidataId]??corners.color;
+     reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
      if(name==='lawson')reportWikidataLogoStage(wikidataId,'background','success',
       'Commons背景：'+(resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0')));
