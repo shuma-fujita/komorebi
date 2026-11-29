@@ -1,6 +1,6 @@
 {
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
-  "matsudo": "ファミマ旧ロゴ定義とLOGO_BRANDS登録を整理し、現行Commonsファサードと名前識別を維持",
+  "matsudo": "マック旧PNG・専用JS・LOGO_BRANDS登録を撤去し、OSM brand:wikidataから共通Commonsロゴ描画へ統一",
   "common": "Wikidata診断更新中もコピーボタンと結果表示を維持、失敗理由を表示（本体実機未確認）"
 }
