@@ -11,7 +11,7 @@ export function composeFoodStorefrontSpans(convenienceSpans=[],foodSpans=[]){
  }
  return spans.sort((a,b)=>a.bottom-b.bottom||a.top-b.top);
 }
-export function paintFoodWall(quad,mesh,a,b,height,baseColor,convenienceSpans,foodSpans,side='side',outward=1,blocked=false,plainWallExclusions=[]){
+export function paintFoodWall(quad,mesh,a,b,height,baseColor,convenienceSpans,foodSpans,side='side',outward=1,blocked=false,plainWallExclusions=[],texturedFaces=null,ownerKey=null){
  return paintConvenienceWall(quad,mesh,a,b,height,baseColor,
-  composeFoodStorefrontSpans(convenienceSpans,foodSpans),side,outward,blocked,plainWallExclusions);
+  composeFoodStorefrontSpans(convenienceSpans,foodSpans),side,outward,blocked,plainWallExclusions,texturedFaces,ownerKey);
 }
