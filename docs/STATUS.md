@@ -4,6 +4,8 @@
 
 ## 1. 次にやること
 
+- 2026-11-29：Chappy DevkitのWikidata Logo Labで視覚比較したCommonsロゴ背景色の共通判定をKomorebiへ反映（a529a59、開発情報60c355f）。不透明領域の外周・内部で同系色の広がりを確認できた場合のみ候補色を採用し、その他は白背景。ブランド別の背景色指定は追加せず。**ユーザー実機PASS（2026-11-29）**。両コミットのGitHub Actionsもsuccess（46216046270、46216056695）。
+
 - 2026-11-29：Actions失敗ログ（run 46212444598）から旧food/osm-adapter.jsの削除済みmcdonalds.js importを特定。旧food識別・描画分岐と旧名前依存テストを撤去し、Q38076の汎用Wikidata識別テストへ更新。GitHub Actionsの実行一覧→job→ログを自力取得する手順を開発ルールに追記。反映後のActions・Pages・実機結果は確認待ち。
 
 - 2026-11-29：マクドナルドの旧ローカルPNG・専用JS2件・`LOGO_BRANDS` 登録・Q38076専用分岐を撤去。`brand:wikidata=Q38076` がある店舗だけ汎用Wikidata候補として扱い、共通の非同期Commonsロゴ描画に接続。名前のみのマックはロゴ対象外。GitHub反映済み、Actions・Pages・実機は未確認。画像取得失敗時は旧PNG/黄色Mへのフォールバックなし。
