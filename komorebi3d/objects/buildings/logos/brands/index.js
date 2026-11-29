@@ -25,6 +25,7 @@ const paintFamilymartFacade=(quad,mesh,polygon,options={})=>{
   logoVerticalRange:[.13,.73],bandsAcrossLogo:true,backgroundSample:'fixed'
  });
 };
+export const FAMILY_MART_FACADE=Object.freeze({brand:familymart,paint:paintFamilymartFacade});
 const paintSukiyaFacade=(quad,mesh,polygon,options={})=>paintImageFacade(quad,mesh,polygon,{
  ...options,texture:'sukiya',backgroundColor:0xffffff,
  // Continue the bowl's yellow rim and red body across both sides of its sign.
@@ -84,7 +85,6 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:torikizoku,paint:paintTorikizokuFacade},
  {brand:hoshino,paint:paintHoshinoFacade},
  {brand:lawson,paint:paintLawsonFacade},
- {brand:familymart,paint:paintFamilymartFacade},
  {brand:sukiya,paint:paintSukiyaFacade},
  {brand:rakutenMobile,paint:paintRakutenMobileFacade},
  {brand:yoshinoya,paint:paintYoshinoyaFacade},
