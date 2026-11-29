@@ -47,6 +47,26 @@ import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js?v=storage-fou
 import {mountLocalStorageManager} from './local-storage-panel.js?v=auto-release-20261126';
 // Initialize the hidden optional panel before the layout parks it.
 mountLocalStorageManager(document,{readOnly:true});
+// Mock-only optional panel. Keep generated mock.html and live dev.html untouched.
+{
+ const reserve=document.getElementById('panel-reserve');
+ if(reserve){
+  const panel=document.createElement('section');
+  panel.dataset.panelId='devkit';panel.className='devkit-panel';
+  panel.setAttribute('role','region');panel.setAttribute('aria-label','Chappy Devkitパネル');
+  panel.style.cssText='position:relative;display:flex;flex-direction:column;gap:8px;padding:10px;background:#eff2ec;border:1px solid #c6d0c3;border-radius:9px;min-width:0;min-height:0;overflow:hidden;color:#455a49';
+  const title=document.createElement('h2');title.textContent='🧰 Chappy Devkit';title.style.cssText='margin:0;padding-right:48px;font-size:14px';
+  const help=document.createElement('button');help.type='button';help.className='panel-help-button';help.setAttribute('aria-label','このエリアの名前：Chappy Devkitパネル');help.setAttribute('aria-describedby','devkit-help-overlay');help.innerHTML='<span>ⓘ</span>';
+  const overlay=document.createElement('div');overlay.id='devkit-help-overlay';overlay.className='panel-help-overlay';overlay.setAttribute('role','tooltip');overlay.hidden=true;
+  const label=document.createElement('div');label.className='panel-help-label';label.textContent='🧰 Chappy Devkit';overlay.append(label);
+  const toolbar=document.createElement('div');toolbar.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px';
+  const name=document.createElement('strong');name.textContent='🧪 Wikidata Logo Lab';
+  const link=document.createElement('a');link.href='https://shuma-fujita.github.io/chappy-devkit/wikidata-logo-lab/';link.target='_blank';link.rel='noopener';link.textContent='別タブで開く';toolbar.append(name,link);
+  const frame=document.createElement('iframe');frame.title='Wikidata Logo Lab';frame.setAttribute('referrerpolicy','no-referrer');frame.style.cssText='display:block;flex:1 1 auto;width:100%;min-height:210px;border:1px solid #c6d0c3;border-radius:7px;background:white';
+  panel.addEventListener('komorebi:panel-shown',()=>{frame.src=link.href},{once:true});
+  panel.append(title,help,toolbar,frame,overlay);reserve.append(panel);
+ }
+}
 mountDefaultPanelLayoutEditor(document);
 mountMockTouchInput(document.querySelector('.landscape-game'));
 
