@@ -5,6 +5,7 @@ import {matchLogoFootprints} from './matching.js?v=logos-unified-name-v2-2026112
 import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
 import {paintImageFacade} from './facade.js?v=commons-aspect-recovery-v1-20261129';
 import {registerWikidataFacade} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
+import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
 const nameKeys=['brand:ja','brand','brand:en','name:ja','name','name:en'];
@@ -12,7 +13,7 @@ export function identifyLogoBrand(tags={}){
  // Only explicitly tagged OSM brands may produce image-logo facades.
  // Names may select a known facade style, but never authorize a logo alone.
  const qid=String(tags['brand:wikidata']??'').trim();
- if(!/^Q[1-9]\d*$/.test(qid))return null;
+ if(!/^Q[1-9]\d*$/.test(qid)||isIgnoredWikidataLogo(qid))return null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
  // Brand=LAWSON is also used by variants: a named sub-brand takes precedence.
  const otherLawson=names.some(name=>['ローソンストア100','ローソン100','lawsonstore100','lawson100',
