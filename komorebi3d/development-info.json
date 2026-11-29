@@ -1,6 +1,6 @@
 {
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
-  "matsudo": "マック旧PNG・専用JS・LOGO_BRANDS登録を撤去し、OSM brand:wikidataから共通Commonsロゴ描画へ統一",
-  "common": "Wikidata診断更新中もコピーボタンと結果表示を維持、失敗理由を表示（本体実機未確認）"
+  "matsudo": "マック旧foodアダプター参照を撤去し、brand:wikidata経由の汎用Commonsロゴへ一本化",
+  "common": "GitHub Actionsの実行一覧・失敗ジョブログを自力取得する手順を開発ルールに記録"
 }
