@@ -90,6 +90,10 @@ export function paintConvenienceSign(rect,quad,point,sign,{length,bottom,top,ent
   // Leave a small breathing space around the centered logo.
   const gap=sign.logo.entranceBandGap??0;
   const left=Math.max(start,length/2-gap/2),right=Math.min(end,length/2+gap/2);
+  // Side stripes retain their white separators; the central gap stays
+  // yellow underneath the unmodified Commons logo image.
+  if(left>start)rect(start,left,bottom,top,sign.background,.016);
+  if(right<end)rect(right,end,bottom,top,sign.background,.016);
   for(const band of sign.bands){
    const low=bottom+bandHeight*band.from,high=bottom+bandHeight*band.to;
    if(left>start)rect(start,left,low,high,band.color,.018);
