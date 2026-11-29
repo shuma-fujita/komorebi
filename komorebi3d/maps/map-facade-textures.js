@@ -376,33 +376,53 @@ export function createMapFacadeTextureLayer(renderer){
    }catch(error){resource.failed=true;console.warn('PNG facade upload failed:',name,error);return false;}
   };
   image.onload=()=>{if(!resource.dynamicReady)upload(image);};
-  // Sample the original Commons image, before fitting it into the PNG-sized canvas.
-  // Four fully transparent corners mean a white sign background for Commons logos.
-  // Other ambiguous corners retain the original PNG/facade behavior.
+  // Mirror the candidate used by Chappy Devkit's Wikidata Logo Lab.
+  // Sample the unmodified Commons image; only a broad opaque field can supply
+  // a background color. Otherwise use white rather than a logo glyph color.
   const inspectCommonsCorners=remote=>{
    try{
     const w=remote.naturalWidth,h=remote.naturalHeight;
     if(!(w>0&&h>0))return {color:null,transparent:null};
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     if(!ctx)return {color:null,transparent:null};
-    const read=(x,y)=>{
-     ctx.clearRect(0,0,1,1);
-     ctx.drawImage(remote,x,y,1,1,0,0,1,1);
-     return ctx.getImageData(0,0,1,1).data;
+    ctx.drawImage(remote,0,0);
+    const data=ctx.getImageData(0,0,w,h).data;
+    const at=(x,y)=>{
+     const i=(y*w+x)*4;
+     return [data[i],data[i+1],data[i+2],data[i+3]];
     };
-    const pixels=[read(0,0),read(w-1,0),read(0,h-1),read(w-1,h-1)];
-    const transparent=pixels.every(p=>p[3]===0);
-    const edgePixels=[];
-    if(!transparent){
-     for(let i=0;i<12;i++){
-      const x=Math.round((w-1)*i/11),y=Math.round((h-1)*i/11);
-      edgePixels.push(read(x,0),read(x,h-1),read(0,y),read(w-1,y));
+    const corners=[at(0,0),at(w-1,0),at(0,h-1),at(w-1,h-1)];
+    const transparent=corners.every(p=>p[3]===0);
+    let minX=w,minY=h,maxX=-1,maxY=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+     if(data[(y*w+x)*4+3]===0)continue;
+     minX=Math.min(minX,x);minY=Math.min(minY,y);
+     maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+    }
+    let color=0xffffff;
+    if(maxX>=0){
+     const bw=maxX-minX+1,bh=maxY-minY+1;
+     const edge=[],inside=[];
+     for(let i=0;i<64;i++){
+      const x=Math.round(minX+(bw-1)*i/63),y=Math.round(minY+(bh-1)*i/63);
+      edge.push(at(x,minY),at(x,maxY),at(minX,y),at(maxX,y));
+     }
+     for(let yi=0;yi<20;yi++)for(let xi=0;xi<20;xi++){
+      const x=Math.round(minX+(bw-1)*(xi+.5)/20);
+      const y=Math.round(minY+(bh-1)*(yi+.5)/20);
+      inside.push(at(x,y));
+     }
+     const candidate=chooseFacadeEdgeColor(edge,null);
+     if(candidate!==null){
+      const key=(p)=>(p[0]>>4)*256+(p[1]>>4)*16+(p[2]>>4);
+      const target=key([(candidate>>16)&255,(candidate>>8)&255,candidate&255]);
+      const share=pixels=>pixels.filter(p=>p[3]===255&&key(p)===target).length/pixels.length;
+      if(share(edge)>=.45&&share(inside)>=.35)color=candidate;
      }
     }
-    const color=transparent?0xffffff:chooseFacadeEdgeColor(edgePixels,null);
     if(name==='lawson')reportWikidataLogoStage('Q1557223','corners','success',
-     pixels.map(p=>'#'+[...p].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('')+'/a'+p[3]).join(' ')+' => '+(color===null?'判定不可':'#'+color.toString(16).padStart(6,'0')));
+     corners.map(p=>'#'+p.slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('')+'/a'+p[3]).join(' ')+' => #'+color.toString(16).padStart(6,'0'));
     return {color,transparent};
    }catch(error){
     if(name==='lawson')reportWikidataLogoStage('Q1557223','corners','failed',error?.message||error);
