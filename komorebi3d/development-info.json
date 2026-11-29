@@ -1,6 +1,6 @@
 {
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
-  "matsudo": "Komeda's Coffee Shop logo.svgに限り白・薄ピンク系ノイズを透明化。背景色は維持。",
+  "matsudo": "brand:wikidata未設定でも既存PNG登録ブランドのみ名前でロゴ表示。PNG登録削除で例外も自動終了。",
   "common": "Chappy Devkitを6種類目の選択式パネルとしてモック・ゲーム双方に追加。Logo Labは選択時に遅延読み込み。"
 }
