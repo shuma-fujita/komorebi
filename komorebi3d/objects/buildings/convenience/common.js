@@ -83,6 +83,12 @@ export function paintConvenienceSign(rect,quad,point,sign,{length,bottom,top,ent
  if(!layout.door)return true;
  const start=layout.door.start,end=layout.door.end;
  rect(start,end,bottom,top,sign.logo?.background??sign.background,.012);
+ // Brands with a continuous fascia can keep their colored stripes over the
+ // entrance plate. The logo image sits farther forward, above these stripes.
+ if(sign.logo?.entranceBands&&sign.bands){
+  for(const band of sign.bands)
+   rect(start,end,bottom+bandHeight*band.from,bottom+bandHeight*band.to,band.color,.018);
+ }
  if(!sign.logo){
   rect(start,end,top-bandHeight*.2,top,sign.upper,.018);
   rect(start,end,bottom,bottom+bandHeight*.11,sign.lower,.018);
