@@ -9,11 +9,12 @@ const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q848773:{background:0xffdd4d}, // Matsuya
  Q4674469:{reverse:true}, // Acom
  Q244457:{reverse:true}, // Subway
- Q893011:{background:0xee7a00} // Book Off
+ Q893011:{background:0xee7a00}, // Book Off
+ Q2882956:{reverse:true,preserveColors:[0xe60033]} // Mizuho Bank
 });
 // Swap the background and lettering colors in a Commons image. Each column
 // finds its own lettering color, so two-color wordmarks switch at their boundary.
-function reverseCommonsColors(image){
+function reverseCommonsColors(image,preserveColors=[]){
  const w=image.naturalWidth,h=image.naturalHeight;
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
@@ -26,12 +27,15 @@ function reverseCommonsColors(image){
   ?[0,1,2].map(c=>Math.round(opaque.reduce((sum,p)=>sum+p[c],0)/opaque.length))
   :[255,255,255];
  const distance=(p)=>Math.sqrt([0,1,2].reduce((sum,c)=>sum+(p[c]-background[c])**2,0));
+ // Accent colors are excluded from lettering detection and kept unchanged.
+ const preserved=p=>preserveColors.some(color=>
+  ((p[0]-((color>>16)&255))**2+(p[1]-((color>>8)&255))**2+(p[2]-(color&255))**2)<100**2);
  const columns=new Array(w).fill(null);
  for(let x=0;x<w;x++){
   let count=0,sum=[0,0,0];
   for(let y=0;y<h;y+=Math.max(1,Math.floor(h/256))){
    const p=read(x,y);
-   if(p[3]<96||distance(p)<55)continue;
+   if(p[3]<96||distance(p)<55||preserved(p))continue;
    for(let c=0;c<3;c++)sum[c]+=p[c];count++;
   }
   if(count)columns[x]=sum.map(v=>Math.round(v/count));
@@ -44,6 +48,7 @@ function reverseCommonsColors(image){
  }
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=(y*w+x)*4,letter=columns[x],alpha=data[i+3]/255;
+  if(preserved([data[i],data[i+1],data[i+2]]))continue;
   const original=[0,1,2].map(c=>data[i+c]*alpha+background[c]*(1-alpha));
   for(let c=0;c<3;c++)data[i+c]=Math.max(0,Math.min(255,Math.round(background[c]+letter[c]-original[c])));
   data[i+3]=255;
@@ -533,7 +538,8 @@ export function createMapFacadeTextureLayer(renderer){
      ' / 切抜 '+sw+'×'+sh+'px (x='+sx+', y='+sy+')'+
      ' / 配置 '+w.toFixed(1)+'×'+h.toFixed(1)+'px / キャンバス '+width+'×'+height+'px'+
      ' / 追加余白 '+(padding*100)+'% / UV実形状比率 '+(actualAspect||0).toFixed(2)+' / '+(geometryMatchesCommons?'全面配置':'従来配置（比率不一致）'));
-    const reverse=WIKIDATA_SIGN_OVERRIDES[wikidataId]?.reverse?reverseCommonsColors(remote):null;
+    const signOverride=WIKIDATA_SIGN_OVERRIDES[wikidataId];
+    const reverse=signOverride?.reverse?reverseCommonsColors(remote,signOverride.preserveColors):null;
     ctx.drawImage(reverse?.image??remote,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
      resource.commonsCornerColor=WIKIDATA_SIGN_OVERRIDES[wikidataId]?.background??reverse?.background??corners.color;
