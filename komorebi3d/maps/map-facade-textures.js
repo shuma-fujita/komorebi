@@ -11,7 +11,8 @@ const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q244457:{reverse:true}, // Subway
  Q893011:{background:0xee7a00}, // Book Off
  Q2882956:{reverse:true}, // Mizuho Bank
- Q1065819:{reverse:true} // Mister Donut
+ Q1065819:{reverse:true}, // Mister Donut
+ Q524757:{reverse:true} // KFC
 });
 // Swap the dominant lettering and background colors while preserving accents.
 function reverseCommonsColors(image){
