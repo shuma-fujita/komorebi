@@ -6,7 +6,7 @@ import {convenienceRoofColor,paintConvenienceGlazing,paintConvenienceSign,entran
 import {sevenEleven} from './seven-eleven.js?v=seven-sign-green-bands-v2-20261112';
 import {lawsonStore100} from './lawson-store100.js?v=lawson-storefront-20261119';
 import {ministop} from './ministop.js?v=ministop-white-logo-v2-20261112';
-import {getFacadeImageAspectRatio} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
+import {getFacadeImageAspectRatio,getMinistopFacadePalette} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
 // Distance tolerance in centimetres; edit 100 to adjust the allowed POI offset.
 export const CONVENIENCE_MATCH_TOLERANCE_CM=BUILDING_POI_OUTSIDE_TOLERANCE_METRES*100;
 // Standard Lawson now uses the shared image-logo facade. Keep Store 100 dedicated.
@@ -128,7 +128,10 @@ function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blo
  // Keep the legacy storefront colors, glass and fascia, but replace only
  // MINISTOP's hand-drawn emblem/letters with its Commons P154 texture.
  const wikiLogo=brand.id==='ministop'&&entrance&&Array.isArray(texturedFaces);
- const sign=wikiLogo?{...brand.sign,label:'',logo:{background:brand.sign.logo.background,quads:[]}}:brand.sign;
+ const colors=wikiLogo?getMinistopFacadePalette():null;
+ const sign=wikiLogo?{...brand.sign,label:'',bands:brand.sign.bands.map(band=>({
+  ...band,color:band.color===0xffd900?colors.yellow:band.color===0x0875da?colors.blue:band.color
+ })),logo:{background:colors.yellow,quads:[]}}:brand.sign;
  paintConvenienceSign(rect,(p0,p1,p2,p3,t)=>quad(mesh,p0,p1,p2,p3,t),
    point,sign,{length,bottom:signBottom,top,entrance});
  if(wikiLogo){
@@ -140,10 +143,10 @@ function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blo
    const low=signBottom+(bandHeight-logoHeight)/2,high=low+logoHeight;
    const a=point(left,low,.07),b=point(right,low,.07);
    const c=point(right,high,.07),d=point(left,high,.07);
-   const surface={texture:'ministop',ownerKey,backgroundColor:brand.sign.logo.background,
+   const surface={texture:'ministop',ownerKey,backgroundColor:sign.logo.background,
     backgroundUV:[.04,.04],backgroundSample:'fixed',logoAspectRatio:aspect,
     backgroundPositions:[],positions:[],uvs:[]};
-   for(const [p,uv] of [[a,[0,1]],[b,[1,1]],[c,[1,0]],[a,[0,1]],[c,[1,0]],[d,[0,0]]]){
+   for(const [p,uv] of [[a,[0,0]],[b,[1,0]],[c,[1,1]],[a,[0,0]],[c,[1,1]],[d,[0,1]]]){
     surface.positions.push(...p);surface.uvs.push(...uv);
    }
    texturedFaces.push(surface);
