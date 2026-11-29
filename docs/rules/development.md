@@ -87,3 +87,10 @@ Komorebi 3Dの実装完了を報告するときは、毎回以下の3点セッ�
 - 意図した仕様変更で失敗したテストは上の3条件から再評価し、価値が低ければ削除・実機確認に移行する。必要な契約なら変更理由を明示し期待値を修正する。
 - テストを通すためだけに製品仕様を戻さない。安全性・データ保護の検証を失敗回避目的で無効化しない。
 - 固定Engineのテストは変更しない。自動テストの成功と実機PASSを混同しない。
+
+## 7. GitHub Actionsの自力調査手順
+
+- ActionsのURLやrun IDをユーザーに毎回求めず、GitHub連携の汎用 `fetch` から `https://api.github.com/repos/shuma-fujita/komorebi/actions/runs?branch=main&per_page=20` をGETし、最新の失敗実行の `id` と `head_sha` を確認する。
+- `fetch_workflow_run_jobs` に `repo_full_name` と `run_id` を渡し、失敗したjobの `id` を得る。続いて `fetch_workflow_job_logs` に `job_id` を渡して失敗ログを読む。必要なら `fetch_workflow_job_steps` も参照する。
+- `fetch_commit_workflow_runs` はPRトリガーに限定されるため、mainへの通常pushの実行探索には使わない。
+- この手順は利用可能な連携機能による読み取り調査であり、ユーザーに再接続や権限拡大を求める前に試す。失敗ログの確認とActions/Pages/実機PASSは別々に報告する。
