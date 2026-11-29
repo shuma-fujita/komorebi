@@ -76,7 +76,8 @@ const TEXTURE_URLS=Object.freeze({
     const category=r>135&&g>105&&b<Math.min(r,g)*.72?'yellow':
      b>90&&b>r*1.35&&b>g*1.15?'blue':null;
     if(!category)continue;
-    const color=((r>>3)<<19)|((g>>3)<<11)|((b>>3)<<3);
+    // Preserve the exact image RGB instead of rounding to 5-bit channels.
+    const color=(r<<16)|(g<<8)|b;
     bins[category].set(color,(bins[category].get(color)||0)+1);
    }
    for(const name of ['yellow','blue']){
