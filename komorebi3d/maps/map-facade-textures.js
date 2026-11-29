@@ -8,7 +8,8 @@ const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',yo
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q848773:{background:0xffdd4d}, // Matsuya
  Q4674469:{reverse:true}, // Acom
- Q244457:{reverse:true} // Subway
+ Q244457:{reverse:true}, // Subway
+ Q893011:{background:0xee7a00} // Book Off
 });
 // Swap the background and lettering colors in a Commons image. Each column
 // finds its own lettering color, so two-color wordmarks switch at their boundary.
