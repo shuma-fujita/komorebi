@@ -86,8 +86,15 @@ export function paintConvenienceSign(rect,quad,point,sign,{length,bottom,top,ent
  // Brands with a continuous fascia can keep their colored stripes over the
  // entrance plate. The logo image sits farther forward, above these stripes.
  if(sign.logo?.entranceBands&&sign.bands){
-  for(const band of sign.bands)
-   rect(start,end,bottom+bandHeight*band.from,bottom+bandHeight*band.to,band.color,.018);
+  // Keep white separators visible on the entrance, just like the side panels.
+  // Leave a small breathing space around the centered logo.
+  const gap=sign.logo.entranceBandGap??0;
+  const left=Math.max(start,length/2-gap/2),right=Math.min(end,length/2+gap/2);
+  for(const band of sign.bands){
+   const low=bottom+bandHeight*band.from,high=bottom+bandHeight*band.to;
+   if(left>start)rect(start,left,low,high,band.color,.018);
+   if(right<end)rect(right,end,low,high,band.color,.018);
+  }
  }
  if(!sign.logo){
   rect(start,end,top-bandHeight*.2,top,sign.upper,.018);
