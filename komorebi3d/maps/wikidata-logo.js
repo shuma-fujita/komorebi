@@ -97,7 +97,8 @@ if(typeof document!=='undefined'){
 // Optional Commons file override per Wikidata entity. Remove an entry to use P154 automatically.
 const logoOverrides=Object.freeze({
  Q38076:"McDonald's square 2020.svg",
- Q244457:"Subway 2016 logo.svg"
+ Q244457:"Subway 2016 logo.svg",
+ Q848773:"Matsuya Foods.svg"
 });
 const pending=new Map();
 function rankStatement(statement,now){
