@@ -10,7 +10,8 @@ const lat=35.78444,lon=139.90061,sx=111320*Math.cos(lat*Math.PI/180);
 const coord=(x,z)=>({lat:lat-z/111320,lon:lon+x/sx});
 const project=p=>[(p.lon-lon)*sx,-(p.lat-lat)*111320];
 const building={type:'way',id:880001,tags:{building:'yes','building:levels':'6'},geometry:[[-12,-10],[12,-10],[12,10],[-12,10],[-12,-10]].map(([x,z])=>coord(x,z))};
-const poi=(id,name,category,level='2')=>({type:'node',id,...coord(0,0),tags:{...category,name,level,'brand:wikidata':'Q4674469'}});
+const poi=(id,name,category,level='2')=>({type:'node',id,...coord(0,0),tags:{name,level,'brand:wikidata':'Q4674469',...category}});
+const untaggedPoi=(id,name,category,level='2')=>poi(id,name,{'brand:wikidata':undefined,...category},level);
 const map=tenant=>({elements:[building,tenant]});
 const build=tenant=>buildMap(map(tenant),{latitude:lat,longitude:lon,halfSize:1000});
 const cases=[
@@ -88,10 +89,10 @@ assert.deepEqual(contiguousLogoGroups([
 ]).map(g=>[g.bottom,g.top]),[[0,6],[9,12]]);
 assert.equal(build(poi(880002,'磯丸水産',{amenity:'pub'},'')).texturedFaces.length,0);
 assert.equal(build(poi(880002,'磯丸水産',{amenity:'pub'},'6')).texturedFaces.length,0);
-assert.equal(build(poi(880002,'知らない店舗',{amenity:'pub'})).texturedFaces.length,0);
+assert.equal(build(untaggedPoi(880002,'知らない店舗',{amenity:'pub'})).texturedFaces.length,0);
 const noPoint={...poi(880002,'磯丸水産',{amenity:'pub'}),lat:lat+0.02};
 assert.equal(build(noPoint).texturedFaces.length,0);
-const mcd=poi(880002,'マクドナルド',{amenity:'fast_food'});
+const mcd=untaggedPoi(880002,'マクドナルド',{amenity:'fast_food'});
 assert.equal(identifyLogoBrand(mcd.tags),null,'Name alone must not activate a removed legacy brand');
 assert.equal(matchFoodBuildings(map(mcd).elements,project,1000).has(building.id),false);
 const wikiMcd={...mcd,tags:{...mcd.tags,'brand:wikidata':'Q38076'}};
