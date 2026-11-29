@@ -1,0 +1,6 @@
+// Wikidata entities whose Commons logo is unsuitable for Komorebi storefronts.
+// Exclude only image-logo facades; preserve OSM POIs, tags and buildings.
+const IGNORED_WIKIDATA_LOGO_IDS=new Set([
+ 'Q11243682', // Promise: P154 shows SMBC Consumer Finance instead of the storefront brand.
+]);
+export const isIgnoredWikidataLogo=id=>IGNORED_WIKIDATA_LOGO_IDS.has(id);
