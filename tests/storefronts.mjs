@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {buildMap} from '../komorebi3d/maps/map-builder.js';
 import {identifyLogoBrand,matchLogoBuildings,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
+import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js';
 import {matchFoodBuildings} from '../komorebi3d/objects/buildings/food/osm-adapter.js';
 import {applySavedOsmTagChangesToMap} from '../komorebi3d/maps/osm-pending-changes.js';
 import {patchLiveGeofabrikMap} from '../komorebi3d/maps/map-live-osm-changes.js';
@@ -39,7 +40,10 @@ const cases=[
  ['とんかつとん一 松戸店',{shop:'yes'},'tonkatsuTonichi']
 ];
 for(const [name,category,texture] of cases){
- assert.equal(identifyLogoBrand({name,...category}),null,name+' without QID must not activate a logo');
+ assert.equal(hasLocalFacadePng(texture),true,name+' fixture must have a registered PNG');
+ assert.equal(identifyLogoBrand({name,...category})?.id,texture,name+' with PNG should work without QID');
+ const withoutQid=untaggedPoi(880002,name,category);
+ assert.equal(build(withoutQid).texturedFaces[0]?.texture,texture,name+' PNG fallback should paint');
  const tenant=poi(880002,name,category);
  assert.equal(identifyLogoBrand(tenant.tags)?.id,texture,name);
  const matches=matchLogoBuildings(map(tenant).elements,project,1000).get(building.id);
@@ -93,7 +97,9 @@ assert.equal(build(untaggedPoi(880002,'知らない店舗',{amenity:'pub'})).tex
 const noPoint={...poi(880002,'磯丸水産',{amenity:'pub'}),lat:lat+0.02};
 assert.equal(build(noPoint).texturedFaces.length,0);
 const mcd=untaggedPoi(880002,'マクドナルド',{amenity:'fast_food'});
+assert.equal(hasLocalFacadePng('mcdonalds'),false);
 assert.equal(identifyLogoBrand(mcd.tags),null,'Name alone must not activate a removed legacy brand');
+assert.equal(identifyLogoBrand({name:'ファミリーマート'}),null,'Commons-only brand still requires QID');
 assert.equal(matchFoodBuildings(map(mcd).elements,project,1000).has(building.id),false);
 const wikiMcd={...mcd,tags:{...mcd.tags,'brand:wikidata':'Q38076'}};
 assert.equal(identifyLogoBrand(wikiMcd.tags)?.id,'wikidata:Q38076');
