@@ -1,6 +1,6 @@
 // Unified brand-logo pipeline. OSM category is *not* the brand identity.
 // A named POI may be a restaurant, pub, shop, office, leisure facility, etc.
-import {LOGO_BRANDS} from './brands/index.js?v=commons-aspect-recovery-v1-20261129';
+import {LOGO_BRANDS,FAMILY_MART_FACADE} from './brands/index.js?v=familymart-legacy-cleanup-20261129';
 import {matchLogoFootprints} from './matching.js?v=logos-unified-name-v2-20261129';
 import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
 import {paintImageFacade} from './facade.js?v=commons-aspect-recovery-v1-20261129';
@@ -18,6 +18,8 @@ export function identifyLogoBrand(tags={}){
  const existing=LOGO_BRANDS.find(e=>e.brand.exactBrand!==undefined ? tags.brand===e.brand.exactBrand : (e.brand.id!=='lawson'||!otherLawson)&&
   (e.brand.id==='au' ? nameKeys.some(key=>{const value=String(tags[key]??'').normalize('NFKC').trim().toLowerCase();return /^au(?:$|[\s\-‐‑–—]|ショップ|style(?=$|[\s\-‐‑–—]|[^\x00-\x7f])|[^\x00-\x7f])/.test(value);}) : names.some(name=>e.brand.names.some(alias=>name.startsWith(normalize(alias))))))?.brand;
  if(existing)return existing;
+ // FamilyMart keeps its Commons fascia without the legacy logo registry entry.
+ if(names.some(name=>FAMILY_MART_FACADE.brand.names.some(alias=>name.startsWith(normalize(alias)))))return FAMILY_MART_FACADE.brand;
  const qid=String(tags['brand:wikidata']??'').trim();
  if(!/^Q[1-9]\d*$/.test(qid))return null;
  return {id:'wikidata:'+qid,names:[],wikidataId:qid};
@@ -41,7 +43,7 @@ export function contiguousLogoGroups(spans){
 export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredLevels,texturedFaces,ownerKey,occupied=[],entranceEdgeIndex=null,blockedWalls=null,logoWallIndices=null,paintedGroups=null,facadeAssessment=null,enabledGenericLogos=null){
  let count=0;
  const genericIds=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&enabledGenericLogos?.has(id)))];
- const entries=[...LOGO_BRANDS,...genericIds.map(id=>({
+ const entries=[...LOGO_BRANDS,FAMILY_MART_FACADE,...genericIds.map(id=>({
   brand:{id:'wikidata:'+id},
   paint:(quad,mesh,polygon,options={})=>paintImageFacade(quad,mesh,polygon,{
    ...options,texture:registerWikidataFacade(id),backgroundColor:0xffffff})
