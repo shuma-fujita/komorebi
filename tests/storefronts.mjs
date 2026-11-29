@@ -10,7 +10,7 @@ const lat=35.78444,lon=139.90061,sx=111320*Math.cos(lat*Math.PI/180);
 const coord=(x,z)=>({lat:lat-z/111320,lon:lon+x/sx});
 const project=p=>[(p.lon-lon)*sx,-(p.lat-lat)*111320];
 const building={type:'way',id:880001,tags:{building:'yes','building:levels':'6'},geometry:[[-12,-10],[12,-10],[12,10],[-12,10],[-12,-10]].map(([x,z])=>coord(x,z))};
-const poi=(id,name,category,level='2')=>({type:'node',id,...coord(0,0),tags:{...category,name,level}});
+const poi=(id,name,category,level='2')=>({type:'node',id,...coord(0,0),tags:{...category,name,level,'brand:wikidata':'Q4674469'}});
 const map=tenant=>({elements:[building,tenant]});
 const build=tenant=>buildMap(map(tenant),{latitude:lat,longitude:lon,halfSize:1000});
 const cases=[
@@ -38,6 +38,7 @@ const cases=[
  ['とんかつとん一 松戸店',{shop:'yes'},'tonkatsuTonichi']
 ];
 for(const [name,category,texture] of cases){
+ assert.equal(identifyLogoBrand({name,...category}),null,name+' without QID must not activate a logo');
  const tenant=poi(880002,name,category);
  assert.equal(identifyLogoBrand(tenant.tags)?.id,texture,name);
  const matches=matchLogoBuildings(map(tenant).elements,project,1000).get(building.id);
@@ -49,7 +50,7 @@ for(const [name,category,texture] of cases){
  assert.ok(faces[0].positions.every((n,i)=>i%3!==1||(n>=6-1e-8&&n<=9+1e-8)));
 }
 for(const [name,id] of [['DOUTOR','doutor'],['大黒屋','daikokuya']]){
- assert.equal(identifyLogoBrand({brand:name})?.id,id);
+ assert.equal(identifyLogoBrand({brand:name,'brand:wikidata':'Q4674469'})?.id,id);
  for(const level of ['0','0;1','2']){
   const faces=build(poi(880002,name,{},level)).texturedFaces;
   assert.equal(faces.length,1);
@@ -57,7 +58,7 @@ for(const [name,id] of [['DOUTOR','doutor'],['大黒屋','daikokuya']]){
  }
  for(const level of ['','6','1;;2'])assert.equal(build(poi(880002,name,{},level)).texturedFaces.length,0);
 }
-assert.equal(identifyLogoBrand({brand:'Welcia'})?.id,'welcia');
+assert.equal(identifyLogoBrand({brand:'Welcia','brand:wikidata':'Q4674469'})?.id,'welcia');
 assert.equal(build(poi(880002,'ウエルシア',{shop:'chemist'},'')).texturedFaces.length,0);
 assert.equal(build(poi(880002,'ウエルシア',{shop:'chemist'},'6')).texturedFaces.length,0);
 for(const level of ['0','0;1','2']){
@@ -100,9 +101,9 @@ assert.equal(matchLogoBuildings(map(wikiMcd).elements,project,1000).get(building
 console.log('Industry-independent logos: category independence, Yoshinoya/Hidakaya migration, multi-floor and guards PASS');
 
 for(const name of ['ローソンストア100','LAWSON STORE 100','ナチュラルローソン','Natural LAWSON']){
- assert.notEqual(identifyLogoBrand({name,brand:'LAWSON'})?.id,'lawson');
+ assert.notEqual(identifyLogoBrand({name,brand:'LAWSON','brand:wikidata':'Q4674469'})?.id,'lawson');
 }
-assert.equal(identifyLogoBrand({name:'楽天モバイル 松戸店'})?.id,'rakuten-mobile');
+assert.equal(identifyLogoBrand({name:'楽天モバイル 松戸店','brand:wikidata':'Q4674469'})?.id,'rakuten-mobile');
 assert.equal(identifyLogoBrand({name:'楽天銀行'}),null);
 assert.equal(matchConvenienceBuildings(map(poi(880002,'ローソン',{shop:'convenience'},'0')).elements,project,1000).has(building.id),false);
 assert.equal(matchConvenienceBuildings(map(poi(880002,'LAWSON STORE 100',{shop:'convenience',brand:'LAWSON'},'0')).elements,project,1000).get(building.id)?.[0]?.brand.id,'lawson-store100');
@@ -118,9 +119,9 @@ const building={type:'way',id:88442211,version:1,
  tags:{building:'yes','building:levels':'6'},
  geometry:[[-12,-9],[12,-9],[12,9],[-12,9],[-12,-9]].map(([x,z])=>coord(x,z))};
 const kai={type:'node',id:88442212,version:1,...coord(-3,0),
- tags:{amenity:'internet_cafe',name:'快活CLUB テスト店',level:'1'}};
+ tags:{amenity:'internet_cafe',name:'快活CLUB テスト店',level:'1','brand:wikidata':'Q4674469'}};
 const bam={type:'node',id:88442213,version:1,...coord(3,0),
- tags:{amenity:'restaurant',name:'バーミヤン テスト店',level:'2'}};
+ tags:{amenity:'restaurant',name:'バーミヤン テスト店',level:'2','brand:wikidata':'Q4674469'}};
 const tile={id:'0_0',gridX:0,gridY:0,sizeM:2000};
 const map=(kt=kai.tags,bt=bam.tags)=>({source:'OpenStreetMap contributors',tile,
  elements:[building,{...kai,tags:{...kt}},{...bam,tags:{...bt}}]});
