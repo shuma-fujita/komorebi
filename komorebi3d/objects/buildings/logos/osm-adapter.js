@@ -4,23 +4,24 @@ import {LOGO_BRANDS,FAMILY_MART_FACADE} from './brands/index.js?v=familymart-leg
 import {matchLogoFootprints} from './matching.js?v=logos-unified-name-v2-20261129';
 import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
 import {paintImageFacade} from './facade.js?v=commons-aspect-recovery-v1-20261129';
-import {registerWikidataFacade} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
+import {registerWikidataFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
 const nameKeys=['brand:ja','brand','brand:en','name:ja','name','name:en'];
 export function identifyLogoBrand(tags={}){
- // Only explicitly tagged OSM brands may produce image-logo facades.
- // Names may select a known facade style, but never authorize a logo alone.
+ // A valid Wikidata tag remains authoritative. Without it, only brands
+ // with a registered local PNG may match by name.
  const qid=String(tags['brand:wikidata']??'').trim();
- if(!/^Q[1-9]\d*$/.test(qid)||isIgnoredWikidataLogo(qid))return null;
+ if(qid&&(!/^Q[1-9]\d*$/.test(qid)||isIgnoredWikidataLogo(qid)))return null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
  // Brand=LAWSON is also used by variants: a named sub-brand takes precedence.
  const otherLawson=names.some(name=>['ローソンストア100','ローソン100','lawsonstore100','lawson100',
   'ナチュラルローソン','naturallawson'].some(prefix=>name.startsWith(normalize(prefix))));
  const existing=LOGO_BRANDS.find(e=>e.brand.exactBrand!==undefined ? tags.brand===e.brand.exactBrand : (e.brand.id!=='lawson'||!otherLawson)&&
   (e.brand.id==='au' ? nameKeys.some(key=>{const value=String(tags[key]??'').normalize('NFKC').trim().toLowerCase();return /^au(?:$|[\s\-‐‑–—]|ショップ|style(?=$|[\s\-‐‑–—]|[^\x00-\x7f])|[^\x00-\x7f])/.test(value);}) : names.some(name=>e.brand.names.some(alias=>name.startsWith(normalize(alias))))))?.brand;
- if(existing)return existing;
+ if(existing&&(qid||hasLocalFacadePng(existing.id)))return existing;
+ if(!qid)return null;
  // FamilyMart keeps its Commons fascia without the legacy logo registry entry.
  if(names.some(name=>FAMILY_MART_FACADE.brand.names.some(alias=>name.startsWith(normalize(alias)))))return FAMILY_MART_FACADE.brand;
  return {id:'wikidata:'+qid,names:[],wikidataId:qid};
