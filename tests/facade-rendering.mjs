@@ -45,8 +45,9 @@ const coord=(x,z)=>({lat:lat-z/111320,lon:lon+x/sx});
 const way=(id,points)=>({type:'way',id,tags:{building:'yes','building:levels':'4'},
  geometry:[...points,points[0]].map(([x,z])=>coord(x,z))});
 const main=way(90101,polygon);
+// Fixtures explicitly opt into logo rendering, as required for real OSM POIs.
 const tenant=(id,name,level)=>({type:'node',id,...coord(12,10),
- tags:{name,...(level===undefined?{}:{level})}});
+ tags:{name,'brand:wikidata':`Q${id}`,...(level===undefined?{}:{level})}});
 function scene(stores=[],extras=[],building=main){
  return buildMap({elements:[building,...stores,...extras]},{latitude:lat,longitude:lon,halfSize:200});
 }
