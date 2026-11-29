@@ -1,6 +1,5 @@
 // Logo registry: brand identity is independent of any OSM amenity/shop category.
 // Existing facade painters and brand definitions remain stable during migration.
-import {mcdonalds} from '../../food/mcdonalds.js?v=mcdonalds-poi-level-v2-20261122';
 import {daiso} from '../../variety/daiso.js?v=daiso-image-brand-20261122';
 import {kaikatsu} from '../../leisure/kaikatsu.js?v=kaikatsu-name-v1-20261122';
 import {gusto} from '../../food/gusto.js?v=food-gusto-v1-20261122';
@@ -35,7 +34,6 @@ import {rakutenMobile} from './rakuten-mobile.js?v=rakuten-mobile-v1-20261123';
 import {yoshinoya} from '../../food/yoshinoya.js?v=food-image-logo-v1-20261123';
 import {hidakaya} from '../../food/hidakaya.js?v=food-image-logo-v1-20261123';
 import {tonkatsuTonichi} from './tonkatsu-tonichi.js?v=tonkatsu-tonichi-v1-20261123';
-import {paintMcDonaldsFacade} from '../../food/mcdonalds-sign.js?v=wikidata-logo-v1-20261128';
 import {paintDaisoFacade} from '../../variety/daiso-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintKaikatsuFacade} from '../../leisure/kaikatsu-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintGustoFacade} from '../../food/gusto-sign.js?v=shared-facade-priority-v1-20261128';
@@ -76,7 +74,6 @@ import {mizuhoBank} from './mizuho-bank.js?v=commons-three-v1-20261129';
 import {acom} from './acom.js?v=commons-three-v1-20261129';
 import {paintToyokoInnFacade} from './toyoko-inn-sign.js?v=toyoko-white-v2-20261128';
 export const LOGO_BRANDS=Object.freeze([
- {brand:mcdonalds,paint:paintMcDonaldsFacade},
  {brand:daiso,paint:paintDaisoFacade},
  {brand:kaikatsu,paint:paintKaikatsuFacade},
  {brand:gusto,paint:paintGustoFacade},
