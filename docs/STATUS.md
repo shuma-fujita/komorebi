@@ -4,6 +4,8 @@
 
 ## 1. 次にやること
 
+- 2026-11-29：Chappy Devkitを6種類目の選択式パネルとしてmockとdevに追加。mockはユーザー実機PASS、devはGitHub反映済みでActions・Pages・実機確認待ち。Logo Labはパネル選択時のみiframeで読み込み、KomorebiのEngineや地図処理には接続しない。
+
 - 2026-11-29：Chappy DevkitのWikidata Logo Labで視覚比較したCommonsロゴ背景色の共通判定をKomorebiへ反映（a529a59、開発情報60c355f）。不透明領域の外周・内部で同系色の広がりを確認できた場合のみ候補色を採用し、その他は白背景。ブランド別の背景色指定は追加せず。**ユーザー実機PASS（2026-11-29）**。両コミットのGitHub Actionsもsuccess（46216046270、46216056695）。
 
 - 2026-11-29：Actions失敗ログ（run 46212444598）から旧food/osm-adapter.jsの削除済みmcdonalds.js importを特定。旧food識別・描画分岐と旧名前依存テストを撤去し、Q38076の汎用Wikidata識別テストへ更新。GitHub Actionsの実行一覧→job→ログを自力取得する手順を開発ルールに追記。反映後のActions・Pages・実機結果は確認待ち。
@@ -66,7 +68,7 @@
 | 領域 | 正本・概要 |
 | --- | --- |
 | ゲーム | [dev.html](../komorebi3d/dev.html)。森／松戸、ヘリ操作、A=WebGL、B=Three.js、A/B比較。固定Engine参照 |
-| UI | [build-ui.mjs](../komorebi3d/build-ui.mjs) と共通パネル部品。4枠（開発情報・ゲーム・テスト操作・実行ステータス）、5種類目のlocalStorage管理を枠に追加可能。mockは3Dなし・黒緑ダミー・ストレージ読み取り専用。ゲーム内の地図タグや入居施設警告はdevで直接開発し、mockに仮UIを増やさない |
+| UI | [build-ui.mjs](../komorebi3d/build-ui.mjs) と共通パネル部品。4枠（開発情報・ゲーム・テスト操作・実行ステータス）、5種類目のlocalStorage管理と6種類目のChappy Devkitを選択して枠に追加可能。mockは3Dなし・黒緑ダミー・ストレージ読み取り専用。ゲーム内の地図タグや入居施設警告はdevで直接開発し、mockに仮UIを増やさない |
 | 地図 | [map-loader.js](../komorebi3d/maps/map-loader.js)。旧2km／新Geofabrik 2kmを静的JSONからA/B独立取得。起動時のOverpass自動取得なし。「🧪 地図JSON読み込みログ」とコピー機能を維持 |
 | 建物・施設 | [map-builder.js](../komorebi3d/maps/map-builder.js)、[map-labels.js](../komorebi3d/maps/map-labels.js)、[map-occupants.js](../komorebi3d/maps/map-occupants.js)。建物単位の入居施設一覧、タグ編集、編集前／ドラフトのA/Bビルプレビュー（上30%／編集下70%） |
 | OSM | 本番は閲覧・ローカル下書き・確認・明示的な登録操作に対応。**本番登録UI接続済み・実送信はStep 6まで禁止。** テストはOAuth 2.0＋PKCE経由のコピーと任意タグ追加・変更（ユーザー実機PASS、削除UIなし／TEST API内部は削除対応） |
