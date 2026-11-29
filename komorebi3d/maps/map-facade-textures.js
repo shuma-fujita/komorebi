@@ -5,7 +5,51 @@ import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=com
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',yoshinoya:'Q776272',familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
-const WIKIDATA_BACKGROUND_OVERRIDES=Object.freeze({Q848773:0xffdd4d}); // Matsuya
+const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
+ Q848773:{background:0xffdd4d}, // Matsuya
+ Q4674469:{reverse:true} // Acom
+});
+// Swap the background and lettering colors in a Commons image. Each column
+// finds its own lettering color, so two-color wordmarks switch at their boundary.
+function reverseCommonsColors(image){
+ const w=image.naturalWidth,h=image.naturalHeight;
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+ ctx.drawImage(image,0,0);
+ const pixels=ctx.getImageData(0,0,w,h),data=pixels.data;
+ const corners=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]];
+ const read=(x,y)=>{const i=(y*w+x)*4;return [data[i],data[i+1],data[i+2],data[i+3]];};
+ const opaque=corners.map(([x,y])=>read(x,y)).filter(p=>p[3]>240);
+ const background=opaque.length>=3
+  ?[0,1,2].map(c=>Math.round(opaque.reduce((sum,p)=>sum+p[c],0)/opaque.length))
+  :[255,255,255];
+ const distance=(p)=>Math.sqrt([0,1,2].reduce((sum,c)=>sum+(p[c]-background[c])**2,0));
+ const columns=new Array(w).fill(null);
+ for(let x=0;x<w;x++){
+  let count=0,sum=[0,0,0];
+  for(let y=0;y<h;y+=Math.max(1,Math.floor(h/256))){
+   const p=read(x,y);
+   if(p[3]<96||distance(p)<55)continue;
+   for(let c=0;c<3;c++)sum[c]+=p[c];count++;
+  }
+  if(count)columns[x]=sum.map(v=>Math.round(v/count));
+ }
+ const populated=columns.map((v,i)=>v===null?-1:i).filter(i=>i>=0);
+ if(!populated.length)return null;
+ for(let x=0;x<w;x++)if(columns[x]===null){
+  const nearest=populated.reduce((a,b)=>Math.abs(a-x)<=Math.abs(b-x)?a:b);
+  columns[x]=columns[nearest];
+ }
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,letter=columns[x],alpha=data[i+3]/255;
+  const original=[0,1,2].map(c=>data[i+c]*alpha+background[c]*(1-alpha));
+  for(let c=0;c<3;c++)data[i+c]=Math.max(0,Math.min(255,Math.round(background[c]+letter[c]-original[c])));
+  data[i+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);
+ const first=columns[Math.floor(w/2)];
+ return {image:canvas,background:(first[0]<<16)|(first[1]<<8)|first[2]};
+}
 const dynamicWikidataIds=new Map();
 export function registerWikidataFacade(id){
  if(!/^Q[1-9]\d*$/.test(id))throw Error('Invalid Wikidata logo id');
@@ -487,9 +531,10 @@ export function createMapFacadeTextureLayer(renderer){
      ' / 切抜 '+sw+'×'+sh+'px (x='+sx+', y='+sy+')'+
      ' / 配置 '+w.toFixed(1)+'×'+h.toFixed(1)+'px / キャンバス '+width+'×'+height+'px'+
      ' / 追加余白 '+(padding*100)+'% / UV実形状比率 '+(actualAspect||0).toFixed(2)+' / '+(geometryMatchesCommons?'全面配置':'従来配置（比率不一致）'));
-    ctx.drawImage(remote,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
+    const reverse=WIKIDATA_SIGN_OVERRIDES[wikidataId]?.reverse?reverseCommonsColors(remote):null;
+    ctx.drawImage(reverse?.image??remote,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
-     resource.commonsCornerColor=WIKIDATA_BACKGROUND_OVERRIDES[wikidataId]??corners.color;
+     resource.commonsCornerColor=WIKIDATA_SIGN_OVERRIDES[wikidataId]?.background??reverse?.background??corners.color;
      reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
      if(name==='lawson')reportWikidataLogoStage(wikidataId,'background','success',
