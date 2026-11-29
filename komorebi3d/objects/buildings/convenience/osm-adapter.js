@@ -2,10 +2,11 @@ export {resolveStorePaint as resolveConveniencePaint} from '../store-levels.js?v
 import {BUILDING_POI_OUTSIDE_TOLERANCE_METRES} from '../../../maps/building-poi-match-const.js?v=shared-outside-1m-20261119';
 // OSM adapter: brand matching, OSM floor metadata and legacy storefront walls.
 import {CONVENIENCE_DOOR_WIDTH_M} from './const.js?v=convenience-one-sign-v3-20261112';
-import {convenienceRoofColor,paintConvenienceGlazing,paintConvenienceSign} from './common.js?v=occupancy-facade-modes-v1-20261123';
+import {convenienceRoofColor,paintConvenienceGlazing,paintConvenienceSign,entranceLogoSize} from './common.js?v=occupancy-facade-modes-v1-20261123';
 import {sevenEleven} from './seven-eleven.js?v=seven-sign-green-bands-v2-20261112';
 import {lawsonStore100} from './lawson-store100.js?v=lawson-storefront-20261119';
 import {ministop} from './ministop.js?v=ministop-white-logo-v2-20261112';
+import {getFacadeImageAspectRatio} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
 // Distance tolerance in centimetres; edit 100 to adjust the allowed POI offset.
 export const CONVENIENCE_MATCH_TOLERANCE_CM=BUILDING_POI_OUTSIDE_TOLERANCE_METRES*100;
 // Standard Lawson now uses the shared image-logo facade. Keep Store 100 dedicated.
@@ -111,7 +112,7 @@ function validPositiveNumber(value){
  const n=Number(value);
  return Number.isFinite(n)&&n>0?n:null;
 }
-function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blocked=false,baseColor=0xa8afb5}={}){
+function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blocked=false,baseColor=0xa8afb5,texturedFaces=null,ownerKey=null}={}){
  if(!brand.sign)return false;
  const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
  if(length<.1||top-bottom<.2)return false;
@@ -124,8 +125,30 @@ function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blo
   quad(mesh,point(u0,y0,offset),point(u1,y0,offset),
     point(u1,y1,offset),point(u0,y1,offset),tint);
  };
+ // Keep the legacy storefront colors, glass and fascia, but replace only
+ // MINISTOP's hand-drawn emblem/letters with its Commons P154 texture.
+ const wikiLogo=brand.id==='ministop'&&entrance&&Array.isArray(texturedFaces);
+ const sign=wikiLogo?{...brand.sign,label:'',logo:{background:brand.sign.logo.background}}:brand.sign;
  paintConvenienceSign(rect,(p0,p1,p2,p3,t)=>quad(mesh,p0,p1,p2,p3,t),
-   point,brand.sign,{length,bottom:signBottom,top,entrance});
+   point,sign,{length,bottom:signBottom,top,entrance});
+ if(wikiLogo){
+  const bandHeight=top-signBottom;
+  const aspect=getFacadeImageAspectRatio('ministop',3.2);
+  const {width,height:logoHeight}=entranceLogoSize(length,bandHeight,aspect,{fit:true});
+  if(width>0&&logoHeight>0){
+   const left=(length-width)/2,right=left+width;
+   const low=signBottom+(bandHeight-logoHeight)/2,high=low+logoHeight;
+   const a=point(left,low,.07),b=point(right,low,.07);
+   const c=point(right,high,.07),d=point(left,high,.07);
+   const surface={texture:'ministop',ownerKey,backgroundColor:brand.sign.logo.background,
+    backgroundUV:[.04,.04],backgroundSample:'fixed',logoAspectRatio:aspect,
+    backgroundPositions:[],positions:[],uvs:[]};
+   for(const [p,uv] of [[a,[0,1]],[b,[1,1]],[c,[1,0]],[a,[0,1]],[c,[1,0]],[d,[0,0]]]){
+    surface.positions.push(...p);surface.uvs.push(...uv);
+   }
+   texturedFaces.push(surface);
+  }
+ }
  if(blocked)rect(0,length,bottom,signBottom,baseColor);
  else paintConvenienceGlazing(rect,{length,bottom,top:signBottom,
    side:entrance?'front':side==='back'?'back':'side',backWall:true});
@@ -141,7 +164,7 @@ export function resolveOsmConvenienceRoofColor(spans,tags,height,baseColor){
  return convenienceRoofColor({hasStore:true,singleStorey,baseColor});
 }
 
-export function paintConvenienceWall(quad,mesh,a,b,height,baseColor,spans,facadeSide='side',outward=1,blocked=false,plainWallExclusions=[]){
+export function paintConvenienceWall(quad,mesh,a,b,height,baseColor,spans,facadeSide='side',outward=1,blocked=false,plainWallExclusions=[],texturedFaces=null,ownerKey=null){
  const emitWall=(bottom,top,color)=>{
   if(top>bottom+1e-8)
    quad(mesh,[a[0],bottom,a[1]],[b[0],bottom,b[1]],[b[0],top,b[1]],[a[0],top,a[1]],color);
@@ -166,7 +189,7 @@ export function paintConvenienceWall(quad,mesh,a,b,height,baseColor,spans,facade
   // Higher-floor signs are unaffected by neighboring buildings.
   if(blocked&&span.bottom<1e-8){
    wall(span.bottom,span.top,baseColor);
-  }else if(!span.brand.sign||!convenienceStoreFacade(quad,mesh,a,b,span.bottom,span.top,facadeSide,outward,span.brand)){
+  }else if(!span.brand.sign||!convenienceStoreFacade(quad,mesh,a,b,span.bottom,span.top,facadeSide,outward,span.brand,{texturedFaces,ownerKey})){
    wall(span.bottom,span.top,baseColor);
   }
 
