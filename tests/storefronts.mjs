@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import {buildMap} from '../komorebi3d/maps/map-builder.js';
-import {identifyLogoBrand,matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
-import {matchFoodBuildings,resolveFoodPaint} from '../komorebi3d/objects/buildings/food/osm-adapter.js';
+import {identifyLogoBrand,matchLogoBuildings,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
+import {matchFoodBuildings} from '../komorebi3d/objects/buildings/food/osm-adapter.js';
 import {applySavedOsmTagChangesToMap} from '../komorebi3d/maps/osm-pending-changes.js';
 import {patchLiveGeofabrikMap} from '../komorebi3d/maps/map-live-osm-changes.js';
 import {matchConvenienceBuildings} from '../komorebi3d/objects/buildings/convenience/osm-adapter.js';
@@ -26,7 +26,6 @@ const cases=[
  ['磯丸水産 松戸駅前店',{amenity:'pub'},'isomaru'],
  ['磯丸水産 松戸駅前店',{amenity:'restaurant'},'isomaru'],
  ['磯丸水産 松戸駅前店',{office:'company'},'isomaru'],
- ['マクドナルド 松戸店',{shop:'yes'},'mcdonalds'],
  ['ダイソー 松戸店',{amenity:'restaurant'},'daiso'],
  ['快活CLUB 松戸店',{office:'company'},'kaikatsu'],
  ['ガスト 松戸店',{shop:'yes'},'gusto'],
@@ -92,12 +91,12 @@ assert.equal(build(poi(880002,'知らない店舗',{amenity:'pub'})).texturedFac
 const noPoint={...poi(880002,'磯丸水産',{amenity:'pub'}),lat:lat+0.02};
 assert.equal(build(noPoint).texturedFaces.length,0);
 const mcd=poi(880002,'マクドナルド',{amenity:'fast_food'});
-assert.equal(matchFoodBuildings(map(mcd).elements,project,1000).get(building.id)[0].brand.id,'mcdonalds');
-assert.equal(resolveFoodPaint(matchFoodBuildings(map(mcd).elements,project,1000).get(building.id),building.tags,18).length,0,'legacy opaque food renderer must not draw image-backed logos');
-// Public adapter remains available for callers outside the map builder.
-const painted=[];
-const matched=matchLogoBuildings(map(mcd).elements,project,1000).get(building.id);
-assert.equal(paintLogoBuilding(()=>{}, {},[[0,0],[24,0],[24,20],[0,20]],matched,building.tags,18,null,painted,'way/880001',[]),1);
+assert.equal(identifyLogoBrand(mcd.tags),null,'Name alone must not activate a removed legacy brand');
+assert.equal(matchFoodBuildings(map(mcd).elements,project,1000).has(building.id),false);
+const wikiMcd={...mcd,tags:{...mcd.tags,'brand:wikidata':'Q38076'}};
+assert.equal(identifyLogoBrand(wikiMcd.tags)?.id,'wikidata:Q38076');
+assert.equal(matchFoodBuildings(map(wikiMcd).elements,project,1000).has(building.id),false);
+assert.equal(matchLogoBuildings(map(wikiMcd).elements,project,1000).get(building.id)?.[0]?.brand.id,'wikidata:Q38076');
 console.log('Industry-independent logos: category independence, Yoshinoya/Hidakaya migration, multi-floor and guards PASS');
 
 for(const name of ['ローソンストア100','LAWSON STORE 100','ナチュラルローソン','Natural LAWSON']){
