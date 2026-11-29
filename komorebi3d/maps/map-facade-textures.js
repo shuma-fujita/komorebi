@@ -16,6 +16,26 @@ const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q524757:{reverse:true}, // KFC
  Q307110:{reverse:true} // au
 });
+// File-specific Commons fixes; other logos bypass pixel cleanup entirely.
+const LOGO_FILE_CLEANUPS=Object.freeze({
+ // Komeda's Coffee Shop logo.svg固有の白・薄ピンク系ノイズを透明化する
+ "Komeda's Coffee Shop logo.svg":cleanupKomedaLogo
+});
+function cleanupKomedaLogo(image){
+ const canvas=document.createElement('canvas');
+ canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ if(!ctx)return image;
+ ctx.drawImage(image,0,0);
+ const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+ const data=pixels.data;
+ for(let i=0;i<data.length;i+=4){
+  const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
+  if(a>0&&r>=220&&g>=145&&b>=105&&g>b&&g-b<=90)data[i+3]=0;
+ }
+ ctx.putImageData(pixels,0,0);
+ return canvas;
+}
 // Swap the dominant lettering and background colors while preserving accents.
 function reverseCommonsColors(image){
  const w=image.naturalWidth,h=image.naturalHeight;
@@ -556,7 +576,13 @@ export function createMapFacadeTextureLayer(renderer){
      ' / 追加余白 '+(padding*100)+'% / UV実形状比率 '+(actualAspect||0).toFixed(2)+' / '+(geometryMatchesCommons?'全面配置':'従来配置（比率不一致）'));
     const signOverride=WIKIDATA_SIGN_OVERRIDES[wikidataId];
     const reverse=signOverride?.reverse?reverseCommonsColors(remote):null;
-    ctx.drawImage(reverse?.image??remote,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
+    const cleanup=Object.hasOwn(LOGO_FILE_CLEANUPS,remote.commonsFilename)
+     ?LOGO_FILE_CLEANUPS[remote.commonsFilename]:null;
+    let logoSource=reverse?.image??remote;
+    if(cleanup){
+     try{logoSource=cleanup(remote);}catch(error){console.warn('Commons logo cleanup failed:',remote.commonsFilename,error);}
+    }
+    ctx.drawImage(logoSource,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
      resource.commonsCornerColor=WIKIDATA_SIGN_OVERRIDES[wikidataId]?.background??reverse?.background??corners.color;
      reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
