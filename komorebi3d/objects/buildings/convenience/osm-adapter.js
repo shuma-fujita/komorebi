@@ -127,12 +127,30 @@ function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blo
  };
  // Keep the legacy storefront colors, glass and fascia, but replace only
  // MINISTOP's hand-drawn emblem/letters with its Commons P154 texture.
- const wikiLogo=brand.id==='ministop'&&entrance&&Array.isArray(texturedFaces);
- const colors=wikiLogo?getMinistopFacadePalette():null;
- const sign=wikiLogo?{...brand.sign,label:'',bands:brand.sign.bands.map(band=>({
+ const wikiFacade=brand.id==='ministop'&&Array.isArray(texturedFaces);
+ const wikiLogo=wikiFacade&&entrance;
+ const colors=wikiFacade?getMinistopFacadePalette():null;
+ const sign=wikiFacade?{...brand.sign,label:'',bands:brand.sign.bands.map(band=>({
   ...band,color:band.color===0xffd900?colors.yellow:band.color===0x0875da?colors.blue:band.color
  })),logo:{background:colors.yellow,quads:[]}}:brand.sign;
- paintConvenienceSign(rect,(p0,p1,p2,p3,t)=>quad(mesh,p0,p1,p2,p3,t),
+ // The legacy building mesh is lit, while Commons logos are rendered unlit.
+ // Render the yellow/blue strips as unlit solid facade surfaces too, using
+ // exactly the palette sampled from the Commons logo. Preserve the legacy
+ // fascia geometry, red strip, entrance plate and dividers.
+ const signRect=(u0,u1,y0,y1,tint,offset=0)=>{
+  if(wikiFacade&&Math.abs(offset-.006)<1e-7&&(tint===colors.yellow||tint===colors.blue)){
+   const a=point(u0,y0,offset),b=point(u1,y0,offset);
+   const c=point(u1,y1,offset),d=point(u0,y1,offset);
+   const surface={texture:'ministop',ownerKey,backgroundColor:tint,
+    backgroundUV:[.04,.04],backgroundSample:'fixed',logoAspectRatio:1,
+    backgroundPositions:[],positions:[],uvs:[]};
+   for(const v of [a,b,c,a,c,d])surface.backgroundPositions.push(...v);
+   texturedFaces.push(surface);
+   return;
+  }
+  rect(u0,u1,y0,y1,tint,offset);
+ };
+ paintConvenienceSign(signRect,(p0,p1,p2,p3,t)=>quad(mesh,p0,p1,p2,p3,t),
    point,sign,{length,bottom:signBottom,top,entrance});
  if(wikiLogo){
   const bandHeight=top-signBottom;
