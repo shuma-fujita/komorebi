@@ -102,6 +102,8 @@ export function registerWikidataFacade(id){
 }
 const wikidataForTexture=name=>WIKIDATA_BRANDS[name]??dynamicWikidataIds.get(name);
 const hasFacadeTexture=name=>Object.hasOwn(TEXTURE_URLS,name)||dynamicWikidataIds.has(name);
+// The local-PNG registry is also the single source of truth for name-only fallback.
+// Removing a PNG URL automatically disables that fallback for the brand.
 const TEXTURE_URLS=Object.freeze({
  familymart:null,
  ministop:null,
@@ -135,6 +137,7 @@ const TEXTURE_URLS=Object.freeze({
  isomaru:new URL('../assets/textures/brands/isomaru.png?v=brand-png-20261123',import.meta.url).href,
  hoshino:new URL('../assets/textures/brands/hoshino.png?v=brand-png-20261123',import.meta.url).href
 });
+export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
 
  // The map builder is synchronous; decode PNG dimensions before it starts.
  // The registry is shared with both texture renderers, including previews.
