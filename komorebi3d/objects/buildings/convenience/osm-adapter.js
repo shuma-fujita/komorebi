@@ -132,7 +132,10 @@ function convenienceStoreFacade(quad,mesh,a,b,bottom,top,side,outward,brand,{blo
  const colors=wikiFacade?getMinistopFacadePalette():null;
  const sign=wikiFacade?{...brand.sign,label:'',background:colors.white,
   bands:brand.sign.bands.map(band=>({
-   ...band,color:band.color===0xffd900?colors.yellow:band.color===0x0875da?colors.blue:band.color
+   ...band,
+   // Extend only the upper yellow strip to the fascia top.
+   to:band.color===0xffd900?1:band.to,
+   color:band.color===0xffd900?colors.yellow:band.color===0x0875da?colors.blue:band.color
   })),logo:{background:colors.yellow,quads:[],entranceBands:true,
    entranceBandGap:Math.min(length*.8,entranceLogoSize(length,top-signBottom,
     getFacadeImageAspectRatio('ministop',3.2),{fit:true}).width+(top-signBottom)*.12)}}:brand.sign;
