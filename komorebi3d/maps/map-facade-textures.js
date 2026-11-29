@@ -3,7 +3,7 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
-const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',yoshinoya:'Q776272',familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
+const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',yoshinoya:'Q776272',familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469',au:'Q307110'});
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q848773:{background:0xffdd4d}, // Matsuya
