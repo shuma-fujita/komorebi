@@ -10,7 +10,6 @@ const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
 const nameKeys=['brand:ja','brand','brand:en','name:ja','name','name:en'];
 export function identifyLogoBrand(tags={}){
  // Distinctive brand identifier is safe even if a POI has no name or category.
- if(tags['brand:wikidata']==='Q38076')return LOGO_BRANDS.find(e=>e.brand.id==='mcdonalds')?.brand??null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
  // Brand=LAWSON is also used by variants: a named sub-brand takes precedence.
  const otherLawson=names.some(name=>['ローソンストア100','ローソン100','lawsonstore100','lawson100',
@@ -54,13 +53,9 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
   for(const group of contiguousLogoGroups(spans)){
    if(occupied.some(other=>group.bottom<other.top-1e-8&&group.top>other.bottom+1e-8))continue;
    const ground=spans.find(span=>Math.abs(span.bottom)<1e-8);
-   const wikidataStores=stores.filter(s=>s.brand?.id===brand.id&&s.wikidata==='Q38076');
-   const wikidataSpans=brand.id==='mcdonalds'
-    ?resolveLogoLevels(wikidataStores,tags,height,inferredLevels,brand.id):[];
-   const logoWikidata=wikidataSpans.some(s=>s.bottom<group.top-1e-8&&s.top>group.bottom+1e-8)?'Q38076':null;
    const groundGlassTop=group.bottom<1e-8&&ground?ground.top:null;
    if(paint(quad,mesh,polygon,{bottom:group.bottom,top:group.top,texturedFaces,ownerKey,
-    groundGlassTop,entranceEdgeIndex,blockedWalls,logoWallIndices,facadeAssessment,logoWikidata})){
+    groundGlassTop,entranceEdgeIndex,blockedWalls,logoWallIndices,facadeAssessment})){
     occupied.push(group);count++;
     // Report only successfully generated image facades, never speculative
     // occupancy or groups rejected by the painter / floor conflict check.
