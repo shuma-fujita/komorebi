@@ -170,6 +170,8 @@ export function loadWikidataLogo(id){
      throw Error('Unexpected Commons image host: '+parsed.hostname);
     const image=await loadImage(parsed.href);
     logoImageUrl=parsed.href;
+    // Keep the exact Commons file identity with the decoded image for file-specific processing.
+    image.commonsFilename=filename;
     reportWikidataLogoStage(id,'commons','success',image.naturalWidth+'×'+image.naturalHeight);
     return image;
    }catch(error){
