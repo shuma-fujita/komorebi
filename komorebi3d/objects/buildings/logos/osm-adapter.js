@@ -9,7 +9,10 @@ const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
 const nameKeys=['brand:ja','brand','brand:en','name:ja','name','name:en'];
 export function identifyLogoBrand(tags={}){
- // Distinctive brand identifier is safe even if a POI has no name or category.
+ // Only explicitly tagged OSM brands may produce image-logo facades.
+ // Names may select a known facade style, but never authorize a logo alone.
+ const qid=String(tags['brand:wikidata']??'').trim();
+ if(!/^Q[1-9]\d*$/.test(qid))return null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
  // Brand=LAWSON is also used by variants: a named sub-brand takes precedence.
  const otherLawson=names.some(name=>['ローソンストア100','ローソン100','lawsonstore100','lawson100',
@@ -19,8 +22,6 @@ export function identifyLogoBrand(tags={}){
  if(existing)return existing;
  // FamilyMart keeps its Commons fascia without the legacy logo registry entry.
  if(names.some(name=>FAMILY_MART_FACADE.brand.names.some(alias=>name.startsWith(normalize(alias)))))return FAMILY_MART_FACADE.brand;
- const qid=String(tags['brand:wikidata']??'').trim();
- if(!/^Q[1-9]\d*$/.test(qid))return null;
  return {id:'wikidata:'+qid,names:[],wikidataId:qid};
 }
 export function matchLogoBuildings(elements,project,halfSize){
