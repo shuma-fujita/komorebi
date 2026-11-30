@@ -216,6 +216,30 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
    }
   }catch{/* Keep legacy colors if Commons pixels are unavailable. */}
  }
+ const sevenElevenPalette={orange:0xf77d3a,green:0x00774f,red:0xb31c43};
+ export function getSevenElevenFacadePalette(){return {...sevenElevenPalette};}
+ function sampleSevenElevenPalette(image){
+  try{
+   const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return;
+   ctx.drawImage(image,0,0);
+   const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+   const bins={orange:new Map(),green:new Map(),red:new Map()};
+   for(let i=0;i<data.length;i+=4){
+    const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];if(a<220)continue;
+    const category=r>160&&g>65&&g<r*.82&&b<g*.78?'orange':
+     g>55&&g>r*1.3&&g>b*1.15?'green':
+     r>95&&r>g*1.5&&r>b*1.25?'red':null;
+    if(!category)continue;
+    const color=(r<<16)|(g<<8)|b;
+    bins[category].set(color,(bins[category].get(color)||0)+1);
+   }
+   for(const name of ['orange','green','red']){
+    const best=[...bins[name]].sort((a,b)=>b[1]-a[1])[0];
+    if(best)sevenElevenPalette[name]=best[0];
+   }
+  }catch{/* Retain fallback colors if Commons pixels cannot be read. */}
+ }
  export function getFamilymartFacadePalette(){return {...familymartPalette};}
  // Sample the original Commons pixels, not guessed CSS colors.
  function sampleFamilymartPalette(image){
@@ -246,7 +270,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
  export function prepareFacadeImageMetadata(){
   if(typeof Image==='undefined')return Promise.resolve(imageAspectRatios.size);
   if(metadataPending)return metadataPending;
-  const pending=[...Object.entries(TEXTURE_URLS),['wikidata:Q1191685',null]].filter(([name])=>!imageAspectRatios.has(name)||Object.hasOwn(COMMONS_ASPECT_FALLBACKS,name));
+  const pending=[...Object.entries(TEXTURE_URLS),['wikidata:Q1191685',null],['wikidata:Q259340',null]].filter(([name])=>!imageAspectRatios.has(name)||Object.hasOwn(COMMONS_ASPECT_FALLBACKS,name));
   metadataPending=Promise.all(pending.map(async([name,url])=>{
    // The geometry is built synchronously after this preparation. For Commons
    // brands, use the *selected* remote logo ratio rather than the square
@@ -272,6 +296,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
      ]);
      if(remote.naturalWidth>0&&remote.naturalHeight>0){
       if(name==='wikidata:Q1191685')sampleFamilymartPalette(remote);
+       if(name==='wikidata:Q259340')sampleSevenElevenPalette(remote);
       if(name==='ministop')sampleMinistopPalette(remote);
       imageAspectRatios.set(name,remote.naturalWidth/remote.naturalHeight);
       return;
