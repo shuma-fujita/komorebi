@@ -8,6 +8,7 @@ const WIKIDATA_BRANDS=Object.freeze({ministop:'Q1038929'});
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q1191685:{customFacade:true}, // FamilyMart
  Q6137375:{customFacade:true}, // Sukiya
+ Q259340:{customFacade:true}, // Seven-Eleven
  Q848773:{background:0xffdd4d}, // Matsuya
  Q11294597:{background:0x8e1439}, // Caffe Veloce
  Q11302679:{background:0x422212}, // Komeda Coffee
