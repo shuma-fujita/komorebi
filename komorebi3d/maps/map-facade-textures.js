@@ -9,7 +9,7 @@ const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q848773:{background:0xffdd4d}, // Matsuya
  Q11294597:{background:0x8e1439}, // Caffe Veloce
  Q11302679:{background:0x422212}, // Komeda Coffee
- Q2660418:{halfReverse:true}, // SMBC
+ Q2660418:{'reverse-bottom':true}, // SMBC
  Q4674469:{reverse:true}, // Acom
  Q244457:{reverse:true}, // Subway
  Q893011:{background:0xee7a00}, // Book Off
@@ -39,7 +39,7 @@ function cleanupKomedaLogo(image){
  return canvas;
 }
 // Reverse only the lettering below the transparent gap; retain the upper logo.
-function halfReverseCommonsColors(image){
+function reverseBottomCommonsColors(image){
  const w=image.naturalWidth,h=image.naturalHeight;
  const source=document.createElement('canvas');source.width=w;source.height=h;
  const sc=source.getContext('2d',{willReadFrequently:true});if(!sc)return null;
@@ -620,16 +620,16 @@ export function createMapFacadeTextureLayer(renderer){
      ' / 追加余白 '+(padding*100)+'% / UV実形状比率 '+(actualAspect||0).toFixed(2)+' / '+(geometryMatchesCommons?'全面配置':'従来配置（比率不一致）'));
     const signOverride=WIKIDATA_SIGN_OVERRIDES[wikidataId];
     const reverse=signOverride?.reverse?reverseCommonsColors(remote):null;
-    const halfReverse=signOverride?.halfReverse?halfReverseCommonsColors(remote):null;
+    const reverseBottom=signOverride?.['reverse-bottom']?reverseBottomCommonsColors(remote):null;
     const cleanup=Object.hasOwn(LOGO_FILE_CLEANUPS,remote.commonsFilename)
      ?LOGO_FILE_CLEANUPS[remote.commonsFilename]:null;
-    let logoSource=halfReverse?.image??reverse?.image??remote;
+    let logoSource=reverseBottom?.image??reverse?.image??remote;
     if(cleanup){
      try{logoSource=cleanup(remote);}catch(error){console.warn('Commons logo cleanup failed:',remote.commonsFilename,error);}
     }
     ctx.drawImage(logoSource,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
-     resource.commonsCornerColor=signOverride?.background??halfReverse?.background??reverse?.background??corners.color;
+     resource.commonsCornerColor=signOverride?.background??reverseBottom?.background??reverse?.background??corners.color;
      reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
      if(name==='lawson')reportWikidataLogoStage(wikidataId,'background','success',
