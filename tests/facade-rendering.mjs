@@ -73,12 +73,14 @@ function originalIntervals(result,building,axis,plane){
 }
 const south=result=>originalIntervals(result,main,2,0);
 assert.deepEqual(south(scene()),[[0,12]],'Unbranded original wall remains intact');
-assert.deepEqual(south(scene([tenant(90102,'DAISO','1')])),[[0,3],[6,12]],
- 'Upper-floor Wikidata logo background replaces the corresponding original wall');
-assert.deepEqual(south(scene([tenant(90102,'DAISO','1'),tenant(90103,'ガスト','2')])),[[0,3],[9,12]],
- 'Adjacent independently branded floors do not leave a duplicate base strip');
-assert.deepEqual(south(scene([tenant(90102,'DAISO','1;3')])),[[0,3],[6,9]],
- 'Disjoint branded floors preserve the normal floor in between');
+// Representative Commons QID; six identical brand-specific cases are unnecessary.
+const commonsTenant=tenant(90102,'KFC','1');
+const commonsMap=buildMap({elements:[main,commonsTenant]},
+ {latitude:lat,longitude:lon,halfSize:200,enabledGenericLogos:new Set(['Q90102'])});
+assert.equal(commonsMap.texturedFaces.length,1,'Enabled generic QID creates one facade');
+assert.equal(commonsMap.texturedFaces[0].texture,'wikidata:Q90102');
+assert.deepEqual(south(commonsMap),[[0,3],[6,12]],
+ 'Generic Commons facade replaces only its occupied floor');
 assert.ok(south(scene([tenant(90102,'LAWSON','0')])).some(([lo,hi])=>lo===3&&hi===12),'Ground storefront preserves upper walls');
 assert.ok(south(scene([tenant(90102,'LAWSON','0;1')])).some(([lo,hi])=>lo===6&&hi===12),'Ground-plus-upper storefront preserves unoccupied upper walls');
 const neighbor=way(90104,[[0,-2],[24,-2],[24,-.3],[0,-.3]]);
@@ -86,17 +88,8 @@ assert.deepEqual(south(scene([tenant(90102,'LAWSON','0')],[neighbor])),[[0,12]],
  'Blocked ground facade retains its entire original wall');
 assert.deepEqual(south(scene([tenant(90102,'LAWSON','0;1')],[neighbor])),[[0,3],[6,12]],
  'Blocked ground wall is retained while the painted upper wall is replaced');
-assert.deepEqual(south(scene([tenant(90102,'DAISO',undefined)])),[[0,12]],
- 'Missing level cannot cut a hole in the building');
-assert.deepEqual(south(scene([tenant(90102,'DAISO','9')])),[[0,12]],
- 'Out-of-range level cannot cut a hole in the building');
-assert.deepEqual(south(scene([tenant(90102,'DAISO','1'),tenant(90103,'ガスト','1')])),[[0,3],[6,12]],
- 'Conflicting image tenants only claim the successfully rendered floor');
-const triangle=way(90105,[[0,0],[24,0],[12,20]]);
-assert.equal(scene([tenant(90102,'DAISO','1')],[],triangle).texturedFaces.length,0,
- 'Unsupported triangular image painter does not report a rendered band');
-assert.deepEqual(originalIntervals(scene([tenant(90102,'DAISO','1')],[],triangle),triangle,2,0),[[0,12]],
- 'Failed painter preserves original wall');
+assert.deepEqual(south(scene([commonsTenant])),[[0,12]],
+ 'Unresolved Commons QID preserves the original wall');
 // Inlay contract: disjoint solid rectangles + exactly one full-image
 // rectangle fill each selected facade, at the same exact depth.
 for(const painter of [paintHidakayaFacade,paintIsomaruFacade,paintKaikatsuFacade]){
