@@ -17,7 +17,6 @@ const map=tenant=>({elements:[building,tenant]});
 const build=tenant=>buildMap(map(tenant),{latitude:lat,longitude:lon,halfSize:1000});
 const cases=[
  ['星乃珈琲店',{},'hoshino'],
- ['ローソン',{},'lawson'],
  ['ドトールコーヒーショップ 松戸店',{amenity:'cafe'},'doutor'],
  ['DOUTOR Matsudo',{},'doutor'],
  ['大黒屋 松戸店',{shop:'pawnbroker'},'daikokuya'],
@@ -52,6 +51,11 @@ for(const [name,category,texture] of cases){
  assert.ok(faces[0].positions.every((n,i)=>i%3!==1||(n>=6-1e-8&&n<=9+1e-8)));
 }
 // Representative Commons-only QID contract: no name fallback, QID is authoritative.
+for(const [name,qid] of [['ローソン','Q1557223'],['ミスタードーナツ','Q1065819']]){
+ assert.equal(identifyLogoBrand({name}),null,'Removed PNG brands require a QID');
+ assert.equal(identifyLogoBrand({name,'brand:wikidata':qid})?.id,'wikidata:'+qid);
+}
+
 assert.equal(identifyLogoBrand({name:'KFC'}),null);
 assert.equal(identifyLogoBrand({name:'KFC','brand:wikidata':'Q524757'})?.id,'wikidata:Q524757');
 for(const [name,id] of [['DOUTOR','doutor'],['大黒屋','daikokuya']]){
