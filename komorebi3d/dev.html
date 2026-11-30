@@ -773,7 +773,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=auto-release-20261126";
-import {loadMap,TEST_TILE_ID} from "./maps/map-loader.js?v=auto-release-20261126";
+import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=auto-release-20261126";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
 import {recordConfirmedOsmTagChanges} from "./maps/osm-pending-changes.js?v=auto-release-20261126";
 import {patchLiveGeofabrikMap,refreshGenericWikidataBuilding} from "./maps/map-live-osm-changes.js?v=generic-async-swap-name-v2-20261129";
@@ -1138,7 +1138,7 @@ const inputManager=new InputManager(engineInputAdapter);
 // an embedded iOS WebView scroll the surrounding page/test panel.
 const tenantTouches=new Map();
 function tenantPaneAt(x,y){
- if(activeWorld!=='matsudo')return null;
+ if(activeWorld==='forest')return null;
  for(const screen of ['A','B']){
   if(!isVisibleScreen(screen))continue;
   const pane=matsudoLabels[screen]?.scrollPaneAt(x,y);
@@ -1271,7 +1271,7 @@ function setOsmEditorOpen(open,details=null){
  }
 }
 function findLabelHit(x,y){
- if(activeWorld!=='matsudo')return null;
+ if(activeWorld==='forest')return null;
  for(const screen of ['A','B']){
   if(!isVisibleScreen(screen))continue;
   const layer=matsudoLabels[screen],hit=layer?.hitTest(x,y);
@@ -1328,7 +1328,7 @@ function clearTappedBuildings(){
 if(gameView){
  for(const zone of [gameView.movePad,gameView.cameraPad]){
   zone.addEventListener('pointerdown',event=>{
-   if(activeWorld!=='matsudo'||activeOsmEditors||(!event.isPrimary&&event.pointerType!=='touch'))return;
+   if(activeWorld==='forest'||activeOsmEditors||(!event.isPrimary&&event.pointerType!=='touch'))return;
    const state={x:event.clientX,y:event.clientY,maxDistance:0,
     blocked:Boolean(findLabelHit(event.clientX,event.clientY)||tenantPaneAt(event.clientX,event.clientY))};
    buildingTapPointers.set(event.pointerId,state);
@@ -1354,7 +1354,7 @@ if(gameView){
   zone.addEventListener('pointerup',event=>{
    const pointer=buildingTapPointers.get(event.pointerId);
    buildingTapPointers.delete(event.pointerId);
-   if(!pointer||pointer.blocked||activeWorld!=='matsudo'||activeOsmEditors)return;
+   if(!pointer||pointer.blocked||activeWorld==='forest'||activeOsmEditors)return;
    if(Math.max(pointer.maxDistance,Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y))>LABEL_TAP_TOLERANCE_PX)return;
    if(findLabelHit(event.clientX,event.clientY)||tenantPaneAt(event.clientX,event.clientY))return;
    let tappedScreen=null;
@@ -1386,7 +1386,7 @@ function releaseEngineInput(){inputManager.clear();}
 function resetGameForTest(){
  // Reset controls and actor without reloading the selected world or its renderer.
  core.reset();resetHouse();engineInputAdapter?.resetZoom();
- if(activeWorld==='matsudo'){
+ if(activeWorld!=='forest'){
   flightAltitude=20;
   cameraRig.state.pitch=0;
   cameraRig.state.yaw=Math.PI/2;
@@ -1419,7 +1419,7 @@ function update(dt,commands){
  const stickX=commands.moveX,stickY=commands.moveY,{yaw,pitch}=cameraRig.snapshot();
  // The flight vector follows the shared camera pitch. The existing Engine
  // CharacterMotionCore2D still owns horizontal movement and map boundaries.
- const flying=activeWorld==='matsudo';
+ const flying=activeWorld!=='forest';
  const forward=stickY*(flying?Math.cos(pitch):1);
  const worldX=stickX*Math.cos(yaw)+forward*Math.sin(yaw);
  const worldZ=-stickX*Math.sin(yaw)+forward*Math.cos(yaw);
@@ -1435,7 +1435,7 @@ function update(dt,commands){
  core.update(flying?dt*5:dt,{x:worldX*co-worldZ*si,y:worldX*si+worldZ*co});
  if(flying)flightAltitude=clamp(flightAltitude+Math.sin(pitch)*stickY*.095*dt*5,0,500);
  const now=core.getState(),isStair=activeWorld==='forest'&&onStairs(now.x,now.z);
- if(activeWorld==='matsudo'){
+ if(activeWorld!=='forest'){
   characterY=0;houseLevel=0;cafeInside=false;
   cameraRig.update(commands,dt/60,{horizontalDistance:12*(engineInputAdapter?.zoomFactor??1),targetY:flightAltitude+1.65});
   return;
@@ -1472,7 +1472,7 @@ function setNpcRenderDistance(v){
  npcManager.maxDrawDistance=Math.max(5,Math.min(150,n));publishGameState();
 }
 function setNpcCount(v){
- if(activeWorld==='matsudo'){
+ if(activeWorld!=='forest'){
   matsudoNpcStressSelected=Number(v)===1000;
   publishGameState();return;
  }
@@ -1492,8 +1492,8 @@ function paintDebugMap(){
   const source=activeOsmEditors>0&&matsudoMaps.new?'new':screenConfigs[screen].map;
   gameView.paintMap({screen,worldId:activeWorld,playerX:game.x,playerZ:game.z,
    agents:activeWorld==='forest'?npcManager.agents:[],cafeX:CAFE_X,cafeZ:CAFE_Z,
-   features:activeWorld==='matsudo'?(matsudoMaps[source]?.mapFeatures??null):null,
-   mapSpan:activeWorld==='matsudo'?(matsudoMaps[source]?.mapSpan??2000):500});
+   features:activeWorld!=='forest'?(matsudoMaps[source]?.mapFeatures??null):null,
+   mapSpan:activeWorld!=='forest'?(matsudoMaps[source]?.mapSpan??2000):500});
  }
 }
 function setMiniMapVisible(value){
@@ -1862,7 +1862,7 @@ window.addEventListener('komorebi:wikidata-logo',event=>{
  traceAsyncLogo(state==='loading'?'通信開始':state==='success'?'通信完了':state==='failed'?'失敗':state==='cancelled'?'中断':'状態',id,stage+(detail?' '+detail:''));
 });
 function renderFacadeTextureLayer(screen,renderer,snapshot){
- if(activeWorld!=='matsudo')return;
+ if(activeWorld==='forest')return;
  const source=activeOsmEditors>0&&matsudoMaps.new?'new':screenConfigs[screen].map;
  const preview=activeOsmEditors>0&&editorBuildingPreview?(screen==='A'?editorBuildingPreview.before:editorBuildingPreview.after):null;
  const faces=preview?preview.texturedFaces:matsudoMaps[source]?.texturedFaces;
@@ -1922,7 +1922,7 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
 }
 function refreshMapFilenameIndicators(){
  for(const screen of ['A','B']){
-  const filename=activeWorld==='matsudo'
+  const filename=activeWorld!=='forest'
    ?matsudoMaps[screenConfigs[screen].map]?.tileFilename:null;
   mapFilenameIndicators[screen].setFilename(filename);
  }
@@ -1945,7 +1945,7 @@ function productRenderSnapshot(screen,frameId){
   return createMeshRenderSnapshot({frameId,camera:{...camera,fovDegrees:45,near:.1,far:2200},objects});
  }
  const pose=cameraRig.getPose({x:game.x,z:game.z},0);
- if(activeWorld==='matsudo'){
+ if(activeWorld!=='forest'){
   const ghostIndex=renderParts.findIndex(p=>p.name==='ghost-helicopter');
   // During editor preview both viewports show the same new 2km baseline,
   // without applying or claiming test-OSM changes yet.
@@ -2151,7 +2151,7 @@ async function loadMatsudoMapInBackground(){
  cancelMatsudoMapRequest();
  const controller=new AbortController();mapLoadController=controller;
  const token=++mapLoadToken;
- mapDebugLog.length=0;mapDebugSummary.length=0;addMapDebug('開始 / 旧2km(A)・新2km Geofabrik(B) / タイル '+TEST_TILE_ID);
+ mapDebugLog.length=0;mapDebugSummary.length=0;addMapDebug(activeWorld==='free'?'開始 / フリー（上野） / タイル '+FREE_TILE_ID:'開始 / 旧2km(A)・新2km Geofabrik(B) / タイル '+TEST_TILE_ID);
  const onLog=line=>{if(isCurrentMatsudoMapRequest(token,controller))addMapDebug(line);};
  publishRuntimeStatus('map-source-status','🗺️ A/B地図 読み込み中');
  // Start metadata fetch immediately; never hold the map behind its timeout.
@@ -2159,10 +2159,10 @@ async function loadMatsudoMapInBackground(){
  try{
   for(const source of ['new','old']){
    if(!isCurrentMatsudoMapRequest(token,controller))return;
-   const name=source==='old'?'旧2kmタイル '+TEST_TILE_ID:'Geofabrik新2kmタイル '+TEST_TILE_ID;
+   const name=activeWorld==='free'?'フリー（上野）タイル '+FREE_TILE_ID:source==='old'?'旧2kmタイル '+TEST_TILE_ID:'Geofabrik新2kmタイル '+TEST_TILE_ID;
    try{
     onLog('取得開始 / '+name);
-    const map=await loadMap({source,onLog,signal:controller.signal});
+    const map=await loadMap({source:activeWorld==='free'?'old':source,tileId:activeWorld==='free'?FREE_TILE_ID:TEST_TILE_ID,onLog,signal:controller.signal});
     // Do not block map geometry on remote Commons metadata. Existing PNG
     // fallbacks remain available while image dimensions load in parallel.
     if(!isCurrentMatsudoMapRequest(token,controller))return;
@@ -2503,7 +2503,7 @@ function applyMatsudoScreenLabels(screen){
 }
 // Only world-specific geometry changes; the common Engine input/camera are reused.
 async function setWorld(name){
- if(name!=='forest'&&name!=='matsudo')return false;
+ if(!['forest','matsudo','free'].includes(name))return false;
  if(warpInProgress)return false;
  warpInProgress=true;
  try{
@@ -2521,7 +2521,7 @@ async function setWorld(name){
    matsudoMaps.old=null;matsudoMaps.new=null;
   // Both worlds use the same fixed Engine ground constraints; only their sizes differ.
   groundSystem=new GroundBounds({centerX:0,centerZ:0,
-   width:name==='matsudo'?2000:100,depth:name==='matsudo'?2000:100});
+   width:name!=='forest'?2000:100,depth:name!=='forest'?2000:100});
   collisionSystem=new CollisionWorld2D({obstacles:name==='forest'?GAME_COLLISION_OBSTACLES:[],characterRadius:.30,maxStep:.12});
   core=new CharacterMotionCore2D({ground:groundSystem,collision:collisionSystem,
    initialState:name==='forest'?{x:0,z:4.5,angle:.55,spin:0}:{x:-42,z:28,angle:-Math.PI/2,spin:0},
@@ -2529,13 +2529,13 @@ async function setWorld(name){
   activeWorld=name;
   refreshMapFilenameIndicators();
   resetHouse();engineInputAdapter?.resetZoom();
-  flightAltitude=name==='matsudo'?20:0;
+  flightAltitude=name!=='forest'?20:0;
   cameraRig.targetY=flightAltitude+1.65;
   npcManager.setPopulation(1);npcManager.maxDrawn=65;npcManager.maxDrawDistance=70;
   matsudoNpcStressSelected=false;
   
   miniMapVisible=false;gameView?.setMapVisible(false);setRenderMode('B');
-  if(name==='matsudo'){
+  if(name!=='forest'){
    // Start facing west across town and allow flight before the map is ready.
    cameraRig.state.pitch=0;
    cameraRig.state.yaw=Math.PI/2;
@@ -2566,7 +2566,7 @@ function setScreenConfig({screen,setting,value}={}){
  screenConfigs={...screenConfigs,[screen]:{...screenConfigs[screen],[setting]:value}};
  if(setting==='map')refreshMapFilenameIndicators();
  if(setting==='engine')void reconfigureScreenRenderer(screen);
- if(setting==='map'&&activeWorld==='matsudo'){
+ if(setting==='map'&&activeWorld!=='forest'){
    if(matsudoMaps[value])try{applyMatsudoScreenLabels(screen);}catch(error){addMapDebug('ラベル切替失敗: '+error.message);}
    else{matsudoLabels[screen]?.dispose();matsudoLabels[screen]=null;void loadMatsudoMapInBackground();}
    if(miniMapVisible)paintDebugMap();
@@ -2585,8 +2585,8 @@ function ensureScreen(screen){
  const promise=(async()=>{
   // Both renderers use the same world-specific visual environment.
   // Snapshot camera fov/near/far remain authoritative.
-  const maxFogDistance=activeWorld==='matsudo'?2200:220;
-  const fogStart=activeWorld==='matsudo'?1000:120;
+  const maxFogDistance=activeWorld!=='forest'?2200:220;
+  const fogStart=activeWorld!=='forest'?1000:120;
   const sharedSettings={fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:fogStart,end:maxFogDistance},background:{color:'#c0d6c5'},lighting:{direction:[-7,13,5],ambientIntensity:.84,directionalIntensity:1.15}};
   const instance=await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
   try{await instance.initialize({canvas:isA?gameView.canvasA:gameView.canvasB});}
@@ -2647,7 +2647,7 @@ setRenderMode(initialMode);
 const gameApi=Object.freeze({
  getState(){
   return {
-   ...core.getState(),houseLevel,renderMode,screens:screenConfigs,worldId:activeWorld,flightAltitude:activeWorld==='matsudo'?flightAltitude:0,
+   ...core.getState(),houseLevel,renderMode,screens:screenConfigs,worldId:activeWorld,flightAltitude:activeWorld!=='forest'?flightAltitude:0,
    npcCount:activeWorld==='forest'?npcManager.agents.length:(matsudoNpcStressSelected?1000:0),npcVisible:activeWorld==='forest'?npcManager.visibleCount:0,
    npcDrawn:activeWorld==='forest'?npcManager.drawCount:0,npcRenderLimit:npcManager.maxDrawn,
    npcRenderDistance:npcManager.maxDrawDistance,mapVisible:miniMapVisible,labelDebugVisible,
@@ -2695,7 +2695,7 @@ mountDefaultPanelLayoutEditor(document);
 function frame(t){
  // Step 5-F: record actual consecutive game rAF callbacks, no extra frames.
  const frameProbe=mapFrameProbe;
- if(frameProbe&&activeWorld==='matsudo'){
+ if(frameProbe&&activeWorld!=='forest'){
   if(frameProbe.lastT!==null){
    const gap=t-frameProbe.lastT,q=frameProbe.quarters[frameProbe.quarter];
    if(gap>=0){
@@ -2714,10 +2714,10 @@ function frame(t){
   const moved=Math.hypot(game.x-oldX,game.z-oldZ);
   publishRuntimeStatus('collision-status',moved<.001?'● 移動停止（障害物または地面端）':'● 移動中（壁沿い移動も確認）');
  }
- publishRuntimeStatus('pos',activeWorld==='matsudo'?`X ${game.x.toFixed(1)} / Z ${game.z.toFixed(1)} / 🚁 高度 ${flightAltitude.toFixed(1)}m`:`X ${game.x.toFixed(1)} / Z ${game.z.toFixed(1)} / ${houseLevel===2?'2階':houseLevel===1?'1階':cafeInside?'カフェ店内':'屋外'}`);
+ publishRuntimeStatus('pos',activeWorld!=='forest'?`X ${game.x.toFixed(1)} / Z ${game.z.toFixed(1)} / 🚁 高度 ${flightAltitude.toFixed(1)}m`:`X ${game.x.toFixed(1)} / Z ${game.z.toFixed(1)} / ${houseLevel===2?'2階':houseLevel===1?'1階':cafeInside?'カフェ店内':'屋外'}`);
  publishRuntimeStatus('edge',(()=>{const b=groundSystem.getBounds(),r=collisionSystem.characterRadius;return game.x<=b.minX+r+.01||game.x>=b.maxX-r-.01||game.z<=b.minZ+r+.01||game.z>=b.maxZ-r-.01})()?'● 地面の端':'● 境界内');
  // HUD updates are independent of the GPU renderer, so failures remain diagnosable.
- if(activeWorld==='matsudo'){
+ if(activeWorld!=='forest'){
   try{
    const hudPose=cameraRig.getPose({x:game.x,z:game.z},0);
     const descriptions=[];
@@ -2731,7 +2731,7 @@ function frame(t){
   }catch(error){publishRuntimeStatus('label-status','🏙️ 屋上名：描画診断エラー '+String(error.message||error));}
  }
  // When the game panel is removed, keep simulation state but pause GPU drawing.
- const renderProbeStart=frameProbe&&activeWorld==='matsudo'?performance.now():null;
+ const renderProbeStart=frameProbe&&activeWorld!=='forest'?performance.now():null;
  if(gameView?.canvasB.isConnected){
   try{
    const frameId=++renderFrameId;
@@ -2768,8 +2768,8 @@ function frame(t){
 requestAnimationFrame(frame);
 // Startup has completed: restore the last world, or remain in the Forest.
 let savedWorld='forest';
-try{if(localStorage.getItem(SAVED_WORLD_KEY)==='matsudo')savedWorld='matsudo'}catch(_){/* storage unavailable */}
-if(savedWorld==='matsudo')setWorld('matsudo').catch(()=>setWorld('forest').catch(()=>{}));
+try{if(['matsudo','free'].includes(localStorage.getItem(SAVED_WORLD_KEY)))savedWorld=localStorage.getItem(SAVED_WORLD_KEY)}catch(_){/* storage unavailable */}
+if(savedWorld!=='forest')setWorld(savedWorld).catch(()=>setWorld('forest').catch(()=>{}));
 function pauseProductInput(){inputManager.pause();core.rotate({direction:0,phase:'hold'});last=0;}
 function resumeProductInput(){if(!activeOsmEditors)inputManager.resume();last=0;}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseProductInput();else resumeProductInput();});
