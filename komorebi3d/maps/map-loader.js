@@ -5,6 +5,7 @@ const TILE_ROOTS=Object.freeze({
  new:'./maps/data/tiles-2km-geofabrik/'
 });
 export const TEST_TILE_ID='0_0';
+export const FREE_TILE_ID='-6_-4';
 const facilityKeys=['shop','amenity','tourism','office','leisure','healthcare'];
 function verify(map){
  if(map?.source!=='OpenStreetMap contributors'||!Array.isArray(map.elements))throw Error('OSM形式不正');
@@ -14,7 +15,8 @@ function verify(map){
  if(buildings<10||roads<10||facilities<1)throw Error('地図JSONデータ不足');
  return map;
 }
-export async function loadMap({onLog=()=>{},signal,source='old'}={}){
+export async function loadMap({onLog=()=>{},signal,source='old',tileId=TEST_TILE_ID}={}){
+ if(!/^-?\d+_-?\d+$/.test(tileId))throw Error('不明なタイルID: '+tileId);
  if(!Object.prototype.hasOwnProperty.call(TILE_ROOTS,source))throw Error('不明な地図ソース: '+source);
  const start=performance.now();
  const root=TILE_ROOTS[source];
@@ -24,19 +26,19 @@ export async function loadMap({onLog=()=>{},signal,source='old'}={}){
  onLog('JSON: '+label+' 索引 HTTP '+indexResponse.status+' / '+Math.round(performance.now()-start)+'ms');
  if(!indexResponse.ok)throw Error(label+' 索引 HTTP '+indexResponse.status);
  const index=await indexResponse.json();
- const filename=index?.tiles?.[TEST_TILE_ID];
+ const filename=index?.tiles?.[tileId];
  const expected=new RegExp('^tile_'+TEST_TILE_ID+'_\\d{14}\\.json$');
  if(typeof filename!=='string'||!expected.test(filename))throw Error(label+' タイル指定が不正: '+TEST_TILE_ID);
  const response=await fetch(root+filename,{cache:'no-cache',signal});
  onLog('JSON: '+label+' '+filename+' HTTP '+response.status+' / '+Math.round(performance.now()-start)+'ms');
  if(!response.ok)throw Error(label+' JSON HTTP '+response.status);
  const map=verify(await response.json());
- if(map.tile?.id!==TEST_TILE_ID||map.tile?.sizeM!==2000||map.tile?.gridX!==0||map.tile?.gridY!==0)
+ if(map.tile?.id!==tileId||map.tile?.sizeM!==2000||map.tile?.gridX!==Number(tileId.split('_')[0])||map.tile?.gridY!==Number(tileId.split('_')[1]))
   throw Error(label+' タイルID/サイズ/原点が不正: '+TEST_TILE_ID);
  // Retain the exact filename chosen by this map's index.json, not a guessed timestamp.
  map.tileFilename=filename;
  // Only the validated NEW Geofabrik map may release absorbed local edits.
- if(source==='new'){
+ if(source==='new'&&tileId===TEST_TILE_ID){
   const options={source,onWarning:msg=>onLog('OSM差分: '+msg)};
   reconcilePendingOsmTagChanges(map,options);
   const applied=applySavedOsmTagChangesToMap(map,options);
