@@ -7,7 +7,6 @@ import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-texture
 import {paintIsomaruFacade} from '../komorebi3d/objects/buildings/food/isomaru-sign.js';
 import {paintKaikatsuFacade} from '../komorebi3d/objects/buildings/leisure/kaikatsu-sign.js';
 import {paintHidakayaFacade} from '../komorebi3d/objects/buildings/food/hidakaya-sign.js';
-import {paintYoshinoyaFacade} from '../komorebi3d/objects/buildings/food/yoshinoya-sign.js';
 
 {
 const black=[0,0,0,255],white=[255,255,255,255],orange=[255,109,0,255],clear=[0,0,0,0];
@@ -75,7 +74,7 @@ function originalIntervals(result,building,axis,plane){
 const south=result=>originalIntervals(result,main,2,0);
 assert.deepEqual(south(scene()),[[0,12]],'Unbranded original wall remains intact');
 assert.deepEqual(south(scene([tenant(90102,'DAISO','1')])),[[0,3],[6,12]],
- 'Upper-floor PNG background replaces the corresponding original wall');
+ 'Upper-floor Wikidata logo background replaces the corresponding original wall');
 assert.deepEqual(south(scene([tenant(90102,'DAISO','1'),tenant(90103,'ガスト','2')])),[[0,3],[9,12]],
  'Adjacent independently branded floors do not leave a duplicate base strip');
 assert.deepEqual(south(scene([tenant(90102,'DAISO','1;3')])),[[0,3],[6,9]],
@@ -100,7 +99,7 @@ assert.deepEqual(originalIntervals(scene([tenant(90102,'DAISO','1')],[],triangle
  'Failed painter preserves original wall');
 // Inlay contract: disjoint solid rectangles + exactly one full-image
 // rectangle fill each selected facade, at the same exact depth.
-for(const painter of [paintHidakayaFacade,paintYoshinoyaFacade,paintIsomaruFacade,paintKaikatsuFacade]){
+for(const painter of [paintHidakayaFacade,paintIsomaruFacade,paintKaikatsuFacade]){
  const {face,quads}=draw(painter,{bottom:3,top:6});
  assert.equal(quads.length,0);
  const rects=[];
