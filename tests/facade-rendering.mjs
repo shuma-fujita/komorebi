@@ -81,12 +81,12 @@ assert.equal(commonsMap.texturedFaces.length,1,'Enabled generic QID creates one 
 assert.equal(commonsMap.texturedFaces[0].texture,'wikidata:Q90102');
 assert.deepEqual(south(commonsMap),[[0,3],[6,12]],
  'Generic Commons facade replaces only its occupied floor');
-assert.ok(south(scene([tenant(90102,'LAWSON','0')])).some(([lo,hi])=>lo===3&&hi===12),'Ground storefront preserves upper walls');
-assert.ok(south(scene([tenant(90102,'LAWSON','0;1')])).some(([lo,hi])=>lo===6&&hi===12),'Ground-plus-upper storefront preserves unoccupied upper walls');
+assert.ok(south(scene([tenant(90102,'日高屋','0')])).some(([lo,hi])=>lo===3&&hi===12),'Ground storefront preserves upper walls');
+assert.ok(south(scene([tenant(90102,'日高屋','0;1')])).some(([lo,hi])=>lo===6&&hi===12),'Ground-plus-upper storefront preserves unoccupied upper walls');
 const neighbor=way(90104,[[0,-2],[24,-2],[24,-.3],[0,-.3]]);
-assert.deepEqual(south(scene([tenant(90102,'LAWSON','0')],[neighbor])),[[0,12]],
+assert.deepEqual(south(scene([tenant(90102,'日高屋','0')],[neighbor])),[[0,12]],
  'Blocked ground facade retains its entire original wall');
-assert.deepEqual(south(scene([tenant(90102,'LAWSON','0;1')],[neighbor])),[[0,3],[6,12]],
+assert.deepEqual(south(scene([tenant(90102,'日高屋','0;1')],[neighbor])),[[0,3],[6,12]],
  'Blocked ground wall is retained while the painted upper wall is replaced');
 assert.deepEqual(south(scene([commonsTenant])),[[0,12]],
  'Unresolved Commons QID preserves the original wall');
@@ -176,8 +176,8 @@ try{
  const noLogoFace=noLogo[0];
  layerB.render([noLogoFace],camera);
  assert.deepEqual(frames.pop(),[[noLogoFace.backgroundPositions.length/3,false]],'B: no-logo wall is rendered, not hidden');
- const failedFace={...face,texture:'lawson'};
- const failedImage=images.filter(i=>i.src?.includes('lawson.png')).at(-1);
+ const failedFace={...face,texture:'welcia'};
+ const failedImage=images.filter(i=>i.src?.includes('welcia.png')).at(-1);
  const warn=console.warn;
  try{console.warn=()=>{};failedImage.onerror();}finally{console.warn=warn;}
  layerB.render([failedFace],camera);
