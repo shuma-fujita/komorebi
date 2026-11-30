@@ -2,12 +2,11 @@
 import {matchStoreBuildings} from '../store-matching.js?v=store-poi-brand-v1-20261122';
 import {resolveImageBrandPaint} from '../store-levels.js?v=shared-floor-20261126';
 import {resolveStorePaint} from '../store-levels.js?v=shared-floor-20261126';
-import {gusto} from './gusto.js?v=food-gusto-v1-20261122';
 import {torikizoku} from './torikizoku.js?v=food-torikizoku-v1-20261122';
 import {bamiyan} from './bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from './isomaru.js?v=isomaru-wide-v1-20261122';
 // Hidakaya and Yoshinoya now belong to the category-independent image-logo pass.
-const brands=[gusto,torikizoku,bamiyan,isomaru];
+const brands=[torikizoku,bamiyan,isomaru];
 const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
 function identifyFood(tags){
  const amenity=tags?.amenity;
@@ -26,11 +25,8 @@ export function matchFoodBuildings(elements,project,halfSize){
 // Same strict floor-spanning rules as every storefront.
 export function resolveFoodPaint(stores,tags,height,inferredLevels=null){
  // Image-backed brands draw on UV wall faces rather than ordinary food stripes.
- const imageBrands=new Set(['gusto','torikizoku','bamiyan','isomaru']);
+ const imageBrands=new Set(['torikizoku','bamiyan','isomaru']);
  return resolveStorePaint(stores?.filter(s=>!imageBrands.has(s.brand?.id)),tags,height,inferredLevels);
-}
-export function resolveGustoPaint(stores,tags,height,inferredLevels=null){
- return resolveImageBrandPaint(stores,tags,height,inferredLevels,'gusto');
 }
 export function resolveBamiyanPaint(stores,tags,height,inferredLevels=null){
  return resolveImageBrandPaint(stores,tags,height,inferredLevels,'bamiyan');
