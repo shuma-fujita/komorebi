@@ -56,8 +56,6 @@ import {mosBurger} from './mos-burger.js?v=mos-burger-v1-20261125';
 import {paintMosBurgerFacade} from './mos-burger-sign.js?v=shared-facade-priority-v1-20261128';
 import {misterDonut} from './mister-donut.js?v=mister-donut-v1-20261125';
 import {paintMisterDonutFacade} from './mister-donut-sign.js?v=commons-aspect-recovery-v1-20261129';
-import {au} from './au.js?v=au-v1-20261125';
-import {paintAuFacade} from './au-sign.js?v=shared-facade-priority-v1-20261128';
 import {smbc} from './smbc.js?v=smbc-v1-20261125';
 import {paintSmbcFacade} from './smbc-sign.js?v=shared-facade-priority-v1-20261128';
 import {kfc} from './kfc.js?v=kfc-color-v2-20261125';
@@ -92,7 +90,6 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:welcia,paint:paintWelciaFacade},
  {brand:mosBurger,paint:paintMosBurgerFacade},
  {brand:misterDonut,paint:paintMisterDonutFacade},
- {brand:au,paint:paintAuFacade},
  {brand:smbc,paint:paintSmbcFacade},
  {brand:kfc,paint:paintKfcFacade},
  {brand:manekineko,paint:paintManekinekoFacade},
