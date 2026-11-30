@@ -151,7 +151,7 @@ export function registerWikidataFacade(id){
  dynamicWikidataIds.set(texture,id);
  return texture;
 }
-const wikidataForTexture=name=>WIKIDATA_BRANDS[name]??dynamicWikidataIds.get(name)??(name==='wikidata:Q1191685'?'Q1191685':null);
+const wikidataForTexture=name=>WIKIDATA_BRANDS[name]??dynamicWikidataIds.get(name)??(/^wikidata:Q[1-9]\d*$/.test(name)?name.slice(9):null);
 const hasFacadeTexture=name=>Object.hasOwn(TEXTURE_URLS,name)||dynamicWikidataIds.has(name);
 // The local-PNG registry is also the single source of truth for name-only fallback.
 // Removing a PNG URL automatically disables that fallback for the brand.
