@@ -54,7 +54,7 @@ export function imageFacadeMode({bottom,top,groundGlassTop}={}){
  return top>groundGlassTop+1e-8?'ground-and-upper':'ground-only';
 }
 
-export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=null,ownerKey=null,texture,backgroundColor,drawFallbackLogo=null,logoAspectRatio=1,backgroundUV=[.04,.04],backgroundSample='corners',groundGlassTop=null,entranceEdgeIndex=null,logoOnGroundFasciaOnly=false,blockedWalls=null,logoWallIndices=null,facadeAssessment=null,sideBands=null,logoVerticalRange=null,bandsAcrossLogo=false}={}){
+export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=null,ownerKey=null,texture,backgroundColor,drawFallbackLogo=null,logoAspectRatio=1,backgroundUV=[.04,.04],backgroundSample='corners',groundGlassTop=null,entranceEdgeIndex=null,logoOnGroundFasciaOnly=false,blockedWalls=null,logoWallIndices=null,facadeAssessment=null,sideBands=null,logoVerticalRange=null,logoSidePadding=0,bandsAcrossLogo=false}={}){
  if(!Array.isArray(polygon)||polygon.length<4||
   !Number.isFinite(bottom)||!Number.isFinite(top)||bottom<0||top-bottom<1.5||
   !polygon.every(p=>p.length===2&&p.every(Number.isFinite))||
@@ -212,6 +212,9 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   if(imageHeight<=0){solid(wall,0,wall.length,wallBottom,top);continue;}
   const imageWidth=entranceSize?entranceSize.width:imageHeight*logoAspectRatio;
   const left=(wall.length-imageWidth)/2,right=(wall.length+imageWidth)/2;
+  // Extend only the white center plate, never stretch or shrink the logo texture.
+  const sidePadding=Number.isFinite(logoSidePadding)?Math.max(0,logoSidePadding):0;
+  const bandLeft=Math.max(0,left-sidePadding),bandRight=Math.min(wall.length,right+sidePadding);
   const logoBottom=(imageBottomLimit+imageTopLimit)/2-imageHeight/2;
   const logoTop=(imageBottomLimit+imageTopLimit)/2+imageHeight/2;
   if(useTexture){
@@ -229,7 +232,7 @@ const uv=outward>0
  ? [[1,0],[0,0],[0,1],[1,1]]
  : [[0,0],[1,0],[1,1],[0,1]];
 face(wall,left,right,logoBottom,logoTop,...uv);
-   paintBands(wall,left,right);
+   paintBands(wall,bandLeft,bandRight);
   }else{
    solid(wall,0,wall.length,wallBottom,top);
    paintBands(wall,left,right);
