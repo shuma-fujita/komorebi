@@ -1,10 +1,11 @@
 // Unified brand-logo pipeline. OSM category is *not* the brand identity.
 // A named POI may be a restaurant, pub, shop, office, leisure facility, etc.
-import {LOGO_BRANDS,FAMILY_MART_FACADE} from './brands/index.js?v=familymart-legacy-cleanup-20261129';
+import {LOGO_BRANDS} from './brands/index.js?v=q-facades-20261201';
+import {getCustomFacadeOptions} from './facades/index.js?v=q-facades-20261201';
 import {matchLogoFootprints} from './matching.js?v=logos-unified-name-v2-20261129';
 import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
 import {paintImageFacade} from './facade.js?v=commons-aspect-recovery-v1-20261129';
-import {registerWikidataFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
+import {registerWikidataFacade,hasLocalFacadePng,hasCustomWikidataFacade} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
@@ -19,8 +20,6 @@ export function identifyLogoBrand(tags={}){
   names.some(name=>e.brand.names.some(alias=>name.startsWith(normalize(alias)))))?.brand;
  if(existing&&(qid||hasLocalFacadePng(existing.id)))return existing;
  if(!qid)return null;
- // FamilyMart keeps its Commons fascia without the legacy logo registry entry.
- if(names.some(name=>FAMILY_MART_FACADE.brand.names.some(alias=>name.startsWith(normalize(alias)))))return FAMILY_MART_FACADE.brand;
  return {id:'wikidata:'+qid,names:[],wikidataId:qid};
 }
 export function matchLogoBuildings(elements,project,halfSize){
@@ -42,10 +41,11 @@ export function contiguousLogoGroups(spans){
 export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredLevels,texturedFaces,ownerKey,occupied=[],entranceEdgeIndex=null,blockedWalls=null,logoWallIndices=null,paintedGroups=null,facadeAssessment=null,enabledGenericLogos=null){
  let count=0;
  const genericIds=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&enabledGenericLogos?.has(id)))];
- const entries=[...LOGO_BRANDS,FAMILY_MART_FACADE,...genericIds.map(id=>({
+ const entries=[...LOGO_BRANDS,...genericIds.map(id=>({
   brand:{id:'wikidata:'+id},
   paint:(quad,mesh,polygon,options={})=>paintImageFacade(quad,mesh,polygon,{
-   ...options,texture:registerWikidataFacade(id),backgroundColor:0xffffff})
+   ...options,texture:registerWikidataFacade(id),backgroundColor:0xffffff,
+   ...(hasCustomWikidataFacade(id)?getCustomFacadeOptions(id):null)})
  }))];
  for(const {brand,paint} of entries){
   // Preserve per-brand OSM validation and existing occupied-floor protection.
