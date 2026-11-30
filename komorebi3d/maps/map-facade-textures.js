@@ -7,6 +7,7 @@ const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',yo
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q848773:{background:0xffdd4d}, // Matsuya
+ Q11294597:{background:0x8e1439}, // Caffe Veloce
  Q11302679:{background:0x422212}, // Komeda Coffee
  Q4674469:{reverse:true}, // Acom
  Q244457:{reverse:true}, // Subway
