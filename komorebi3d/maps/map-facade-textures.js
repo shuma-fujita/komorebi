@@ -3,7 +3,7 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
-const WIKIDATA_BRANDS=Object.freeze({familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375'});
+const WIKIDATA_BRANDS=Object.freeze({ministop:'Q1038929'});
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q1191685:{customFacade:true}, // FamilyMart
@@ -151,14 +151,12 @@ export function registerWikidataFacade(id){
  dynamicWikidataIds.set(texture,id);
  return texture;
 }
-const wikidataForTexture=name=>WIKIDATA_BRANDS[name]??dynamicWikidataIds.get(name);
+const wikidataForTexture=name=>WIKIDATA_BRANDS[name]??dynamicWikidataIds.get(name)??(name==='wikidata:Q1191685'?'Q1191685':null);
 const hasFacadeTexture=name=>Object.hasOwn(TEXTURE_URLS,name)||dynamicWikidataIds.has(name);
 // The local-PNG registry is also the single source of truth for name-only fallback.
 // Removing a PNG URL automatically disables that fallback for the brand.
 const TEXTURE_URLS=Object.freeze({
- familymart:null,
  ministop:null,
- sukiya:null,
  nitori:null,
  yamadaDenki:null,
  komeda:null,
@@ -186,7 +184,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
  // Preserve previously verified Commons dimensions when a metadata request times out.
  // The first paint must never silently revert a wide wordmark to a square UV.
  const COMMONS_ASPECT_FALLBACKS=Object.freeze({
-  familymart:592/86
+  'wikidata:Q1191685':592/86
  });
  const imageAspectRatios=new Map(Object.entries(COMMONS_ASPECT_FALLBACKS));
  const familymartPalette={green:0x00a76f,blue:0x1687bf};
@@ -247,7 +245,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
  export function prepareFacadeImageMetadata(){
   if(typeof Image==='undefined')return Promise.resolve(imageAspectRatios.size);
   if(metadataPending)return metadataPending;
-  const pending=Object.entries(TEXTURE_URLS).filter(([name])=>!imageAspectRatios.has(name)||Object.hasOwn(COMMONS_ASPECT_FALLBACKS,name));
+  const pending=[...Object.entries(TEXTURE_URLS),['wikidata:Q1191685',null]].filter(([name])=>!imageAspectRatios.has(name)||Object.hasOwn(COMMONS_ASPECT_FALLBACKS,name));
   metadataPending=Promise.all(pending.map(async([name,url])=>{
    // The geometry is built synchronously after this preparation. For Commons
    // brands, use the *selected* remote logo ratio rather than the square
@@ -272,7 +270,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
       new Promise((_,reject)=>setTimeout(()=>reject(Error('Commons metadata timeout')),8000))
      ]);
      if(remote.naturalWidth>0&&remote.naturalHeight>0){
-      if(name==='familymart')sampleFamilymartPalette(remote);
+      if(name==='wikidata:Q1191685')sampleFamilymartPalette(remote);
       if(name==='ministop')sampleMinistopPalette(remote);
       imageAspectRatios.set(name,remote.naturalWidth/remote.naturalHeight);
       return;
