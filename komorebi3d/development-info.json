@@ -1,6 +1,6 @@
 {
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
-  "matsudo": "brand:wikidata未設定でも既存PNG登録ブランドのみ名前でロゴ表示。PNG登録削除で例外も自動終了。",
+  "matsudo": "au旧PNG・専用描画・名前判定を廃止し、brand:wikidata=Q307110の汎用Commonsロゴに統一。",
   "common": "iPhone横画面の開発情報パネルを表示領域のほぼ全高に拡大。mock・dev共通。"
 }
