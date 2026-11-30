@@ -6,6 +6,7 @@ export default function q259340FacadeOptions(){
   backgroundColor:0xffffff,
   backgroundSample:'fixed',
   logoVerticalRange:[.14,.86],
+  logoSidePadding:.32,
   sideBands:[
    {from:.77,to:.92,color:palette.orange},
    {from:.36,to:.66,color:palette.green},
