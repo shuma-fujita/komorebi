@@ -4,6 +4,9 @@
 
 ## 1. 次にやること
 
+- 2026-12-01：ファミマの旧名前識別定義`convenience/familymart.js`を削除。コンビニOSMアダプタ・看板共通処理に参照なし。Q1191685経由のCommonsロゴと専用ファサード設定は維持。Actions・実機確認待ち。
+
+
 - 2026-12-01：ファミマ(Q1191685)・すき家(Q6137375)の専用ファサードを`WIKIDATA_SIGN_OVERRIDES`の`customFacade:true`と`logos/facades/QID.js`に移行。旧`FAMILY_MART_FACADE`、すき家`LOGO_BRANDS`登録、名前専用識別を撤去。Commons画像とファミマのパレット取得・従来の看板装飾を維持。QID必須。Actions・Pages・実機未確認。
 
 
