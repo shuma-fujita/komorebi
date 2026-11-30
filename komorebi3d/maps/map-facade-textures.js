@@ -712,7 +712,6 @@ export function createMapFacadeTextureLayer(renderer){
    for(const face of valid){
     const resource=resources.get(face.texture);
     resource?.activate?.();geometryFor(face);
-    }
    }
    if(!valid.length)return;
    if(isThree){
