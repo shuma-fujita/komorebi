@@ -50,10 +50,6 @@ import {manekineko} from './manekineko.js?v=manekineko-v1-20261126';
 import {paintManekinekoFacade} from './manekineko-sign.js?v=shared-facade-priority-v1-20261128';
 import {matsumotoKiyoshi} from './matsumoto-kiyoshi.js?v=matsumoto-kiyoshi-v1-20261127';
 import {paintMatsumotoKiyoshiFacade} from './matsumoto-kiyoshi-sign.js?v=shared-facade-priority-v1-20261128';
-import {nitori} from './nitori.js?v=nitori-brand-v1-20261129';
-import {yamadaDenki} from './yamada-denki.js?v=yamada-denki-brand-v1-20261129';
-import {komeda} from './komeda.js?v=commons-three-v1-20261129';
-import {mizuhoBank} from './mizuho-bank.js?v=commons-three-v1-20261129';
 export const LOGO_BRANDS=Object.freeze([
  {brand:kaikatsu,paint:paintKaikatsuFacade},
  {brand:bamiyan,paint:paintBamiyanFacade},
@@ -69,9 +65,5 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:welcia,paint:paintWelciaFacade},
  {brand:mosBurger,paint:paintMosBurgerFacade},
  {brand:manekineko,paint:paintManekinekoFacade},
- {brand:matsumotoKiyoshi,paint:paintMatsumotoKiyoshiFacade},
- {brand:nitori,paint:commonsOnlyFacade('nitori',0xffffff)},
- {brand:yamadaDenki,paint:commonsOnlyFacade('yamadaDenki',0xffffff)},
- {brand:komeda,paint:commonsOnlyFacade('komeda',0xffffff)},
- {brand:mizuhoBank,paint:commonsOnlyFacade('mizuhoBank',0xffffff)}
+ {brand:matsumotoKiyoshi,paint:paintMatsumotoKiyoshiFacade}
 ]);
