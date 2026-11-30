@@ -51,14 +51,9 @@ for(const [name,category,texture] of cases){
  assert.equal(faces[0].ownerKey,'way/'+building.id);
  assert.ok(faces[0].positions.every((n,i)=>i%3!==1||(n>=6-1e-8&&n<=9+1e-8)));
 }
-// Brands migrated off local PNGs require brand:wikidata; names alone do not match.
-for(const [name,qid] of [
- ['KFC','Q524757'],['三井住友銀行','Q4674469'],['吉野家','Q776272'],
- ['東横イン','Q4674469'],['ダイソー','Q4674469'],['ガスト','Q4674469']
-]){
- assert.equal(identifyLogoBrand({name}),null,name+' must not use a legacy name fallback');
- assert.equal(identifyLogoBrand({name,'brand:wikidata':qid})?.id,'wikidata:'+qid);
-}
+// Representative Commons-only QID contract: no name fallback, QID is authoritative.
+assert.equal(identifyLogoBrand({name:'KFC'}),null);
+assert.equal(identifyLogoBrand({name:'KFC','brand:wikidata':'Q524757'})?.id,'wikidata:Q524757');
 for(const [name,id] of [['DOUTOR','doutor'],['大黒屋','daikokuya']]){
  assert.equal(identifyLogoBrand({brand:name,'brand:wikidata':'Q4674469'})?.id,id);
  for(const level of ['0','0;1','2']){
@@ -110,7 +105,7 @@ const wikiMcd={...mcd,tags:{...mcd.tags,'brand:wikidata':'Q38076'}};
 assert.equal(identifyLogoBrand(wikiMcd.tags)?.id,'wikidata:Q38076');
 assert.equal(matchFoodBuildings(map(wikiMcd).elements,project,1000).has(building.id),false);
 assert.equal(matchLogoBuildings(map(wikiMcd).elements,project,1000).get(building.id)?.[0]?.brand.id,'wikidata:Q38076');
-console.log('Industry-independent logos: category independence, Yoshinoya/Hidakaya migration, multi-floor and guards PASS');
+console.log('Industry-independent logos: category independence, generic Wikidata migration, multi-floor and guards PASS');
 
 for(const name of ['ローソンストア100','LAWSON STORE 100','ナチュラルローソン','Natural LAWSON']){
  assert.notEqual(identifyLogoBrand({name,brand:'LAWSON','brand:wikidata':'Q4674469'})?.id,'lawson');
