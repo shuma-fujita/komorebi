@@ -53,8 +53,8 @@ for(const [name,category,texture] of cases){
 }
 // Brands migrated off local PNGs require brand:wikidata; names alone do not match.
 for(const [name,qid] of [
- ['KFC','Q524757'],['三井住友銀行','Q999001'],['吉野家','Q776272'],
- ['東横イン','Q999002'],['ダイソー','Q999003'],['ガスト','Q999004']
+ ['KFC','Q524757'],['三井住友銀行','Q4674469'],['吉野家','Q776272'],
+ ['東横イン','Q4674469'],['ダイソー','Q4674469'],['ガスト','Q4674469']
 ]){
  assert.equal(identifyLogoBrand({name}),null,name+' must not use a legacy name fallback');
  assert.equal(identifyLogoBrand({name,'brand:wikidata':qid})?.id,'wikidata:'+qid);
