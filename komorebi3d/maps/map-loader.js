@@ -67,3 +67,43 @@ export async function loadMap({onLog=()=>{},signal,source='old',tileId=TEST_TILE
  onLog('JSON: '+label+' 検証PASS / 要素 '+map.elements.length+'件 / '+Math.round(performance.now()-start)+'ms');
  return map;
 }
+);
+ if(typeof filename!=='string'||!expected.test(filename))throw Error(label+' タイル指定が不正: '+tileId);
+ const response=await fetch(root+filename,{cache:'no-cache',signal});
+ onLog('JSON: '+label+' '+filename+' HTTP '+response.status+' / '+Math.round(performance.now()-start)+'ms');
+ if(!response.ok)throw Error(label+' JSON HTTP '+response.status);
+ const map=verify(await response.json());
+ if(map.tile?.id!==tileId||map.tile?.sizeM!==2000||map.tile?.gridX!==Number(tileId.split('_')[0])||map.tile?.gridY!==Number(tileId.split('_')[1]))
+  throw Error(label+' タイルID/サイズ/原点が不正: '+tileId);
+ // Retain the exact filename chosen by this map's index.json, not a guessed timestamp.
+ map.tileFilename=filename;
+ // Only the validated NEW Geofabrik map may release absorbed local edits.
+ if(source==='new'&&tileId===TEST_TILE_ID){
+  const options={source,onWarning:msg=>onLog('OSM差分: '+msg)};
+  reconcilePendingOsmTagChanges(map,options);
+  const applied=applySavedOsmTagChangesToMap(map,options);
+  if(applied)onLog('OSMタグ変更: '+applied+'件を新2km表示に反映');
+ }
+ onLog('JSON: '+label+' 検証PASS / 要素 '+map.elements.length+'件 / '+Math.round(performance.now()-start)+'ms');
+ return map;
+}
+);
+ if(typeof filename!=='string'||!expected.test(filename))throw Error(label+' タイル指定が不正: '+TEST_TILE_ID);
+ const response=await fetch(root+filename,{cache:'no-cache',signal});
+ onLog('JSON: '+label+' '+filename+' HTTP '+response.status+' / '+Math.round(performance.now()-start)+'ms');
+ if(!response.ok)throw Error(label+' JSON HTTP '+response.status);
+ const map=verify(await response.json());
+ if(map.tile?.id!==tileId||map.tile?.sizeM!==2000||map.tile?.gridX!==Number(tileId.split('_')[0])||map.tile?.gridY!==Number(tileId.split('_')[1]))
+  throw Error(label+' タイルID/サイズ/原点が不正: '+TEST_TILE_ID);
+ // Retain the exact filename chosen by this map's index.json, not a guessed timestamp.
+ map.tileFilename=filename;
+ // Only the validated NEW Geofabrik map may release absorbed local edits.
+ if(source==='new'&&tileId===TEST_TILE_ID){
+  const options={source,onWarning:msg=>onLog('OSM差分: '+msg)};
+  reconcilePendingOsmTagChanges(map,options);
+  const applied=applySavedOsmTagChangesToMap(map,options);
+  if(applied)onLog('OSMタグ変更: '+applied+'件を新2km表示に反映');
+ }
+ onLog('JSON: '+label+' 検証PASS / 要素 '+map.elements.length+'件 / '+Math.round(performance.now()-start)+'ms');
+ return map;
+}
