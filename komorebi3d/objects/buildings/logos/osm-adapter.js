@@ -15,10 +15,7 @@ export function identifyLogoBrand(tags={}){
  const qid=String(tags['brand:wikidata']??'').trim();
  if(qid&&(!/^Q[1-9]\d*$/.test(qid)||isIgnoredWikidataLogo(qid)))return null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
- // Brand=LAWSON is also used by variants: a named sub-brand takes precedence.
- const otherLawson=names.some(name=>['ローソンストア100','ローソン100','lawsonstore100','lawson100',
-  'ナチュラルローソン','naturallawson'].some(prefix=>name.startsWith(normalize(prefix))));
- const existing=LOGO_BRANDS.find(e=>e.brand.exactBrand!==undefined ? tags.brand===e.brand.exactBrand : (e.brand.id!=='lawson'||!otherLawson)&&
+ const existing=LOGO_BRANDS.find(e=>e.brand.exactBrand!==undefined ? tags.brand===e.brand.exactBrand :
   names.some(name=>e.brand.names.some(alias=>name.startsWith(normalize(alias)))))?.brand;
  if(existing&&(qid||hasLocalFacadePng(existing.id)))return existing;
  if(!qid)return null;
