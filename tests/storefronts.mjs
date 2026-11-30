@@ -104,6 +104,8 @@ const mcd=untaggedPoi(880002,'マクドナルド',{amenity:'fast_food'});
 assert.equal(hasLocalFacadePng('mcdonalds'),false);
 assert.equal(identifyLogoBrand(mcd.tags),null,'Name alone must not activate a removed legacy brand');
 assert.equal(identifyLogoBrand({name:'ファミリーマート'}),null,'Commons-only brand still requires QID');
+assert.equal(identifyLogoBrand({name:'アコム'}),null,'Acom no longer has a name-only registry');
+assert.equal(identifyLogoBrand({name:'アコム','brand:wikidata':'Q4674469'})?.id,'wikidata:Q4674469');
 assert.equal(matchFoodBuildings(map(mcd).elements,project,1000).has(building.id),false);
 const wikiMcd={...mcd,tags:{...mcd.tags,'brand:wikidata':'Q38076'}};
 assert.equal(identifyLogoBrand(wikiMcd.tags)?.id,'wikidata:Q38076');
