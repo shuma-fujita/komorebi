@@ -35,8 +35,8 @@ function renderFauxGame(state){
   }
   return {renderMode,screens};
  };
- const update=()=>renderFauxGame(readState());
- panel.addEventListener('click',event=>{if(event.target.closest('[data-mode]'))update();});
+ const update=()=>{renderFauxGame(readState());const world=panel.querySelector('[data-world][aria-pressed="true"]')?.dataset.world;const surface=document.getElementById('play-surface');if(surface)surface.dataset.world=world||'forest';};
+ panel.addEventListener('click',event=>{if(event.target.closest('[data-mode]||[data-world]'))queueMicrotask(update);});
  panel.addEventListener('change',event=>{if(event.target.closest('.screen-settings input'))update();});
  update();
 })();
