@@ -4,6 +4,9 @@
 
 ## 1. 次にやること
 
+- 2026-12-01：アコムを`LOGO_BRANDS`から外し、`acom.js`・`WIKIDATA_BRANDS`別名・`TEXTURE_URLS`の空エントリを撤去。`brand:wikidata=Q4674469`の汎用Commons経路と`Q4674469:{reverse:true}`を維持。名前だけでは表示しない。関連テスト更新。Actions・Pages・実機確認待ち。
+
+
 - 2026-12-01：ローソン・ミスタードーナツの旧ローカルPNG各1枚、専用ブランド定義・看板JS計4ファイル、`LOGO_BRANDS` 登録、PNG URL・ブランド専用診断・旧名前マッチ分岐を削除。`brand:wikidata` のQIDによる汎用Commons取得は維持し、ミスドの`reverse`も維持。ローソンストア100等のコンビニ別系統は維持。関連テストを汎用QID/他PNGに変更。構文チェックPASS、Actions/Pages/実機確認待ち。
 
 
