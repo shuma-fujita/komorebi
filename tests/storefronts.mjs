@@ -28,13 +28,10 @@ const cases=[
  ['磯丸水産 松戸駅前店',{amenity:'pub'},'isomaru'],
  ['磯丸水産 松戸駅前店',{amenity:'restaurant'},'isomaru'],
  ['磯丸水産 松戸駅前店',{office:'company'},'isomaru'],
- ['ダイソー 松戸店',{amenity:'restaurant'},'daiso'],
  ['快活CLUB 松戸店',{office:'company'},'kaikatsu'],
- ['ガスト 松戸店',{shop:'yes'},'gusto'],
  ['バーミヤン 松戸店',{amenity:'pub'},'bamiyan'],
  ['鳥貴族 松戸店',{shop:'yes'},'torikizoku'],
  ['磯丸水産 松戸駅前店',{},'isomaru'],
- ['吉野家 松戸駅前店',{amenity:'fast_food'},'yoshinoya'],
  ['熱烈中華食堂日高屋 松戸店',{amenity:'restaurant'},'hidakaya'],
  ['とんかつとん一',{amenity:'restaurant'},'tonkatsuTonichi'],
  ['とんかつとん一 松戸店',{shop:'yes'},'tonkatsuTonichi']
@@ -53,6 +50,14 @@ for(const [name,category,texture] of cases){
  assert.equal(faces[0].texture,texture);
  assert.equal(faces[0].ownerKey,'way/'+building.id);
  assert.ok(faces[0].positions.every((n,i)=>i%3!==1||(n>=6-1e-8&&n<=9+1e-8)));
+}
+// Brands migrated off local PNGs require brand:wikidata; names alone do not match.
+for(const [name,qid] of [
+ ['KFC','Q524757'],['三井住友銀行','Q999001'],['吉野家','Q776272'],
+ ['東横イン','Q999002'],['ダイソー','Q999003'],['ガスト','Q999004']
+]){
+ assert.equal(identifyLogoBrand({name}),null,name+' must not use a legacy name fallback');
+ assert.equal(identifyLogoBrand({name,'brand:wikidata':qid})?.id,'wikidata:'+qid);
 }
 for(const [name,id] of [['DOUTOR','doutor'],['大黒屋','daikokuya']]){
  assert.equal(identifyLogoBrand({brand:name,'brand:wikidata':'Q4674469'})?.id,id);
