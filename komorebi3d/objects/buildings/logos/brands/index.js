@@ -54,7 +54,6 @@ import {nitori} from './nitori.js?v=nitori-brand-v1-20261129';
 import {yamadaDenki} from './yamada-denki.js?v=yamada-denki-brand-v1-20261129';
 import {komeda} from './komeda.js?v=commons-three-v1-20261129';
 import {mizuhoBank} from './mizuho-bank.js?v=commons-three-v1-20261129';
-import {acom} from './acom.js?v=commons-three-v1-20261129';
 export const LOGO_BRANDS=Object.freeze([
  {brand:kaikatsu,paint:paintKaikatsuFacade},
  {brand:bamiyan,paint:paintBamiyanFacade},
@@ -74,6 +73,5 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:nitori,paint:commonsOnlyFacade('nitori',0xffffff)},
  {brand:yamadaDenki,paint:commonsOnlyFacade('yamadaDenki',0xffffff)},
  {brand:komeda,paint:commonsOnlyFacade('komeda',0xffffff)},
- {brand:mizuhoBank,paint:commonsOnlyFacade('mizuhoBank',0xffffff)},
- {brand:acom,paint:commonsOnlyFacade('acom',0xffffff)}
+ {brand:mizuhoBank,paint:commonsOnlyFacade('mizuhoBank',0xffffff)}
 ]);
