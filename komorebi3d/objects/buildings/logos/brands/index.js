@@ -5,26 +5,6 @@ import {bamiyan} from '../../food/bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from '../../food/isomaru.js?v=isomaru-wide-v1-20261122';
 import {torikizoku} from '../../food/torikizoku.js?v=food-torikizoku-v1-20261122';
 import {hoshino} from './hoshino.js?v=hoshino-coffee-logo-v1-20261123';
-import {familymart} from '../../convenience/familymart.js?v=convenience-sign-v1-20261112';
-import {paintImageFacade} from '../facade.js?v=commons-aspect-recovery-v1-20261129';
-import {getFamilymartFacadePalette} from '../../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
-const sukiya=Object.freeze({id:'sukiya',names:['すき家','sukiya']});
-const paintFamilymartFacade=(quad,mesh,polygon,options={})=>{
- const palette=getFamilymartFacadePalette();
- return paintImageFacade(quad,mesh,polygon,{
-  ...options,texture:'familymart',backgroundColor:0xffffff,
-  // The white center occupies most of the fascia, as on the real storefront.
-  sideBands:[{from:0,to:.09,color:palette.blue},
-   {from:.76,to:1,color:palette.green}],
-  logoVerticalRange:[.13,.73],bandsAcrossLogo:true,backgroundSample:'fixed'
- });
-};
-export const FAMILY_MART_FACADE=Object.freeze({brand:familymart,paint:paintFamilymartFacade});
-const paintSukiyaFacade=(quad,mesh,polygon,options={})=>paintImageFacade(quad,mesh,polygon,{
- ...options,texture:'sukiya',backgroundColor:0xffffff,
- // Continue the bowl's yellow rim and red body across both sides of its sign.
- sideBands:[{from:0,to:.80,color:0xb51d28},{from:.80,to:1,color:0xffc928}]
-});
 import {rakutenMobile} from './rakuten-mobile.js?v=rakuten-mobile-v1-20261123';
 import {hidakaya} from '../../food/hidakaya.js?v=food-image-logo-v1-20261123';
 import {tonkatsuTonichi} from './tonkatsu-tonichi.js?v=tonkatsu-tonichi-v1-20261123';
@@ -54,7 +34,6 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:isomaru,paint:paintIsomaruFacade},
  {brand:torikizoku,paint:paintTorikizokuFacade},
  {brand:hoshino,paint:paintHoshinoFacade},
- {brand:sukiya,paint:paintSukiyaFacade},
  {brand:rakutenMobile,paint:paintRakutenMobileFacade},
  {brand:hidakaya,paint:paintHidakayaFacade},
  {brand:tonkatsuTonichi,paint:paintTonkatsuTonichiFacade},
