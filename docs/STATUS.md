@@ -4,6 +4,9 @@
 
 ## 1. 次にやること
 
+- 2026-12-01：ニトリ・ヤマダ電機・コメダ珈琲・みずほ銀行の旧`LOGO_BRANDS`登録、ブランド定義JS4件、`WIKIDATA_BRANDS`別名、空の`TEXTURE_URLS`エントリ、未使用`commonsOnlyFacade`を撤去。OSMの`brand:wikidata`経由の汎用Commons描画を維持。コメダの背景色・みずほ銀行のreverse設定はQIDで維持。Actions・Pages・実機確認待ち。
+
+
 - 2026-12-01：アコムを`LOGO_BRANDS`から外し、`acom.js`・`WIKIDATA_BRANDS`別名・`TEXTURE_URLS`の空エントリを撤去。`brand:wikidata=Q4674469`の汎用Commons経路と`Q4674469:{reverse:true}`を維持。名前だけでは表示しない。関連テスト更新。Actions・Pages・実機確認待ち。
 
 
