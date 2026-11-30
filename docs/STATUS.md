@@ -4,6 +4,9 @@
 
 ## 1. 次にやること
 
+- 2026-12-01：ファミマ(Q1191685)・すき家(Q6137375)の専用ファサードを`WIKIDATA_SIGN_OVERRIDES`の`customFacade:true`と`logos/facades/QID.js`に移行。旧`FAMILY_MART_FACADE`、すき家`LOGO_BRANDS`登録、名前専用識別を撤去。Commons画像とファミマのパレット取得・従来の看板装飾を維持。QID必須。Actions・Pages・実機未確認。
+
+
 - 2026-12-01：ニトリ・ヤマダ電機・コメダ珈琲・みずほ銀行の旧`LOGO_BRANDS`登録、ブランド定義JS4件、`WIKIDATA_BRANDS`別名、空の`TEXTURE_URLS`エントリ、未使用`commonsOnlyFacade`を撤去。OSMの`brand:wikidata`経由の汎用Commons描画を維持。コメダの背景色・みずほ銀行のreverse設定はQIDで維持。Actions・Pages・実機確認待ち。
 
 
