@@ -3,7 +3,7 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
-const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',yoshinoya:'Q776272',familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
+const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q848773:{background:0xffdd4d}, // Matsuya
@@ -114,11 +114,8 @@ const TEXTURE_URLS=Object.freeze({
  komeda:null,
  mizuhoBank:null,
  acom:null,
- toyokoInn:new URL('../assets/textures/brands/toyoko-inn.png?v=toyoko-inn-v1-20261128',import.meta.url).href,
  matsumotoKiyoshi:new URL('../assets/textures/brands/matsumoto-kiyoshi.png?v=matsumoto-kiyoshi-v1-20261127',import.meta.url).href,
  manekineko:new URL('../assets/textures/brands/manekineko.png?v=manekineko-v1-20261126',import.meta.url).href,
- kfc:new URL('../assets/textures/brands/kfc.png?v=kfc-v1-20261125',import.meta.url).href,
- smbc:new URL('../assets/textures/brands/smbc.png?v=smbc-v1-20261125',import.meta.url).href,
  misterDonut:new URL('../assets/textures/brands/mister-donut.png?v=mister-donut-v1-20261125',import.meta.url).href,
  mosBurger:new URL('../assets/textures/brands/mos-burger-trimmed.png?v=mos-burger-v1-20261125',import.meta.url).href,
  daikokuya:new URL('../assets/textures/brands/daikokuya.png?v=doutor-daikokuya-v1-20261124',import.meta.url).href,
@@ -126,11 +123,8 @@ const TEXTURE_URLS=Object.freeze({
  welcia:new URL('../assets/textures/brands/welcia.png?v=welcia-png-v1-20261124',import.meta.url).href,
  lawson:new URL('../assets/textures/brands/lawson.png?v=brand-png-20261123',import.meta.url).href,
  rakutenMobile:new URL('../assets/textures/brands/rakuten-mobile.png?v=rakuten-crop-png-v1-20261123',import.meta.url).href,
- yoshinoya:new URL('../assets/textures/brands/yoshinoya.png?v=brand-png-20261123',import.meta.url).href,
  hidakaya:new URL('../assets/textures/brands/hidakaya.png?v=brand-png-20261123',import.meta.url).href,
  tonkatsuTonichi:new URL('../assets/textures/brands/tonkatsu-tonichi.png?v=brand-png-20261123',import.meta.url).href,
- daiso:new URL('../assets/textures/brands/daiso.png',import.meta.url).href,
- gusto:new URL('../assets/textures/brands/gusto.png',import.meta.url).href,
  torikizoku:new URL('../assets/textures/brands/torikizoku.png',import.meta.url).href,
  bamiyan:new URL('../assets/textures/brands/bamiyan.png',import.meta.url).href,
  kaikatsu:new URL('../assets/textures/brands/kaikatsu.png',import.meta.url).href,
