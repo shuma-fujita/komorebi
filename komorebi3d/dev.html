@@ -1387,7 +1387,13 @@ function releaseEngineInput(){inputManager.clear();}
 function resetGameForTest(){
  // Reset controls and actor without reloading the selected world or its renderer.
  core.reset();resetHouse();engineInputAdapter?.resetZoom();
- if(activeWorld!=='forest'){
+ if(activeWorld==='free'&&freeOpeningView){
+  core.teleport(freeOpeningView.x,freeOpeningView.z);
+  flightAltitude=freeOpeningView.altitude;
+  cameraRig.state.pitch=freeOpeningView.pitch;
+  cameraRig.state.yaw=freeOpeningView.yaw;
+  cameraRig.targetY=flightAltitude+1.65;
+ }else if(activeWorld!=='forest'){
   flightAltitude=20;
   cameraRig.state.pitch=0;
   cameraRig.state.yaw=Math.PI/2;
@@ -2149,6 +2155,7 @@ function isCurrentMatsudoMapRequest(token,controller){
  return token===mapLoadToken&&mapLoadController===controller&&!controller.signal.aborted;
 }
 // The free-world opening is anchored to an OSM building, not Matsudo's spawn.
+let freeOpeningView=null;
 function setUenoOpeningView(map){
  const building=map.elements.find(e=>e.type==='way'&&String(e.id)==='175223851'&&e.geometry?.length);
  if(!building)return false;
@@ -2161,10 +2168,11 @@ function setUenoOpeningView(map){
  // Approximate Ameyoko shopping street center, southwest of Ueno Station.
  const targetX=(139.7744-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180);
  const targetZ=-(35.7088-center.latitude)*111320;
- core.teleport(x,z);
- flightAltitude=200;
- cameraRig.state.yaw=Math.atan2(targetX-x,targetZ-z);
- cameraRig.state.pitch=-0.32;
+ freeOpeningView={x,z,altitude:200,yaw:Math.atan2(targetX-x,targetZ-z),pitch:-0.32};
+ core.teleport(freeOpeningView.x,freeOpeningView.z);
+ flightAltitude=freeOpeningView.altitude;
+ cameraRig.state.yaw=freeOpeningView.yaw;
+ cameraRig.state.pitch=freeOpeningView.pitch;
  cameraRig.targetY=flightAltitude+1.65;
  return true;
 }
@@ -2553,6 +2561,7 @@ async function setWorld(name){
    initialState:name==='forest'?{x:0,z:4.5,angle:.55,spin:0}:{x:-42,z:28,angle:-Math.PI/2,spin:0},
    tapRadians:.14,spinRadiansPerFrame:.025,moveUnitsPerFrame:.095,deadzone:.06});
   activeWorld=name;
+  freeOpeningView=null;
   refreshMapFilenameIndicators();
   resetHouse();engineInputAdapter?.resetZoom();
   flightAltitude=name!=='forest'?20:0;
