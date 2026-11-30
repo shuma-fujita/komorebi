@@ -19,7 +19,7 @@ export function identifyLogoBrand(tags={}){
  const otherLawson=names.some(name=>['ローソンストア100','ローソン100','lawsonstore100','lawson100',
   'ナチュラルローソン','naturallawson'].some(prefix=>name.startsWith(normalize(prefix))));
  const existing=LOGO_BRANDS.find(e=>e.brand.exactBrand!==undefined ? tags.brand===e.brand.exactBrand : (e.brand.id!=='lawson'||!otherLawson)&&
-  (e.brand.id==='au' ? nameKeys.some(key=>{const value=String(tags[key]??'').normalize('NFKC').trim().toLowerCase();return /^au(?:$|[\s\-‐‑–—]|ショップ|style(?=$|[\s\-‐‑–—]|[^\x00-\x7f])|[^\x00-\x7f])/.test(value);}) : names.some(name=>e.brand.names.some(alias=>name.startsWith(normalize(alias))))))?.brand;
+  names.some(name=>e.brand.names.some(alias=>name.startsWith(normalize(alias)))))?.brand;
  if(existing&&(qid||hasLocalFacadePng(existing.id)))return existing;
  if(!qid)return null;
  // FamilyMart keeps its Commons fascia without the legacy logo registry entry.
