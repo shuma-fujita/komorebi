@@ -27,8 +27,9 @@ export async function loadMap({onLog=()=>{},signal,source='old',tileId=TEST_TILE
  if(!indexResponse.ok)throw Error(label+' 索引 HTTP '+indexResponse.status);
  const index=await indexResponse.json();
  const filename=index?.tiles?.[tileId];
- const expected=new RegExp('^tile_'+tileId+'_\\d{14}\\.json
- if(typeof filename!=='string'||!expected.test(filename))throw Error(label+' タイル指定が不正: '+tileId);
+ const prefix='tile_'+tileId+'_';
+ const stamp=typeof filename==='string'&&filename.startsWith(prefix)&&filename.endsWith('.json')?filename.slice(prefix.length,-5):'';
+ if(stamp.length!==14||!/^[0-9]{14}/.test(stamp))throw Error(label+' タイル指定が不正: '+tileId);
  const response=await fetch(root+filename,{cache:'no-cache',signal});
  onLog('JSON: '+label+' '+filename+' HTTP '+response.status+' / '+Math.round(performance.now()-start)+'ms');
  if(!response.ok)throw Error(label+' JSON HTTP '+response.status);
