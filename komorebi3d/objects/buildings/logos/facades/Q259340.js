@@ -1,12 +1,15 @@
-// Seven-Eleven: Commons logo on a white central plate, with continuous side stripes.
+// Seven-Eleven: Commons logo with breathing room on a white central plate.
+import {getSevenElevenFacadePalette} from '../../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
 export default function q259340FacadeOptions(){
+ const palette=getSevenElevenFacadePalette();
  return {
   backgroundColor:0xffffff,
   backgroundSample:'fixed',
+  logoVerticalRange:[.14,.86],
   sideBands:[
-   {from:.77,to:.92,color:0xf77d3a},
-   {from:.36,to:.66,color:0x00774f},
-   {from:.09,to:.21,color:0xb31c43}
+   {from:.77,to:.92,color:palette.orange},
+   {from:.36,to:.66,color:palette.green},
+   {from:.09,to:.21,color:palette.red}
   ]
  };
 }
