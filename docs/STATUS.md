@@ -4,6 +4,9 @@
 
 ## 1. 次にやること
 
+- 2026-12-01：ローソン・ミスタードーナツの旧ローカルPNG各1枚、専用ブランド定義・看板JS計4ファイル、`LOGO_BRANDS` 登録、PNG URL・ブランド専用診断・旧名前マッチ分岐を削除。`brand:wikidata` のQIDによる汎用Commons取得は維持し、ミスドの`reverse`も維持。ローソンストア100等のコンビニ別系統は維持。関連テストを汎用QID/他PNGに変更。構文チェックPASS、Actions/Pages/実機確認待ち。
+
+
 - 2026-12-01：三井住友銀行（Q2660418）のCommonsロゴに `'reverse-bottom': true` を適用。上部ロゴを保持し、下部文字のみ白・背景を画像から抽出した緑に変換。DevkitとKomorebiでフラグ名を統一。**ユーザー実機PASS（2026-12-01）**。対象範囲以外の描画・端末別網羅は未確認。
 
 - 2026-11-29：Chappy Devkitを6種類目の選択式パネルとしてmockとdevに追加。mockはユーザー実機PASS、devはGitHub反映済みでActions・Pages・実機確認待ち。Logo Labはパネル選択時のみiframeで読み込み、KomorebiのEngineや地図処理には接続しない。
