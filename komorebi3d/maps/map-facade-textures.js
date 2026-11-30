@@ -218,6 +218,8 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
  }
  const sevenElevenPalette={orange:0xf77d3a,green:0x00774f,red:0xb31c43};
  export function getSevenElevenFacadePalette(){return {...sevenElevenPalette};}
+ // Select the dominant solid RGB in each logo-color family. Quantized groups
+ // prevent antialiased edge pixels from outweighing the flat logo interiors.
  function sampleSevenElevenPalette(image){
   try{
    const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
@@ -226,17 +228,22 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
    const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
    const bins={orange:new Map(),green:new Map(),red:new Map()};
    for(let i=0;i<data.length;i+=4){
-    const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];if(a<220)continue;
+    const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];if(a<250)continue;
     const category=r>160&&g>65&&g<r*.82&&b<g*.78?'orange':
      g>55&&g>r*1.3&&g>b*1.15?'green':
      r>95&&r>g*1.5&&r>b*1.25?'red':null;
     if(!category)continue;
-    const color=(r<<16)|(g<<8)|b;
-    bins[category].set(color,(bins[category].get(color)||0)+1);
+    const key=((r>>3)<<10)|((g>>3)<<5)|(b>>3);
+    const group=bins[category].get(key)??{count:0,colors:new Map()};
+    const rgb=(r<<16)|(g<<8)|b;
+    group.count++;
+    group.colors.set(rgb,(group.colors.get(rgb)??0)+1);
+    bins[category].set(key,group);
    }
    for(const name of ['orange','green','red']){
-    const best=[...bins[name]].sort((a,b)=>b[1]-a[1])[0];
-    if(best)sevenElevenPalette[name]=best[0];
+    const dominant=[...bins[name].values()].sort((a,b)=>b.count-a.count)[0];
+    const exact=dominant&&[...dominant.colors].sort((a,b)=>b[1]-a[1])[0];
+    if(exact)sevenElevenPalette[name]=exact[0];
    }
   }catch{/* Retain fallback colors if Commons pixels cannot be read. */}
  }
