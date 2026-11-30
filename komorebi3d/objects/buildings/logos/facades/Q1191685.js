@@ -3,7 +3,7 @@ import {getFamilymartFacadePalette} from '../../../../maps/map-facade-textures.j
 export default function familymartFacadeOptions(){
  const palette=getFamilymartFacadePalette();
  return {
-  texture:'familymart',backgroundColor:0xffffff,
+  backgroundColor:0xffffff,
   sideBands:[{from:0,to:.09,color:palette.blue},{from:.76,to:1,color:palette.green}],
   logoVerticalRange:[.13,.73],bandsAcrossLogo:true,backgroundSample:'fixed'
  };
