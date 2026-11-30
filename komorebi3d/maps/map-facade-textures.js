@@ -6,6 +6,8 @@ import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=com
 const WIKIDATA_BRANDS=Object.freeze({familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375'});
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
+ Q1191685:{customFacade:true}, // FamilyMart
+ Q6137375:{customFacade:true}, // Sukiya
  Q848773:{background:0xffdd4d}, // Matsuya
  Q11294597:{background:0x8e1439}, // Caffe Veloce
  Q11302679:{background:0x422212}, // Komeda Coffee
@@ -18,6 +20,7 @@ const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q524757:{reverse:true}, // KFC
  Q307110:{reverse:true} // au
 });
+export const hasCustomWikidataFacade=id=>WIKIDATA_SIGN_OVERRIDES[id]?.customFacade===true;
 // File-specific Commons fixes; other logos bypass pixel cleanup entirely.
 const LOGO_FILE_CLEANUPS=Object.freeze({
  // Komeda's Coffee Shop logo.svg固有の白・薄ピンク系ノイズを透明化する
