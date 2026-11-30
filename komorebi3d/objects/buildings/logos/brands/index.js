@@ -9,8 +9,6 @@ import {familymart} from '../../convenience/familymart.js?v=convenience-sign-v1-
 import {paintImageFacade} from '../facade.js?v=commons-aspect-recovery-v1-20261129';
 import {getFamilymartFacadePalette} from '../../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
 const sukiya=Object.freeze({id:'sukiya',names:['すき家','sukiya']});
-const commonsOnlyFacade=(texture,backgroundColor)=>(quad,mesh,polygon,options={})=>
- paintImageFacade(quad,mesh,polygon,{...options,texture,backgroundColor});
 const paintFamilymartFacade=(quad,mesh,polygon,options={})=>{
  const palette=getFamilymartFacadePalette();
  return paintImageFacade(quad,mesh,polygon,{
