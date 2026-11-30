@@ -5,7 +5,6 @@ import {bamiyan} from '../../food/bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from '../../food/isomaru.js?v=isomaru-wide-v1-20261122';
 import {torikizoku} from '../../food/torikizoku.js?v=food-torikizoku-v1-20261122';
 import {hoshino} from './hoshino.js?v=hoshino-coffee-logo-v1-20261123';
-import {lawson} from './lawson.js?v=lawson-image-v1-20261123';
 import {familymart} from '../../convenience/familymart.js?v=convenience-sign-v1-20261112';
 import {paintImageFacade} from '../facade.js?v=commons-aspect-recovery-v1-20261129';
 import {getFamilymartFacadePalette} from '../../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
@@ -36,7 +35,6 @@ import {paintBamiyanFacade} from '../../food/bamiyan-sign.js?v=shared-facade-pri
 import {paintIsomaruFacade} from '../../food/isomaru-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintTorikizokuFacade} from '../../food/torikizoku-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintHoshinoFacade} from './hoshino-sign.js?v=shared-facade-priority-v1-20261128';
-import {paintLawsonFacade} from './lawson-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintRakutenMobileFacade} from './rakuten-mobile-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintHidakayaFacade} from '../../food/hidakaya-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintTonkatsuTonichiFacade} from './tonkatsu-tonichi-sign.js?v=shared-facade-priority-v1-20261128';
@@ -48,8 +46,6 @@ import {daikokuya} from './daikokuya.js?v=doutor-daikokuya-v1-20261124';
 import {paintDaikokuyaFacade} from './daikokuya-sign.js?v=shared-facade-priority-v1-20261128';
 import {mosBurger} from './mos-burger.js?v=mos-burger-v1-20261125';
 import {paintMosBurgerFacade} from './mos-burger-sign.js?v=shared-facade-priority-v1-20261128';
-import {misterDonut} from './mister-donut.js?v=mister-donut-v1-20261125';
-import {paintMisterDonutFacade} from './mister-donut-sign.js?v=commons-aspect-recovery-v1-20261129';
 import {manekineko} from './manekineko.js?v=manekineko-v1-20261126';
 import {paintManekinekoFacade} from './manekineko-sign.js?v=shared-facade-priority-v1-20261128';
 import {matsumotoKiyoshi} from './matsumoto-kiyoshi.js?v=matsumoto-kiyoshi-v1-20261127';
@@ -65,7 +61,6 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:isomaru,paint:paintIsomaruFacade},
  {brand:torikizoku,paint:paintTorikizokuFacade},
  {brand:hoshino,paint:paintHoshinoFacade},
- {brand:lawson,paint:paintLawsonFacade},
  {brand:sukiya,paint:paintSukiyaFacade},
  {brand:rakutenMobile,paint:paintRakutenMobileFacade},
  {brand:hidakaya,paint:paintHidakayaFacade},
@@ -74,7 +69,6 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:daikokuya,paint:paintDaikokuyaFacade},
  {brand:welcia,paint:paintWelciaFacade},
  {brand:mosBurger,paint:paintMosBurgerFacade},
- {brand:misterDonut,paint:paintMisterDonutFacade},
  {brand:manekineko,paint:paintManekinekoFacade},
  {brand:matsumotoKiyoshi,paint:paintMatsumotoKiyoshiFacade},
  {brand:nitori,paint:commonsOnlyFacade('nitori',0xffffff)},
