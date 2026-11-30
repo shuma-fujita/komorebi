@@ -774,6 +774,7 @@ import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./d
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=auto-release-20261126";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=auto-release-20261126";
+import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
 import {recordConfirmedOsmTagChanges} from "./maps/osm-pending-changes.js?v=auto-release-20261126";
 import {patchLiveGeofabrikMap,refreshGenericWikidataBuilding} from "./maps/map-live-osm-changes.js?v=generic-async-swap-name-v2-20261129";
@@ -2147,6 +2148,26 @@ function cancelMatsudoMapRequest(){
 function isCurrentMatsudoMapRequest(token,controller){
  return token===mapLoadToken&&mapLoadController===controller&&!controller.signal.aborted;
 }
+// The free-world opening is anchored to an OSM building, not Matsudo's spawn.
+function setUenoOpeningView(map){
+ const building=map.elements.find(e=>e.type==='way'&&String(e.id)==='175223851'&&e.geometry?.length);
+ if(!building)return false;
+ const center=tileCenterWgs84(map.tile);
+ const latitude=building.geometry.reduce((sum,p)=>sum+p.lat,0)/building.geometry.length;
+ const longitude=building.geometry.reduce((sum,p)=>sum+p.lon,0)/building.geometry.length;
+ const x=(longitude-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180);
+ const z=-(latitude-center.latitude)*111320;
+ if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+ // Approximate Ameyoko shopping street center, southwest of Ueno Station.
+ const targetX=(139.7744-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180);
+ const targetZ=-(35.7088-center.latitude)*111320;
+ core.teleport(x,z);
+ flightAltitude=200;
+ cameraRig.state.yaw=Math.atan2(targetX-x,targetZ-z);
+ cameraRig.state.pitch=-0.32;
+ cameraRig.targetY=flightAltitude+1.65;
+ return true;
+}
 async function loadMatsudoMapInBackground(){
  cancelMatsudoMapRequest();
  const controller=new AbortController();mapLoadController=controller;
@@ -2157,6 +2178,7 @@ async function loadMatsudoMapInBackground(){
  // Start metadata fetch immediately; never hold the map behind its timeout.
  void prepareFacadeImageMetadata().catch(error=>console.warn('Facade metadata preparation failed:',error));
  try{
+  let freeOpeningApplied=false;
   for(const source of ['new','old']){
    if(!isCurrentMatsudoMapRequest(token,controller))return;
    const name=activeWorld==='free'?'フリー（上野）タイル '+FREE_TILE_ID:source==='old'?'旧2kmタイル '+TEST_TILE_ID:'Geofabrik新2kmタイル '+TEST_TILE_ID;
@@ -2166,6 +2188,10 @@ async function loadMatsudoMapInBackground(){
     // Do not block map geometry on remote Commons metadata. Existing PNG
     // fallbacks remain available while image dimensions load in parallel.
     if(!isCurrentMatsudoMapRequest(token,controller))return;
+    if(activeWorld==='free'&&!freeOpeningApplied){
+     freeOpeningApplied=setUenoOpeningView(map);
+     onLog(freeOpeningApplied?'初期視点: 上野駅ビル上空200m / アメ横方面':'初期視点: 対象建物が見つからず既定位置を使用');
+    }
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
     const profile=createMapBuildProfiler();
     const builder=createMapBuildSteps(map,{
