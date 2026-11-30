@@ -3,7 +3,7 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
-const WIKIDATA_BRANDS=Object.freeze({lawson:'Q1557223',misterDonut:'Q1065819',familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
+const WIKIDATA_BRANDS=Object.freeze({familymart:'Q1191685',ministop:'Q1038929',sukiya:'Q6137375',nitori:'Q10801453',yamadaDenki:'Q1096390',komeda:'Q11302679',mizuhoBank:'Q2882956',acom:'Q4674469'});
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q848773:{background:0xffdd4d}, // Matsuya
@@ -163,12 +163,10 @@ const TEXTURE_URLS=Object.freeze({
  acom:null,
  matsumotoKiyoshi:new URL('../assets/textures/brands/matsumoto-kiyoshi.png?v=matsumoto-kiyoshi-v1-20261127',import.meta.url).href,
  manekineko:new URL('../assets/textures/brands/manekineko.png?v=manekineko-v1-20261126',import.meta.url).href,
- misterDonut:new URL('../assets/textures/brands/mister-donut.png?v=mister-donut-v1-20261125',import.meta.url).href,
  mosBurger:new URL('../assets/textures/brands/mos-burger-trimmed.png?v=mos-burger-v1-20261125',import.meta.url).href,
  daikokuya:new URL('../assets/textures/brands/daikokuya.png?v=doutor-daikokuya-v1-20261124',import.meta.url).href,
  doutor:new URL('../assets/textures/brands/doutor.png?v=doutor-padding-v2-20261124',import.meta.url).href,
  welcia:new URL('../assets/textures/brands/welcia.png?v=welcia-png-v1-20261124',import.meta.url).href,
- lawson:new URL('../assets/textures/brands/lawson.png?v=brand-png-20261123',import.meta.url).href,
  rakutenMobile:new URL('../assets/textures/brands/rakuten-mobile.png?v=rakuten-crop-png-v1-20261123',import.meta.url).href,
  hidakaya:new URL('../assets/textures/brands/hidakaya.png?v=brand-png-20261123',import.meta.url).href,
  tonkatsuTonichi:new URL('../assets/textures/brands/tonkatsu-tonichi.png?v=brand-png-20261123',import.meta.url).href,
@@ -185,9 +183,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
  // Preserve previously verified Commons dimensions when a metadata request times out.
  // The first paint must never silently revert a wide wordmark to a square UV.
  const COMMONS_ASPECT_FALLBACKS=Object.freeze({
-  familymart:592/86,
-  misterDonut:854/97,
-  lawson:960/147
+  familymart:592/86
  });
  const imageAspectRatios=new Map(Object.entries(COMMONS_ASPECT_FALLBACKS));
  const familymartPalette={green:0x00a76f,blue:0x1687bf};
@@ -554,11 +550,8 @@ export function createMapFacadeTextureLayer(renderer){
       if(share(edge)>=.45&&share(inside)>=.35)color=candidate;
      }
     }
-    if(name==='lawson')reportWikidataLogoStage('Q1557223','corners','success',
-     corners.map(p=>'#'+p.slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('')+'/a'+p[3]).join(' ')+' => #'+color.toString(16).padStart(6,'0'));
     return {color,transparent};
    }catch(error){
-    if(name==='lawson')reportWikidataLogoStage('Q1557223','corners','failed',error?.message||error);
     return {color:null,transparent:null};
    }
   };
@@ -613,11 +606,6 @@ export function createMapFacadeTextureLayer(renderer){
     const padding=geometryMatchesCommons&&corners.transparent!==false ? .2 : 0;
     const w=geometryMatchesCommons?width*(1-2*padding):sw*scale;
     const h=geometryMatchesCommons?height*(1-2*padding):sh*scale;
-    if(name==='lawson')reportWikidataLogoStage(wikidataId,'size','success',
-     '元画像 '+remote.naturalWidth+'×'+remote.naturalHeight+'px / '+cropStatus+
-     ' / 切抜 '+sw+'×'+sh+'px (x='+sx+', y='+sy+')'+
-     ' / 配置 '+w.toFixed(1)+'×'+h.toFixed(1)+'px / キャンバス '+width+'×'+height+'px'+
-     ' / 追加余白 '+(padding*100)+'% / UV実形状比率 '+(actualAspect||0).toFixed(2)+' / '+(geometryMatchesCommons?'全面配置':'従来配置（比率不一致）'));
     const signOverride=WIKIDATA_SIGN_OVERRIDES[wikidataId];
     const reverse=signOverride?.reverse?reverseCommonsColors(remote):null;
     const reverseBottom=signOverride?.['reverse-bottom']?reverseBottomCommonsColors(remote):null;
@@ -632,8 +620,6 @@ export function createMapFacadeTextureLayer(renderer){
      resource.commonsCornerColor=signOverride?.background??reverseBottom?.background??reverse?.background??corners.color;
      reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
-     if(name==='lawson')reportWikidataLogoStage(wikidataId,'background','success',
-      'Commons背景：'+(resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0')));
      reportWikidataLogoStage(wikidataId,backend,'success');
     }
     else throw Error('Texture upload did not complete');
@@ -726,11 +712,6 @@ export function createMapFacadeTextureLayer(renderer){
    for(const face of valid){
     const resource=resources.get(face.texture);
     resource?.activate?.();geometryFor(face);
-    if(face.texture==='lawson'&&resource&&!resource.faceDiagnosticReported){
-     resource.faceDiagnosticReported=true;
-     reportWikidataLogoStage('Q1557223','face','success',
-      'UV看板あり・従来背景 #'+face.backgroundColor.toString(16).padStart(6,'0')+
-      '・backgroundSample='+String(face.backgroundSample||'corners'));
     }
    }
    if(!valid.length)return;
