@@ -43,9 +43,13 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
  const genericIds=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&enabledGenericLogos?.has(id)))];
  const entries=[...LOGO_BRANDS,...genericIds.map(id=>({
   brand:{id:'wikidata:'+id},
-  paint:(quad,mesh,polygon,options={})=>paintImageFacade(quad,mesh,polygon,{
-   ...options,texture:registerWikidataFacade(id),backgroundColor:0xffffff,
-   ...(hasCustomWikidataFacade(id)?getCustomFacadeOptions(id):null)})
+  paint:(quad,mesh,polygon,options={})=>{
+   const custom=hasCustomWikidataFacade(id)?getCustomFacadeOptions(id):{};
+   // Never substitute guessed fascia colors when Commons sampling failed.
+   if(custom===null)return false;
+   return paintImageFacade(quad,mesh,polygon,{
+    ...options,texture:registerWikidataFacade(id),backgroundColor:0xffffff,...custom});
+  }
  }))];
  for(const {brand,paint} of entries){
   // Preserve per-brand OSM validation and existing occupied-floor protection.
