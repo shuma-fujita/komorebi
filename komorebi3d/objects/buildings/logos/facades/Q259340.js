@@ -2,6 +2,7 @@
 import {getSevenElevenFacadePalette} from '../../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
 export default function q259340FacadeOptions(){
  const palette=getSevenElevenFacadePalette();
+ if(!['orange','green','red'].every(color=>Number.isInteger(palette[color])))return null;
  return {
   backgroundColor:0xffffff,
   backgroundSample:'fixed',
