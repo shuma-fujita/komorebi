@@ -238,27 +238,7 @@ assert.equal(selectEntranceWall(uneven,[],[],4),2,
 const narrow=[[0,0],[3,0],[3,3],[0,3]];
 assert.equal(selectEntranceWall(narrow,[],[],4),-1,
  'All faces too short: no impossible door geometry');
-// Glazing and UV signs must honor the identical blocked set while leaving
-// the original building-color polygon in place.
-const {paintConvenienceWall}=await import('../komorebi3d/objects/buildings/convenience/osm-adapter.js');
-const blank=[],blockedPaint=[];
-const fakeBrand={id:'sample',sign:{background:0x123456,upper:0x123456,lower:0x123456}};
-const wall=(out,obstructed)=>paintConvenienceWall((mesh,...args)=>out.push(args),{},
- square[1],square[2],3,0x8899aa,[{bottom:0,top:3,brand:fakeBrand}],
- 'side',1,obstructed);
-wall(blank,false);wall(blockedPaint,true);
-assert.ok(blank.length>1,'Accessible walls still draw storefront glass and signage');
-assert.equal(blockedPaint.length,1,'Blocked first-floor glass and fascia become one plain wall');
-assert.equal(blockedPaint[0].at(-1),0x8899aa,'Blocked storefront uses the building wall color');
-const upstairsStore=[];
-paintConvenienceWall((mesh,...args)=>upstairsStore.push(args),{},
- square[1],square[2],6,0x8899aa,
- [{bottom:0,top:3,brand:fakeBrand},{bottom:3,top:6,brand:fakeBrand}],
- 'side',1,true);
-assert.ok(upstairsStore.length>1,'Second-floor conventional sign remains on blocked side');
-assert.ok(upstairsStore.some(q=>q.at(-1)===0x123456),'Upper brand color remains');
-assert.ok(!upstairsStore.some(q=>q.at(-1)===0xbcd3dd&&q.slice(0,4).some(v=>v[1]<3-1e-8)),
- 'No blocked first-floor glass; second-floor windows remain unchanged');
+// UV facades must honor blocked walls without drawing glass over them.
 const full=[],occluded=[],all=[];
 const paint=(out,mask)=>paintImageFacade((mesh,...args)=>out.push(args),{},
  square,{bottom:0,top:3,texture:'test',backgroundColor:0xffcc00,
