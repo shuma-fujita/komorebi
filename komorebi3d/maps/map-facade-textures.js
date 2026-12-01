@@ -3,12 +3,13 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
-const WIKIDATA_BRANDS=Object.freeze({ministop:'Q1038929'});
+const WIKIDATA_BRANDS=Object.freeze({});
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q1191685:{customFacade:true}, // FamilyMart
  Q6137375:{customFacade:true}, // Sukiya
  Q259340:{customFacade:true}, // Seven-Eleven
+ Q1038929:{customFacade:true}, // MINISTOP
  Q848773:{background:0xffdd4d}, // Matsuya
  Q11294597:{background:0x8e1439}, // Caffe Veloce
  Q11302679:{background:0x422212}, // Komeda Coffee
@@ -157,7 +158,6 @@ const hasFacadeTexture=name=>Object.hasOwn(TEXTURE_URLS,name)||dynamicWikidataId
 // The local-PNG registry is also the single source of truth for name-only fallback.
 // Removing a PNG URL automatically disables that fallback for the brand.
 const TEXTURE_URLS=Object.freeze({
- ministop:null,
  nitori:null,
  yamadaDenki:null,
  komeda:null,
@@ -277,7 +277,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
  export function prepareFacadeImageMetadata(){
   if(typeof Image==='undefined')return Promise.resolve(imageAspectRatios.size);
   if(metadataPending)return metadataPending;
-  const pending=[...Object.entries(TEXTURE_URLS),['wikidata:Q1191685',null],['wikidata:Q259340',null]].filter(([name])=>!imageAspectRatios.has(name)||Object.hasOwn(COMMONS_ASPECT_FALLBACKS,name));
+  const pending=[...Object.entries(TEXTURE_URLS),['wikidata:Q1191685',null],['wikidata:Q259340',null],['wikidata:Q1038929',null]].filter(([name])=>!imageAspectRatios.has(name)||Object.hasOwn(COMMONS_ASPECT_FALLBACKS,name));
   metadataPending=Promise.all(pending.map(async([name,url])=>{
    // The geometry is built synchronously after this preparation. For Commons
    // brands, use the *selected* remote logo ratio rather than the square
@@ -304,7 +304,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
      if(remote.naturalWidth>0&&remote.naturalHeight>0){
       if(name==='wikidata:Q1191685')sampleFamilymartPalette(remote);
        if(name==='wikidata:Q259340')sampleSevenElevenPalette(remote);
-      if(name==='ministop')sampleMinistopPalette(remote);
+      if(name==='wikidata:Q1038929')sampleMinistopPalette(remote);
       imageAspectRatios.set(name,remote.naturalWidth/remote.naturalHeight);
       return;
      }
