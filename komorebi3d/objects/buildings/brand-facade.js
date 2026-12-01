@@ -114,7 +114,7 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
    (bandReference.length-LOGO_WALL_MARGIN_M)/logoAspectRatio)):0;
  const referenceBottom=withGroundGlass?logoAreaBottom:(logoAreaBottom+referenceTop-referenceHeight)/2;
  const bandHeight=withGroundGlass?groundGlassTop-logoAreaBottom:referenceHeight;
- const surface={texture,ownerKey,backgroundColor,backgroundUV,backgroundSample,logoAspectRatio,backgroundPositions:[],positions:[],uvs:[]};
+ const surface={texture,ownerKey,backgroundColor,backgroundUV,backgroundSample,logoAspectRatio,backgroundPositions:[],positions:[],uvs:[],colorBands:[]};
  // Background color is geometry, never an image-covered wall.
  const place=(wall,u,y,offset)=>{
   const {a,dx,dz,length}=wall;
@@ -144,8 +144,14 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
    const stripe=(u0,u1)=>{
     if(u1<=u0)return;
     const depth=WALL_IMAGE_OFFSET_M+.004;
-    quad(mesh,place(wall,u0,y0,depth),place(wall,u1,y0,depth),
-     place(wall,u1,y1,depth),place(wall,u0,y1,depth),band.color);
+    const a=place(wall,u0,y0,depth),b=place(wall,u1,y0,depth);
+    const c=place(wall,u1,y1,depth),d=place(wall,u0,y1,depth);
+    // Render branded stripes in the same unlit facade layer as the logo.
+    if(useTexture){
+     let entry=surface.colorBands.find(item=>item.color===band.color);
+     if(!entry){entry={color:band.color,positions:[]};surface.colorBands.push(entry);}
+     entry.positions.push(...a,...b,...c,...a,...c,...d);
+    }else quad(mesh,a,b,c,d,band.color);
    };
    if(bandsAcrossLogo)stripe(0,wall.length);
    else{stripe(0,left);stripe(right,wall.length);}
