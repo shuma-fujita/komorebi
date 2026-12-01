@@ -2,6 +2,7 @@
 import {getMinistopFacadePalette} from '../../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
 export default function q1038929FacadeOptions(){
  const palette=getMinistopFacadePalette();
+ if(!['yellow','blue','white'].every(color=>Number.isInteger(palette[color])))return null;
  return {
   backgroundColor:palette.yellow,
   backgroundSample:'fixed',
