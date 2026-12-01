@@ -260,7 +260,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
     const [r,g,b,a]=data.slice(i,i+4);if(a<220)continue;
     const category=g>r*1.22&&g>b*.92?'green':b>r*1.35&&b>g*1.10?'blue':null;
     if(!category)continue;
-    const color=((r>>3)<<19)|((g>>3)<<11)|((b>>3)<<3);
+    const color=(r<<16)|(g<<8)|b;
     bins[category].set(color,(bins[category].get(color)||0)+1);
    }
    for(const name of ['green','blue']){
