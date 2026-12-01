@@ -553,7 +553,7 @@ button.panel-add-button{color:var(--g-accent)}
 <div class="test-separator"></div><div class="test-section-title">📍 テスト位置へ移動</div>
 <div class="test-locations"><button type="button" data-spot="front">🏡 家の前</button><button type="button" data-spot="tree">🌳 木の近く</button><button type="button" data-spot="side">↔ 壁沿い</button><button type="button" data-spot="cafe">☕ カフェ前</button><button type="button" data-spot="west">西端</button><button type="button" data-spot="east">東端</button><button type="button" data-spot="north">奥端</button><button type="button" data-spot="south">手前端</button></div>
 </div>
-<div id="test-help-overlay" class="panel-help-overlay test-help-overlay" role="tooltip" hidden><div class="panel-help-label test-help-label">🧪 テスト操作パネル</div></div></section></div></div></div><div class="panel-slot panel-slot-bottom" data-panel-slot="bottom"><section data-panel-id="runtime" class="runtime-status" aria-label="実行ステータス"><h2 class="runtime-status-heading">📊 実行ステータス</h2><button type="button" id="runtime-help-button" class="panel-help-button runtime-help-button" aria-label="このエリアの名前：実行ステータス" aria-describedby="runtime-help-overlay"><span>ⓘ</span></button><div id="ea" aria-live="polite"></div><div id="eb" aria-live="polite"></div><div id="collision-status" style="margin-top:6px;font-weight:700">衝突判定：待機中</div><div id="launch-diagnostic" style="grid-column:1/-1;padding:10px;margin:8px 0;background:#fff3c8;border-radius:8px;font-size:13px">診断：JavaScript未実行。iPhoneのファイルプレビューでは動かない場合があります。SafariでHTTPS配信されたページを開いてください。</div><div id="sync-status">A/B：共通game座標</div><div id="map-source-status" aria-live="polite">🗺️ 地図：未読込</div><div id="wikidata-logo-status" aria-live="polite" style="grid-column:1/-1;padding:8px;border:1px solid #3e5446;border-radius:8px;background:#20302a;color:#b9d4bd;font-size:11px;line-height:1.5"><strong>🖼️ Wikidataロゴ診断（表示例・未接続）</strong><div>対象：McDonald’s / Q38076</div><div>Wikidata：未接続 ・ P154：未接続</div><div>Commons：未接続 ・ テクスチャ：未接続</div><div>実装後：取得状況と失敗理由をここに表示</div></div><div id="async-logo-log-panel" style="grid-column:1/-1;padding:8px;border:1px solid #3e5446;border-radius:8px;background:#20302a;color:#b9d4bd;font-size:11px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>⏱ 非同期ロゴ処理ログ</strong><button type="button" id="async-logo-log-copy">📋 全ログをコピー</button></div><pre id="async-logo-log" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:170px;overflow:auto;margin:6px 0 0">ロゴ処理待機中</pre></div><div id="label-status" style="font-size:11px;color:#436d73;margin-top:4px">🏙️ 屋上名：松戸ワープ後に診断表示</div><div class="stats"><span id="pos">X 0.0 / Z 4.5</span><span id="fps">FPS --</span><span id="edge">境界内</span><span id="npc-status">🐹 お散歩AI準備中</span></div><p id="status">描画準備中…</p><p id="input-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🎮 Engine Input読み込み中…</p><p id="camera-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">📷 Engine Camera読み込み中…</p><p id="renderer-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🎨 Engine Renderer読み込み中…</p><p id="core-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🧩 Engine Core・Collision読み込み中…</p><p style="font-size:10px;color:#8a765b">描画方式はAのみ・Bのみ・比較から変更できます。Bの初回起動にはThree.jsの読み込みが必要です。</p><div id="runtime-help-overlay" class="panel-help-overlay runtime-help-overlay" role="tooltip" hidden><div class="panel-help-label runtime-help-label">📊 実行ステータス</div></div></section></div><div id="panel-reserve" hidden><section id="storage-panel" data-panel-id="storage" class="storage-panel" role="region" aria-label="localStorage管理パネル">
+<div id="test-help-overlay" class="panel-help-overlay test-help-overlay" role="tooltip" hidden><div class="panel-help-label test-help-label">🧪 テスト操作パネル</div></div></section></div></div></div><div class="panel-slot panel-slot-bottom" data-panel-slot="bottom"><section data-panel-id="runtime" class="runtime-status" aria-label="実行ステータス"><h2 class="runtime-status-heading">📊 実行ステータス</h2><button type="button" id="runtime-help-button" class="panel-help-button runtime-help-button" aria-label="このエリアの名前：実行ステータス" aria-describedby="runtime-help-overlay"><span>ⓘ</span></button><div id="ea" aria-live="polite"></div><div id="eb" aria-live="polite"></div><div id="collision-status" style="margin-top:6px;font-weight:700">衝突判定：待機中</div><div id="launch-diagnostic" style="grid-column:1/-1;padding:10px;margin:8px 0;background:#fff3c8;border-radius:8px;font-size:13px">診断：JavaScript未実行。iPhoneのファイルプレビューでは動かない場合があります。SafariでHTTPS配信されたページを開いてください。</div><div id="sync-status">A/B：共通game座標</div><div id="map-source-status" aria-live="polite">🗺️ 地図：未読込</div><div id="logo-cache-diagnostic" style="grid-column:1/-1;padding:8px;border:1px solid #3e5446;border-radius:8px;background:#20302a;color:#b9d4bd;font-size:11px;line-height:1.6"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><strong>🌐 ロゴ画像キャッシュ診断</strong><div><button type="button" id="logo-cache-refresh">🔄 更新</button> <button type="button" id="logo-cache-save">📌 今回を記録</button> <button type="button" id="logo-cache-copy">📋 コピー</button></div></div><pre id="logo-cache-result" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0">計測待機中</pre></div><div id="async-logo-log-panel" style="grid-column:1/-1;padding:8px;border:1px solid #3e5446;border-radius:8px;background:#20302a;color:#b9d4bd;font-size:11px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>⏱ 非同期ロゴ処理ログ</strong><button type="button" id="async-logo-log-copy">📋 全ログをコピー</button></div><pre id="async-logo-log" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:170px;overflow:auto;margin:6px 0 0">ロゴ処理待機中</pre></div><div id="label-status" style="font-size:11px;color:#436d73;margin-top:4px">🏙️ 屋上名：松戸ワープ後に診断表示</div><div class="stats"><span id="pos">X 0.0 / Z 4.5</span><span id="fps">FPS --</span><span id="edge">境界内</span><span id="npc-status">🐹 お散歩AI準備中</span></div><p id="status">描画準備中…</p><p id="input-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🎮 Engine Input読み込み中…</p><p id="camera-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">📷 Engine Camera読み込み中…</p><p id="renderer-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🎨 Engine Renderer読み込み中…</p><p id="core-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🧩 Engine Core・Collision読み込み中…</p><p style="font-size:10px;color:#8a765b">描画方式はAのみ・Bのみ・比較から変更できます。Bの初回起動にはThree.jsの読み込みが必要です。</p><div id="runtime-help-overlay" class="panel-help-overlay runtime-help-overlay" role="tooltip" hidden><div class="panel-help-label runtime-help-label">📊 実行ステータス</div></div></section></div><div id="panel-reserve" hidden><section id="storage-panel" data-panel-id="storage" class="storage-panel" role="region" aria-label="localStorage管理パネル">
 <div class="storage-panel-header">
 <h2>🗄️ localStorage管理</h2>
 <button id="storage-help-button" type="button" class="panel-help-button storage-help-button" aria-label="このエリアの名前：localStorage管理パネル" aria-describedby="storage-help-overlay"><span>ⓘ</span></button>
@@ -1866,6 +1866,56 @@ document.getElementById('async-logo-log-copy')?.addEventListener('click',async()
  try{await navigator.clipboard.writeText(value);}
  catch{const el=document.createElement('textarea');el.value=value;document.body.append(el);el.select();document.execCommand('copy');el.remove();}
 });
+// Read-only resource timing diagnosis. Cross-origin timing may be opaque; never infer a cache hit from zero bytes.
+const logoCacheKey='komorebi:logo-cache-diagnostic:v1';
+const logoCacheHosts=new Set(['upload.wikimedia.org','thumb.wikimedia.org']);
+function collectLogoCacheTiming(){
+ const resources=performance.getEntriesByType('resource').filter(entry=>{
+  try{return logoCacheHosts.has(new URL(entry.name).hostname);}catch{return false;}
+ });
+ const unique=new Set(resources.map(entry=>entry.name));
+ const exposed=resources.filter(entry=>entry.transferSize>0||entry.encodedBodySize>0);
+ const transferred=resources.filter(entry=>entry.transferSize>0);
+ const zero=resources.filter(entry=>entry.transferSize===0);
+ return {time:new Date().toLocaleString('ja-JP'),requests:resources.length,urls:unique.size,
+  transferred:transferred.length,opaqueOrCached:zero.length,measurable:exposed.length,
+  duration:Math.round(resources.reduce((sum,entry)=>sum+entry.duration,0)),
+  details:resources.slice(-12).map(entry=>{
+   let url;try{url=new URL(entry.name);url=url.hostname+url.pathname.split('/').pop();}catch{url=entry.name;}
+   return url+' / '+Math.round(entry.duration)+'ms / transfer='+entry.transferSize+'B';
+  })};
+}
+function readLogoCacheBaseline(){
+ try{const saved=JSON.parse(localStorage.getItem(logoCacheKey)||'null');return saved&&typeof saved.requests==='number'?saved:null;}catch{return null;}
+}
+function formatLogoCacheTiming(){
+ const now=collectLogoCacheTiming(),previous=readLogoCacheBaseline();
+ const lines=['今回：'+now.time,'Commons画像リソース：'+now.requests+'件 / URL '+now.urls+'種類',
+  '転送サイズが記録された件数：'+now.transferred+'件',
+  '転送0B（キャッシュまたは計測制限）：'+now.opaqueOrCached+'件',
+  '計測可能な件数：'+now.measurable+'件 / 通信時間合計：'+now.duration+'ms',
+  '※ 外部画像はTiming-Allow-Origin未許可の場合、キャッシュ判定不可',
+  '※ 同一ページ内の画像再利用は通信件数に現れない'];
+ if(previous)lines.push('前回記録：'+previous.time+' / '+previous.requests+'件 / URL '+previous.urls+'種類 / 転送記録 '+previous.transferred+'件',
+  '差分（今回－前回）：'+(now.requests-previous.requests)+'件');
+ else lines.push('前回記録：なし（📌 今回を記録 → ブラウザを開き直して比較）');
+ if(now.details.length)lines.push('直近の取得：',...now.details);
+ return lines.join('\n');
+}
+function renderLogoCacheTiming(){
+ const output=document.getElementById('logo-cache-result');if(output)output.textContent=formatLogoCacheTiming();
+}
+document.getElementById('logo-cache-refresh')?.addEventListener('click',renderLogoCacheTiming);
+document.getElementById('logo-cache-save')?.addEventListener('click',()=>{
+ try{localStorage.setItem(logoCacheKey,JSON.stringify(collectLogoCacheTiming()));renderLogoCacheTiming();}
+ catch{const output=document.getElementById('logo-cache-result');if(output)output.textContent+='\n保存失敗：このブラウザでは保存領域を利用できません';}
+});
+document.getElementById('logo-cache-copy')?.addEventListener('click',async()=>{
+ const value=document.getElementById('logo-cache-result')?.textContent||'診断なし';
+ try{await navigator.clipboard.writeText(value);}
+ catch{const input=document.createElement('textarea');input.value=value;document.body.append(input);input.select();document.execCommand('copy');input.remove();}
+});
+renderLogoCacheTiming();
 window.addEventListener('komorebi:wikidata-logo',event=>{
  const {id,stage,state,detail}=event.detail||{};
  if(!id||!['wikidata','p154','commons','A','B','error'].includes(stage))return;
