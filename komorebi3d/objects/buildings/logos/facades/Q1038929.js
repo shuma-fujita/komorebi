@@ -1,18 +1,13 @@
-// MINISTOP: Commons blue logo; yellow fascia is measured from the approved device screenshot.
-// The logo itself has no yellow pixels, so yellow cannot be sampled from that image.
-// White separators are structural white.
-import {getMinistopFacadePalette} from '../../../../maps/facade-palette.js?v=sign-config-20261201';
-export default function q1038929FacadeOptions(){
- const palette=getMinistopFacadePalette();
- const yellow=0xf9da49; // RGB sampled from the approved yellow fascia screenshot
- const blue=Number.isInteger(palette.blue)?palette.blue:null;
+// MINISTOP: Commons blue; approved device screenshot supplied yellow/red fascia.
+// The logo contains no yellow pixels. White separators are structural white.
+export default function facadeOptions(){
  return {
-  backgroundColor:yellow,
+  backgroundColor:0xf9da49,
   backgroundSample:'fixed',
   logoVerticalRange:[.08,.92],
   sideBands:[
    {from:.56,to:.68,color:0xffffff},
-   ...(blue===null?[]:[{from:.29,to:.56,color:blue}]),
+   {from:.29,to:.56,color:0x003894},
    {from:.18,to:.29,color:0xffffff},
    {from:.07,to:.18,color:0xf23f32},
    {from:0,to:.07,color:0xffffff}

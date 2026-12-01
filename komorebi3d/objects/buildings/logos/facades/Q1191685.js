@@ -1,11 +1,8 @@
-// FamilyMart: keep the Commons-sampled blue/green fascia palette.
-import {getFamilymartFacadePalette} from '../../../../maps/facade-palette.js?v=sign-config-20261201';
-export default function familymartFacadeOptions(){
- const palette=getFamilymartFacadePalette();
- if(!['green','blue'].every(color=>Number.isInteger(palette[color])))return null;
+// FamilyMart: colors measured from the Commons logo in Wikidata Logo Lab.
+export default function facadeOptions(){
  return {
   backgroundColor:0xffffff,
-  sideBands:[{from:0,to:.09,color:palette.blue},{from:.76,to:1,color:palette.green}],
+  sideBands:[{from:0,to:.09,color:0x008cd6},{from:.76,to:1,color:0x00a041}],
   logoVerticalRange:[.13,.73],bandsAcrossLogo:true,backgroundSample:'fixed'
  };
 }

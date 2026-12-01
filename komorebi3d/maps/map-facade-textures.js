@@ -3,7 +3,6 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=sign-config-20261201';
-import {sampleMinistopPalette,sampleSevenElevenPalette,sampleFamilymartPalette} from './facade-palette.js?v=sign-config-20261201';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 // File-specific Commons fixes; other logos bypass pixel cleanup entirely.
@@ -203,9 +202,6 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
       new Promise((_,reject)=>setTimeout(()=>reject(Error('Commons metadata timeout')),8000))
      ]);
      if(remote.naturalWidth>0&&remote.naturalHeight>0){
-      if(name==='wikidata:Q1191685')sampleFamilymartPalette(remote);
-       if(name==='wikidata:Q259340')sampleSevenElevenPalette(remote);
-      if(name==='wikidata:Q1038929')sampleMinistopPalette(remote);
       imageAspectRatios.set(name,remote.naturalWidth/remote.naturalHeight);
       return;
      }
