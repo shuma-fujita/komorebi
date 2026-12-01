@@ -4,6 +4,9 @@
 
 ## 1. 次にやること
 
+- 2026-12-01：ミニストップQ1038929をCommonsロゴ・色抽出による共通QIDファサードに移行。ローソンストア100の旧看板は非表示。`convenience/`専用JS7ファイルを撤去し、窓・自動ドアの実装を`objects/buildings/facade-glazing.js`へ移動。Actions・Pages・今回の実機表示は未確認。
+
+
 - 2026-12-01：セブン-イレブンQ259340（白看板左右各0.60m余白・Commons由来三色帯）はユーザー実機PASS。旧`convenience/seven-eleven.js`と`common.js`の旧登録、森のコンビニ比較3店舗を削除。QIDカスタムファサードとCommons色抽出は維持。今回の整理はActions・Pages・実機未確認。
 
 
