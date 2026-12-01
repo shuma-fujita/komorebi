@@ -4,6 +4,9 @@
 
 ## 1. 次にやること
 
+- 2026-12-01：ミニストップQ1038929の看板背景が白くなる実機回帰を確認。`facades/Q1038929.js` の `backgroundColor` をCommons抽出の黄色に変更。帯・ロゴ・ガラス窓は変更せず。Actions・Pages・修正後の実機PASS待ち。
+
+
 - 2026-12-01：ミニストップQ1038929をCommonsロゴ・色抽出による共通QIDファサードに移行。ローソンストア100の旧看板は非表示。`convenience/`専用JS7ファイルを撤去し、窓・自動ドアの実装を`objects/buildings/facade-glazing.js`へ移動。Actions・Pages・今回の実機表示は未確認。
 
 
