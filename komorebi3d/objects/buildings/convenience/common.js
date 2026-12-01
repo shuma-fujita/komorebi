@@ -1,12 +1,11 @@
 // Shared renderer-independent convenience-store sign and roof geometry.
 // This module knows dimensions and brand styles, never OSM tags or POI matching.
 import {CONVENIENCE_DOOR_WIDTH_M,CONVENIENCE_TARGET_PANEL_WIDTH_M} from './const.js?v=convenience-one-sign-v3-20261112';
-import {sevenEleven} from './seven-eleven.js?v=seven-sign-green-bands-v2-20261112';
 import {ministop} from './ministop.js?v=ministop-white-logo-v2-20261112';
 import {lawson} from './lawson.js?v=lawson-storefront-20261119';
 import {lawsonStore100} from './lawson-store100.js?v=lawson-storefront-20261119';
 const FOREST_SIGN_BRANDS={
- 'seven-eleven':sevenEleven,'ministop':ministop,
+ 'ministop':ministop,
  'lawson':lawson,'lawson-store100':lawsonStore100
 };
 
