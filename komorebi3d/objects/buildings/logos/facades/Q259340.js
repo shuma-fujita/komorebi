@@ -1,5 +1,5 @@
 // Seven-Eleven: Commons logo with breathing room on a white central plate.
-import {getSevenElevenFacadePalette} from '../../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
+import {getSevenElevenFacadePalette} from '../../../../maps/facade-palette.js?v=sign-config-20261201';
 export default function q259340FacadeOptions(){
  const palette=getSevenElevenFacadePalette();
  if(!['orange','green','red'].every(color=>Number.isInteger(palette[color])))return null;

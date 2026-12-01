@@ -1,5 +1,5 @@
 // FamilyMart: keep the Commons-sampled blue/green fascia palette.
-import {getFamilymartFacadePalette} from '../../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
+import {getFamilymartFacadePalette} from '../../../../maps/facade-palette.js?v=sign-config-20261201';
 export default function familymartFacadeOptions(){
  const palette=getFamilymartFacadePalette();
  if(!['green','blue'].every(color=>Number.isInteger(palette[color])))return null;
