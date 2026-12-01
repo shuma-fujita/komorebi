@@ -6,7 +6,6 @@ import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js';
 import {matchFoodBuildings} from '../komorebi3d/objects/buildings/food/osm-adapter.js';
 import {applySavedOsmTagChangesToMap} from '../komorebi3d/maps/osm-pending-changes.js';
 import {patchLiveGeofabrikMap} from '../komorebi3d/maps/map-live-osm-changes.js';
-import {matchConvenienceBuildings} from '../komorebi3d/objects/buildings/convenience/osm-adapter.js';
 const lat=35.78444,lon=139.90061,sx=111320*Math.cos(lat*Math.PI/180);
 const coord=(x,z)=>({lat:lat-z/111320,lon:lon+x/sx});
 const project=p=>[(p.lon-lon)*sx,-(p.lat-lat)*111320];
@@ -118,9 +117,10 @@ for(const name of ['ローソンストア100','LAWSON STORE 100','ナチュラ�
 }
 assert.equal(identifyLogoBrand({name:'楽天モバイル 松戸店','brand:wikidata':'Q4674469'})?.id,'rakuten-mobile');
 assert.equal(identifyLogoBrand({name:'楽天銀行'}),null);
-assert.equal(matchConvenienceBuildings(map(poi(880002,'ローソン',{shop:'convenience'},'0')).elements,project,1000).has(building.id),false);
-assert.equal(matchConvenienceBuildings(map(poi(880002,'LAWSON STORE 100',{shop:'convenience',brand:'LAWSON'},'0')).elements,project,1000).get(building.id)?.[0]?.brand.id,'lawson-store100');
 assert.equal(build(poi(880002,'ローソン',{},'')).texturedFaces.length,0);
+assert.equal(identifyLogoBrand({name:'ミニストップ'}),null);
+assert.equal(identifyLogoBrand({name:'ミニストップ','brand:wikidata':'Q1038929'})?.id,'wikidata:Q1038929');
+assert.equal(identifyLogoBrand({name:'ローソンストア100'}),null);
 assert.equal(build(poi(880002,'楽天モバイル',{},'0')).texturedFaces[0]?.texture,'rakutenMobile');
 
 // Representative two-tenant saved overlay and live geometry update.
