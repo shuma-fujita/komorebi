@@ -698,11 +698,12 @@ export function createMapFacadeTextureLayer(renderer){
   if(cache.has(face))return cache.get(face);
   const fallback=isThree?solidMaterial(face.backgroundColor):null;
   const entry={wall:geometryPart(face.backgroundPositions,null,fallback),
-   logo:geometryPart(face.positions,face.uvs,fallback)};
+   logo:geometryPart(face.positions,face.uvs,fallback),
+   bands:(face.colorBands||[]).map(b=>({color:b.color,part:geometryPart(b.positions,null,isThree?solidMaterial(b.color):null)}))};
   cache.set(face,entry);return entry;
  }
  function forget(face,entry){
-  for(const part of [entry.wall,entry.logo]){
+  for(const part of [entry.wall,entry.logo,...entry.bands.map(b=>b.part)]){
    if(!part)continue;
    if(isThree){scene.remove(part.mesh);part.geometry.dispose();}
    else{gl.deleteBuffer(part.position);if(part.uv)gl.deleteBuffer(part.uv);}
@@ -755,6 +756,7 @@ export function createMapFacadeTextureLayer(renderer){
      resource.inlayBackground.setHex(color);
      if(entry.wall)entry.wall.mesh.material=solid;
      if(entry.logo)entry.logo.mesh.material=resource.ready?resource.material:solid;
+     for(const band of entry.bands)if(band.part)band.part.mesh.material=solidMaterial(band.color);
     }
     const webgl=renderer.renderer;
     const autoClear=webgl.autoClear;
@@ -779,7 +781,9 @@ export function createMapFacadeTextureLayer(renderer){
      const entry=cache.get(face),resource=resources.get(face.texture),color=sampledColor(face,resource);
      gl.uniform3f(shader.solidColor,(color>>16&255)/255,(color>>8&255)/255,(color&255)/255);
      gl.bindTexture(gl.TEXTURE_2D,resource.texture);
-     for(const [part,image] of [[entry.wall,false],[entry.logo,resource.ready]]){
+     for(const [part,image,bandColor] of [[entry.wall,false,null],[entry.logo,resource.ready,null],...entry.bands.map(b=>[b.part,false,b.color])]){
+      const rgb=bandColor===null?color:bandColor;
+      gl.uniform3f(shader.solidColor,(rgb>>16&255)/255,(rgb>>8&255)/255,(rgb&255)/255);
       if(!part)continue;
       gl.uniform1i(shader.useImage,image?1:0);
       gl.bindBuffer(gl.ARRAY_BUFFER,part.position);
