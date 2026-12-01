@@ -162,14 +162,9 @@ const TEXTURE_URLS=Object.freeze({
 });
 export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
 
- // The map builder is synchronous; decode PNG dimensions before it starts.
- // The registry is shared with both texture renderers, including previews.
- // Preserve previously verified Commons dimensions when a metadata request times out.
- // The first paint must never silently revert a wide wordmark to a square UV.
- const COMMONS_ASPECT_FALLBACKS=Object.freeze({
-  'wikidata:Q1191685':592/86
- });
- const imageAspectRatios=new Map(Object.entries(COMMONS_ASPECT_FALLBACKS));
+ // Local PNG brands still need dimensions before synchronous geometry creation.
+ // Wikidata/QID facades are built only after their Commons image has loaded.
+ const imageAspectRatios=new Map();
  let metadataPending=null;
  export function getFacadeImageAspectRatio(texture,fallback=1){
   return imageAspectRatios.get(texture)??fallback;
@@ -177,38 +172,19 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
  export function prepareFacadeImageMetadata(){
   if(typeof Image==='undefined')return Promise.resolve(imageAspectRatios.size);
   if(metadataPending)return metadataPending;
-  const pending=[...Object.entries(TEXTURE_URLS),['wikidata:Q1191685',null],['wikidata:Q259340',null],['wikidata:Q1038929',null]].filter(([name])=>!imageAspectRatios.has(name)||Object.hasOwn(COMMONS_ASPECT_FALLBACKS,name));
-  metadataPending=Promise.all(pending.map(async([name,url])=>{
-   // The geometry is built synchronously after this preparation. For Commons
-   // brands, use the *selected* remote logo ratio rather than the square
-   // fallback PNG ratio, so wide wordmarks fill the entrance fascia.
-   const fallback=()=>!url?Promise.resolve():new Promise(resolve=>{
-    const image=new Image();
-    const timer=setTimeout(()=>{image.onload=null;image.onerror=null;resolve();},8000);
-    image.onload=()=>{
-     clearTimeout(timer);
-     const w=image.naturalWidth,h=image.naturalHeight;
-     if(w>0&&h>0)imageAspectRatios.set(name,w/h);
-     resolve();
-    };
-    image.onerror=()=>{clearTimeout(timer);resolve();};
-    image.src=url;
-   });
-   const id=wikidataForTexture(name);
-   if(id){
-    try{
-     const remote=await Promise.race([
-      loadWikidataLogo(id),
-      new Promise((_,reject)=>setTimeout(()=>reject(Error('Commons metadata timeout')),8000))
-     ]);
-     if(remote.naturalWidth>0&&remote.naturalHeight>0){
-      imageAspectRatios.set(name,remote.naturalWidth/remote.naturalHeight);
-      return;
-     }
-    }catch{/* Keep the bundled PNG aspect when Commons is unavailable. */}
-   }
-   await fallback();
-  })).then(()=>imageAspectRatios.size).finally(()=>{metadataPending=null;});
+  const pending=Object.entries(TEXTURE_URLS).filter(([name,url])=>url&&!imageAspectRatios.has(name));
+  metadataPending=Promise.all(pending.map(([name,url])=>new Promise(resolve=>{
+   const image=new Image();
+   const timer=setTimeout(()=>{image.onload=null;image.onerror=null;resolve();},8000);
+   image.onload=()=>{
+    clearTimeout(timer);
+    const w=image.naturalWidth,h=image.naturalHeight;
+    if(w>0&&h>0)imageAspectRatios.set(name,w/h);
+    resolve();
+   };
+   image.onerror=()=>{clearTimeout(timer);resolve();};
+   image.src=url;
+  }))).then(()=>imageAspectRatios.size).finally(()=>{metadataPending=null;});
   return metadataPending;
  }
 
