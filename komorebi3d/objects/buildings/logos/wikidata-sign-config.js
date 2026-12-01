@@ -3,7 +3,8 @@ import q6137375 from './facades/Q6137375.js?v=sign-config-20261201';
 import q259340 from './facades/Q259340.js?v=sign-config-20261201';
 import q1038929 from './facades/Q1038929.js?v=sign-config-20261201';
 export const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
- Q1191685:{customFacade:q1191685}, // FamilyMart
+ Q1191685:{customFacade:q1191685}, // FamilyMart company QID: compatibility
+ Q11247682:{customFacade:q1191685}, // FamilyMart storefront brand QID
  Q6137375:{customFacade:q6137375}, // Sukiya
  Q259340:{customFacade:q259340}, // Seven-Eleven
  Q1038929:{customFacade:q1038929}, // MINISTOP

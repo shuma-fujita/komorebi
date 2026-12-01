@@ -1,4 +1,5 @@
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=level-warning-text-v1-20261125';
+import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
 import {OSM_TEST_ORIGIN,hasOsmTestToken,forgetOsmTestToken,consumeOsmTestAuthError,startOsmTestLogin,finishOsmTestLogin,getOsmTestElement,sendOsmTestTags,loadOsmCopySource,createOsmTestCopy} from './osm-test-api.js?v=server-result-20261126';
 import {getOsmTestLink,saveOsmTestLink} from './osm-test-links.js?v=osm-test-links-20261120';
@@ -334,7 +335,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    row.append(k,v);
    rows.appendChild(row);
    syncLevelTagRowWarning(row);
-   row.addEventListener('input',()=>syncLevelTagRowWarning(row));
+   syncBrandQidTagRowWarning(row);
+   row.addEventListener('input',()=>{syncLevelTagRowWarning(row);syncBrandQidTagRowWarning(row);});
   }
   const tagsHeader=document.createElement('p');
   tagsHeader.textContent='タグ';
@@ -896,7 +898,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
       row.textContent=prefix+shop.name;
       const pending=tenantIsPending(shop);
       const formatWarning=levelFormatWarning(shop.tags?.level);
-      if(shop.outsideFootprint||pending||formatWarning){
+      const brandQidWarning=familyMartBrandQidWarning(shop.tags);
+      if(shop.outsideFootprint||pending||formatWarning||brandQidWarning){
        // All warning types share the existing highlighted tenant row.
        row.style.background='rgba(255,176,68,.16)';
        row.style.borderLeft='3px solid #ffbd62';
@@ -910,6 +913,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
        if(shop.outsideFootprint)addWarning('⚠ 建物外（外周1m以内・位置要確認）');
        if(pending)addWarning(PENDING_GEOFABRIK_LABEL);
        if(formatWarning)for(const line of formatWarning.split('\n'))addWarning(line);
+       if(brandQidWarning)addWarning('⚠ ブランドQID要修正：Q1191685（企業）→ Q11247682（店舗ブランド）');
       }
       row.dataset.osmKey=shop.osmType+':'+shop.osmId;
       row._osmItem=shop;pane.appendChild(row);

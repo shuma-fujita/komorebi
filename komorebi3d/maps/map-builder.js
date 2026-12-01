@@ -6,7 +6,7 @@ import {LOVE_HOTEL_COLOR} from '../objects/buildings/love-hotel/const.js?v=love-
 import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/facade-glazing.js';
 import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
 import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=shared-floor-20261126';
-import {matchLogoBuildings,paintLogoBuilding} from '../objects/buildings/logos/osm-adapter.js?v=commons-aspect-name-v2-20261129';
+import {matchLogoBuildings,paintLogoBuilding} from '../objects/buildings/logos/osm-adapter.js?v=familymart-qid-20261201';
 import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=shared-floor-20261126';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
