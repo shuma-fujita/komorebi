@@ -3,7 +3,6 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
-const WIKIDATA_BRANDS=Object.freeze({});
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q1191685:{customFacade:true}, // FamilyMart
@@ -153,7 +152,7 @@ export function registerWikidataFacade(id){
  dynamicWikidataIds.set(texture,id);
  return texture;
 }
-const wikidataForTexture=name=>WIKIDATA_BRANDS[name]??dynamicWikidataIds.get(name)??(/^wikidata:Q[1-9]\d*$/.test(name)?name.slice(9):null);
+const wikidataForTexture=name=>dynamicWikidataIds.get(name)??(/^wikidata:Q[1-9]\d*$/.test(name)?name.slice(9):null);
 const hasFacadeTexture=name=>Object.hasOwn(TEXTURE_URLS,name)||dynamicWikidataIds.has(name);
 // The local-PNG registry is also the single source of truth for name-only fallback.
 // Removing a PNG URL automatically disables that fallback for the brand.
@@ -198,22 +197,17 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
    const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return;
    ctx.drawImage(image,0,0);
    const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-   const bins={yellow:new Map(),blue:new Map(),white:new Map()};
+   const blueCounts=new Map();
    for(let i=0;i<data.length;i+=4){
     const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
     if(a<220)continue;
-    const category=r>135&&g>105&&b<Math.min(r,g)*.72?'yellow':
-     b>90&&b>r*1.35&&b>g*1.15?'blue':
-     Math.min(r,g,b)>205&&Math.max(r,g,b)-Math.min(r,g,b)<30?'white':null;
-    if(!category)continue;
+    if(!(b>90&&b>r*1.35&&b>g*1.15))continue;
     // Preserve the exact image RGB instead of rounding to 5-bit channels.
     const color=(r<<16)|(g<<8)|b;
-    bins[category].set(color,(bins[category].get(color)||0)+1);
+    blueCounts.set(color,(blueCounts.get(color)||0)+1);
    }
-   for(const name of ['yellow','blue','white']){
-    const best=[...bins[name]].sort((a,b)=>b[1]-a[1])[0];
-    if(best)ministopPalette[name]=best[0];
-   }
+   const best=[...blueCounts].sort((a,b)=>b[1]-a[1])[0];
+   if(best)ministopPalette.blue=best[0];
   }catch{/* No guessed palette: omit custom fascia until sampled. */}
  }
  const sevenElevenPalette={};
