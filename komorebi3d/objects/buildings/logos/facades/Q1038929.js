@@ -3,7 +3,7 @@ import {getMinistopFacadePalette} from '../../../../maps/map-facade-textures.js?
 export default function q1038929FacadeOptions(){
  const palette=getMinistopFacadePalette();
  return {
-  backgroundColor:palette.white,
+  backgroundColor:palette.yellow,
   backgroundSample:'fixed',
   logoVerticalRange:[.08,.92],
   sideBands:[
