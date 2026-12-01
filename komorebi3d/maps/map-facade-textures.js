@@ -188,8 +188,8 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
   'wikidata:Q1191685':592/86
  });
  const imageAspectRatios=new Map(Object.entries(COMMONS_ASPECT_FALLBACKS));
- const familymartPalette={green:0x00a76f,blue:0x1687bf};
- const ministopPalette={yellow:0xffd900,blue:0x0875da,white:0xffffff};
+ const familymartPalette={};
+ const ministopPalette={};
  export function getMinistopFacadePalette(){return {...ministopPalette};}
  // Match fascia colors to dominant opaque colors in the Commons logo.
  function sampleMinistopPalette(image){
@@ -214,9 +214,9 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
     const best=[...bins[name]].sort((a,b)=>b[1]-a[1])[0];
     if(best)ministopPalette[name]=best[0];
    }
-  }catch{/* Keep legacy colors if Commons pixels are unavailable. */}
+  }catch{/* No guessed palette: omit custom fascia until sampled. */}
  }
- const sevenElevenPalette={orange:0xf77d3a,green:0x00774f,red:0xb31c43};
+ const sevenElevenPalette={};
  export function getSevenElevenFacadePalette(){return {...sevenElevenPalette};}
  // Select the dominant solid RGB in each logo-color family. Quantized groups
  // prevent antialiased edge pixels from outweighing the flat logo interiors.
@@ -245,7 +245,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
     const exact=dominant&&[...dominant.colors].sort((a,b)=>b[1]-a[1])[0];
     if(exact)sevenElevenPalette[name]=exact[0];
    }
-  }catch{/* Retain fallback colors if Commons pixels cannot be read. */}
+  }catch{/* No guessed palette: omit custom fascia until sampled. */}
  }
  export function getFamilymartFacadePalette(){return {...familymartPalette};}
  // Sample the original Commons pixels, not guessed CSS colors.
@@ -267,7 +267,7 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
     const best=[...bins[name]].sort((a,b)=>b[1]-a[1])[0];
     if(best)familymartPalette[name]=best[0];
    }
-  }catch{/* CORS or unavailable canvas: keep the existing FamilyMart sign colors. */}
+  }catch{/* No guessed palette: omit custom fascia until sampled. */}
  }
 
  let metadataPending=null;
