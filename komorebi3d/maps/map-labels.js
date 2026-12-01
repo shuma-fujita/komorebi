@@ -913,7 +913,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
        if(shop.outsideFootprint)addWarning('⚠ 建物外（外周1m以内・位置要確認）');
        if(pending)addWarning(PENDING_GEOFABRIK_LABEL);
        if(formatWarning)for(const line of formatWarning.split('\n'))addWarning(line);
-       if(brandQidWarning)addWarning('⚠ ブランドQID要修正：Q1191685（企業）→ Q11247682（店舗ブランド）');
+       if(brandQidWarning)addWarning('⚠ ブランドQID要確認');
       }
       row.dataset.osmKey=shop.osmType+':'+shop.osmId;
       row._osmItem=shop;pane.appendChild(row);

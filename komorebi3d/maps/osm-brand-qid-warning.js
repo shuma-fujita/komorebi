@@ -12,8 +12,8 @@ export function syncBrandQidTagRowWarning(row){
  if(!warn){note?.remove();return;}
  if(!note){
   note=document.createElement('div');note.className='komo-brand-qid-warning';
-  note.style.cssText='grid-column:1/-1;width:100%;min-width:0;overflow-x:auto;margin-top:5px;color:#5a3814;font:12px/1.5 system-ui,-apple-system,sans-serif;';
-  const intro=document.createElement('div');intro.textContent='⚠ ブランドQID要修正（OSMへの自動変更はしません）';
+  note.style.cssText='grid-column:1/-1;width:100%;min-width:0;overflow-x:auto;margin-top:5px;color:#b76516;font:12px/1.5 system-ui,-apple-system,sans-serif;';
+  const intro=document.createElement('div');intro.textContent='⚠ ブランドQID要確認（OSMへの自動変更はしません）';
   intro.style.cssText='font-weight:700;margin-bottom:5px';
   const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse;font:inherit;text-align:left';
   const data=[
