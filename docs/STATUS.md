@@ -77,4 +77,4 @@
 
 - 2026-12-01：Step 1 実機PASS（全5項目）。Step 2 QID看板設定一元化・色抽出分離。実機確認待ち。
 
-- 2026-12-01：Step 2 実機PASS（全6項目）。Step 3-A：ファミマ／セブン／ミニストップ6色をDevkit実測値に固定、4QIDのfacadeOptions命名統一、専用帯色抽出を撤去。実機・Actions・Pages未確認。縦横比フォールバック／事前取得整理はStep 3-Bとして残す。
+- 2026-12-01：Step 2 実機PASS（全6項目）。Step 3-A：ファミマ／セブン／ミニストップ6色をDevkit実測値に固定、4QIDのfacadeOptions命名統一、専用帯色抽出を撤去。Komorebi実機PASS。Devkitロゴのみ比較プレビューも実機PASS。Step 3-B：QID個別縦横比予備値と3店舗Commons事前取得を撤去。通常壁→非同期ロゴ成功後の差し替えを維持。Step 3-B実機未確認。未移行ブランドの旧PNGは維持。
