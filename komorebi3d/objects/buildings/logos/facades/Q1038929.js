@@ -7,9 +7,11 @@ export default function q1038929FacadeOptions(){
   backgroundSample:'fixed',
   logoVerticalRange:[.08,.92],
   sideBands:[
-   {from:.68,to:1,color:palette.yellow},
+   {from:.56,to:.68,color:palette.white},
    {from:.29,to:.56,color:palette.blue},
-   {from:.07,to:.18,color:0xf23f32}
+   {from:.18,to:.29,color:palette.white},
+   {from:.07,to:.18,color:0xf23f32},
+   {from:0,to:.07,color:palette.white}
   ]
  };
 }
