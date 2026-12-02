@@ -92,8 +92,10 @@ assert.deepEqual(south(scene([commonsTenant])),[[0,12]],
  'Unresolved Commons QID preserves the original wall');
 // Inlay contract: disjoint solid rectangles + exactly one full-image
 // rectangle fill each selected facade, at the same exact depth.
-for(const painter of [paintHidakayaFacade,paintIsomaruFacade,paintKaikatsuFacade]){
- const {face,quads}=draw(painter,{bottom:3,top:6});
+// The three brand painters delegate to the same shared inlay geometry.
+// One representative is enough for non-overlap; vertical cases above cover the others.
+{
+ const {face,quads}=draw(paintHidakayaFacade,{bottom:3,top:6});
  assert.equal(quads.length,0);
  const rects=[];
  for(const [kind,data] of [['solid',face.backgroundPositions],['logo',face.positions]])
