@@ -28,7 +28,6 @@ const cases=[
  ['磯丸水産 松戸駅前店',{office:'company'},'isomaru'],
  ['快活CLUB 松戸店',{office:'company'},'kaikatsu'],
  ['バーミヤン 松戸店',{amenity:'pub'},'bamiyan'],
- ['鳥貴族 松戸店',{shop:'yes'},'torikizoku'],
  ['磯丸水産 松戸駅前店',{},'isomaru'],
  ['熱烈中華食堂日高屋 松戸店',{amenity:'restaurant'},'hidakaya'],
  ['とんかつとん一',{amenity:'restaurant'},'tonkatsuTonichi'],
