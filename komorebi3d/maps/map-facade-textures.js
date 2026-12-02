@@ -154,7 +154,6 @@ const TEXTURE_URLS=Object.freeze({
  rakutenMobile:new URL('../assets/textures/brands/rakuten-mobile.png?v=rakuten-crop-png-v1-20261123',import.meta.url).href,
  hidakaya:new URL('../assets/textures/brands/hidakaya.png?v=brand-png-20261123',import.meta.url).href,
  tonkatsuTonichi:new URL('../assets/textures/brands/tonkatsu-tonichi.png?v=brand-png-20261123',import.meta.url).href,
- torikizoku:new URL('../assets/textures/brands/torikizoku.png',import.meta.url).href,
  bamiyan:new URL('../assets/textures/brands/bamiyan.png',import.meta.url).href,
  kaikatsu:new URL('../assets/textures/brands/kaikatsu.png',import.meta.url).href,
  isomaru:new URL('../assets/textures/brands/isomaru.png?v=brand-png-20261123',import.meta.url).href,
