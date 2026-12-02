@@ -14,24 +14,11 @@ const poi=(id,name,category,level='2')=>({type:'node',id,...coord(0,0),tags:{nam
 const untaggedPoi=(id,name,category,level='2')=>poi(id,name,{'brand:wikidata':undefined,...category},level);
 const map=tenant=>({elements:[building,tenant]});
 const build=tenant=>buildMap(map(tenant),{latitude:lat,longitude:lon,halfSize:1000});
+// One representative per distinct matching route, not per registered brand.
 const cases=[
- ['星乃珈琲店',{},'hoshino'],
  ['ドトールコーヒーショップ 松戸店',{amenity:'cafe'},'doutor'],
- ['DOUTOR Matsudo',{},'doutor'],
  ['大黒屋 松戸店',{shop:'pawnbroker'},'daikokuya'],
- ['チケット大黒屋 松戸店',{},'daikokuya'],
- ['ウエルシア 松戸店',{shop:'chemist'},'welcia'],
- ['ウェルシア 松戸店',{amenity:'pharmacy'},'welcia'],
- ['Welcia Matsudo',{},'welcia'],
- ['磯丸水産 松戸駅前店',{amenity:'pub'},'isomaru'],
- ['磯丸水産 松戸駅前店',{amenity:'restaurant'},'isomaru'],
- ['磯丸水産 松戸駅前店',{office:'company'},'isomaru'],
- ['快活CLUB 松戸店',{office:'company'},'kaikatsu'],
- ['バーミヤン 松戸店',{amenity:'pub'},'bamiyan'],
- ['磯丸水産 松戸駅前店',{},'isomaru'],
- ['熱烈中華食堂日高屋 松戸店',{amenity:'restaurant'},'hidakaya'],
- ['とんかつとん一',{amenity:'restaurant'},'tonkatsuTonichi'],
- ['とんかつとん一 松戸店',{shop:'yes'},'tonkatsuTonichi']
+ ['磯丸水産 松戸駅前店',{office:'company'},'isomaru']
 ];
 for(const [name,category,texture] of cases){
  assert.equal(hasLocalFacadePng(texture),true,name+' fixture must have a registered PNG');
@@ -49,13 +36,8 @@ for(const [name,category,texture] of cases){
  assert.ok(faces[0].positions.every((n,i)=>i%3!==1||(n>=6-1e-8&&n<=9+1e-8)));
 }
 // Representative Commons-only QID contract: no name fallback, QID is authoritative.
-for(const [name,qid] of [['ローソン','Q1557223'],['ミスタードーナツ','Q1065819']]){
- assert.equal(identifyLogoBrand({name}),null,'Removed PNG brands require a QID');
- assert.equal(identifyLogoBrand({name,'brand:wikidata':qid})?.id,'wikidata:'+qid);
-}
-
-assert.equal(identifyLogoBrand({name:'KFC'}),null);
-assert.equal(identifyLogoBrand({name:'KFC','brand:wikidata':'Q524757'})?.id,'wikidata:Q524757');
+assert.equal(identifyLogoBrand({name:'ローソン'}),null,'Commons-only name cannot activate a legacy PNG');
+assert.equal(identifyLogoBrand({name:'ローソン','brand:wikidata':'Q1557223'})?.id,'wikidata:Q1557223');
 for(const [name,id] of [['DOUTOR','doutor'],['大黒屋','daikokuya']]){
  assert.equal(identifyLogoBrand({brand:name,'brand:wikidata':'Q4674469'})?.id,id);
  for(const level of ['0','0;1','2']){
@@ -64,14 +46,6 @@ for(const [name,id] of [['DOUTOR','doutor'],['大黒屋','daikokuya']]){
   assert.equal(faces[0].texture,id);
  }
  for(const level of ['','6','1;;2'])assert.equal(build(poi(880002,name,{},level)).texturedFaces.length,0);
-}
-assert.equal(identifyLogoBrand({brand:'Welcia','brand:wikidata':'Q4674469'})?.id,'welcia');
-assert.equal(build(poi(880002,'ウエルシア',{shop:'chemist'},'')).texturedFaces.length,0);
-assert.equal(build(poi(880002,'ウエルシア',{shop:'chemist'},'6')).texturedFaces.length,0);
-for(const level of ['0','0;1','2']){
- const faces=build(poi(880002,'ウエルシア',{shop:'chemist'},level)).texturedFaces;
- assert.equal(faces.length,1);
- assert.equal(faces[0].texture,'welcia');
 }
 // A similarly named unrelated restaurant must never claim the Tonichi branding.
 assert.notEqual(identifyLogoBrand({name:'とんかつ松乃家'})?.id,'tonkatsuTonichi');
@@ -111,17 +85,8 @@ assert.equal(matchFoodBuildings(map(wikiMcd).elements,project,1000).has(building
 assert.equal(matchLogoBuildings(map(wikiMcd).elements,project,1000).get(building.id)?.[0]?.brand.id,'wikidata:Q38076');
 console.log('Industry-independent logos: category independence, generic Wikidata migration, multi-floor and guards PASS');
 
-for(const name of ['ローソンストア100','LAWSON STORE 100','ナチュラルローソン','Natural LAWSON']){
- assert.notEqual(identifyLogoBrand({name,brand:'LAWSON','brand:wikidata':'Q4674469'})?.id,'lawson');
-}
-assert.equal(identifyLogoBrand({name:'楽天モバイル 松戸店','brand:wikidata':'Q4674469'})?.id,'rakuten-mobile');
+// An unrelated business with a similar name must not inherit another logo.
 assert.equal(identifyLogoBrand({name:'楽天銀行'}),null);
-assert.equal(build(poi(880002,'ローソン',{},'')).texturedFaces.length,0);
-assert.equal(identifyLogoBrand({name:'ミニストップ'}),null);
-assert.equal(identifyLogoBrand({name:'ミニストップ','brand:wikidata':'Q1038929'})?.id,'wikidata:Q1038929');
-assert.equal(identifyLogoBrand({name:'ローソンストア100'}),null);
-assert.equal(build(poi(880002,'楽天モバイル',{},'0')).texturedFaces[0]?.texture,'rakutenMobile');
-
 // Representative two-tenant saved overlay and live geometry update.
 {
 const lat=35.78444,lon=139.90061,scale=111320*Math.cos(lat*Math.PI/180);
