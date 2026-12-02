@@ -211,7 +211,7 @@ const chamfer=[[0,0],[19.5,0],[20,.5],[20,20],[0,20]];
 assert.deepEqual(selectLogoWalls(chamfer,[[[0,-8],[20,-8]],[[28,0],[28,20]]],[]).sort((a,b)=>a-b),[0,2,3,4],
  'Perpendicular street frontages remain separate despite a tiny corner chamfer');
 
-// Torikizoku style: two separate sharp street faces, each retaining a logo.
+// Two perpendicular street frontages are independent, each retaining a logo.
 const twoRoads=[[[0,-8],[20,-8]],[[28,0],[28,20]]];
 assert.deepEqual(selectLogoWalls(square,twoRoads,[]).sort((a,b)=>a-b),[0,1,2,3],
  'Two perpendicular road fronts remain independent facade groups');
