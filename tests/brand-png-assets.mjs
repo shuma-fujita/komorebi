@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync('komorebi3d/maps/map-facade-textures.js','utf8');
 const names=[...source.matchAll(/brands\/([^'/?]+\.png)/g)].map(m=>m[1]);
-assert.ok(names.length>0);
+// No local PNGs is valid when all signs use Commons QID logos.
 for(const name of new Set(names)){
  const bytes=readFileSync('komorebi3d/assets/textures/brands/'+name);
  assert.ok(bytes.length>=24);
