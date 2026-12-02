@@ -2,21 +2,15 @@
 import {matchStoreBuildings} from '../store-matching.js?v=store-poi-brand-v1-20261122';
 import {resolveImageBrandPaint} from '../store-levels.js?v=shared-floor-20261126';
 import {resolveStorePaint} from '../store-levels.js?v=shared-floor-20261126';
-import {torikizoku} from './torikizoku.js?v=food-torikizoku-v1-20261122';
 import {bamiyan} from './bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from './isomaru.js?v=isomaru-wide-v1-20261122';
 // Hidakaya and Yoshinoya now belong to the category-independent image-logo pass.
-const brands=[torikizoku,bamiyan,isomaru];
+const brands=[bamiyan,isomaru];
 const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
 function identifyFood(tags){
  const amenity=tags?.amenity;
  if(!['fast_food','restaurant','pub'].includes(amenity))return null;
  const names=[tags?.['brand:ja'],tags?.brand,tags?.['brand:en'],tags?.['name:ja'],tags?.name,tags?.['name:en']];
- // OSM maps Torikizoku as amenity=pub at Matsudo. Include that value
- // specifically for this izakaya, without changing the other food chains.
- if(amenity==='pub')
-  return names.some(v=>{const n=normalize(v);return n&&torikizoku.names.some(alias=>n.startsWith(normalize(alias)));})
-   ?torikizoku:null;
  return brands.find(brand=>names.some(v=>{const n=normalize(v);return n&&brand.names.some(alias=>n.startsWith(normalize(alias)));}))||null;
 }
 export function matchFoodBuildings(elements,project,halfSize){
@@ -25,7 +19,7 @@ export function matchFoodBuildings(elements,project,halfSize){
 // Same strict floor-spanning rules as every storefront.
 export function resolveFoodPaint(stores,tags,height,inferredLevels=null){
  // Image-backed brands draw on UV wall faces rather than ordinary food stripes.
- const imageBrands=new Set(['torikizoku','bamiyan','isomaru']);
+ const imageBrands=new Set(['bamiyan','isomaru']);
  return resolveStorePaint(stores?.filter(s=>!imageBrands.has(s.brand?.id)),tags,height,inferredLevels);
 }
 export function resolveBamiyanPaint(stores,tags,height,inferredLevels=null){
@@ -33,7 +27,4 @@ export function resolveBamiyanPaint(stores,tags,height,inferredLevels=null){
 }
 export function resolveIsomaruPaint(stores,tags,height,inferredLevels=null){
  return resolveImageBrandPaint(stores,tags,height,inferredLevels,'isomaru');
-}
-export function resolveTorikizokuPaint(stores,tags,height,inferredLevels=null){
- return resolveImageBrandPaint(stores,tags,height,inferredLevels,'torikizoku');
 }
