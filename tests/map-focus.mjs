@@ -24,6 +24,5 @@ assert.equal(screenTap([nearSide,farCenter],340,200),10,'off-center tap selects 
 assert.equal(screenTap([farCenter,nearSide],340,200),10,'nearest tap building independent of input order');
 assert.equal(screenTap([nearSide,farCenter],200,0),null,'sky/background tap selects nothing');
 assert.equal(screenTap([nearSide,farCenter],-3,200),null,'outside viewport ignored');
-assert.equal(screenTap([nearSide,farCenter],340,200),10,'screen tap is deterministic');
 assert.equal(screenTap([building(23,-4,600),building(24,-4,50)],200,200),24,'nearer building wins');
 console.log('Camera focus and screen tap geometry PASS');
