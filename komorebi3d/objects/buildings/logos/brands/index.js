@@ -3,7 +3,6 @@
 import {kaikatsu} from '../../leisure/kaikatsu.js?v=kaikatsu-name-v1-20261122';
 import {bamiyan} from '../../food/bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from '../../food/isomaru.js?v=isomaru-wide-v1-20261122';
-import {torikizoku} from '../../food/torikizoku.js?v=food-torikizoku-v1-20261122';
 import {hoshino} from './hoshino.js?v=hoshino-coffee-logo-v1-20261123';
 import {rakutenMobile} from './rakuten-mobile.js?v=rakuten-mobile-v1-20261123';
 import {hidakaya} from '../../food/hidakaya.js?v=food-image-logo-v1-20261123';
@@ -11,7 +10,6 @@ import {tonkatsuTonichi} from './tonkatsu-tonichi.js?v=tonkatsu-tonichi-v1-20261
 import {paintKaikatsuFacade} from '../../leisure/kaikatsu-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintBamiyanFacade} from '../../food/bamiyan-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintIsomaruFacade} from '../../food/isomaru-sign.js?v=shared-facade-priority-v1-20261128';
-import {paintTorikizokuFacade} from '../../food/torikizoku-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintHoshinoFacade} from './hoshino-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintRakutenMobileFacade} from './rakuten-mobile-sign.js?v=shared-facade-priority-v1-20261128';
 import {paintHidakayaFacade} from '../../food/hidakaya-sign.js?v=shared-facade-priority-v1-20261128';
@@ -32,7 +30,6 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:kaikatsu,paint:paintKaikatsuFacade},
  {brand:bamiyan,paint:paintBamiyanFacade},
  {brand:isomaru,paint:paintIsomaruFacade},
- {brand:torikizoku,paint:paintTorikizokuFacade},
  {brand:hoshino,paint:paintHoshinoFacade},
  {brand:rakutenMobile,paint:paintRakutenMobileFacade},
  {brand:hidakaya,paint:paintHidakayaFacade},
