@@ -22,6 +22,7 @@ const osmTestOAuthReturn=finishOsmTestLogin();
 const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {pickFocusedBuilding,pickBuildingAtScreen} from './map-focus.js?v=tap-unlimited-20261119';
 import {shopsInFocusedBuilding} from './map-occupants.js?v=shared-outside-1m-20261119';
+import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=logo-picker-mapping-20261203';
 
 export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null}={}){
  const layer=document.createElement('div');
@@ -116,7 +117,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
 
  // JSON edit/confirm, with strictly isolated OSM development-server level test.
- let editor=null,editorMotion=null,editorScrollGuard=null,editorPreviewGestures=null,editorKeyboardLayout=null,previewActive=false;
+ let editor=null,editorMotion=null,editorScrollGuard=null,editorPreviewGestures=null,editorKeyboardLayout=null,logoMappingEditor=null,previewActive=false;
  let refreshEditorPending=null;
  function setPreviewActive(value){
   previewActive=Boolean(value);
@@ -134,6 +135,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   if(!editor)return;
   editorMotion?.destroy();editorMotion=null;
   editorKeyboardLayout?.destroy();editorKeyboardLayout=null;
+  logoMappingEditor?.destroy();logoMappingEditor=null;
   editorScrollGuard?.destroy();editorScrollGuard=null;
   editorPreviewGestures?.destroy();editorPreviewGestures=null;
   editor.remove();editor=null;
@@ -797,6 +799,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   metadata.style.color='#9bb5a8';
   metadata.style.margin='5px 0 10px';
   form.append(header,copyPane,sourceRow,osmPageLink,sourceStatus,metadata,tagsHeader,rows,add,review,error,controls);
+  // Independent of OSM draft, review and production submission.
+  logoMappingEditor=attachLogoMappingEditor(form,item);
   applyBuildingTagEditorTheme(form);
   applyPendingTagVisualStyle(form); // Same approved yellow design as the mock.
   // Use actual test data when an element has already been copied; never

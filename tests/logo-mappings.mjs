@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict';
+import {parseLogoMappings,setLogoMapping,getLogoMapping,logoMappingScope,logoMappingKey,validLogoSelection} from '../komorebi3d/maps/logo-mappings.js';
+const blank=()=>({version:1,brands:{},names:{},stores:{}});
+const brand={osmType:'node',osmId:100,tags:{brand:'鳥貴族',name:'鳥貴族 松戸店'}};
+const nameOnly={osmType:'node',osmId:200,tags:{name:'鳥貴族'}};
+assert.equal(logoMappingScope(brand),'brand');
+assert.equal(logoMappingScope(nameOnly),'name');
+assert.equal(logoMappingKey(brand,'name'),null,'brand takes precedence');
+assert.equal(logoMappingKey(brand,'store'),'node/100');
+assert.equal(logoMappingKey(nameOnly,'name'),'鳥貴族');
+const common=setLogoMapping(blank(),brand,'brand','torikizoku.co.jp');
+assert.equal(getLogoMapping(common,brand,'brand'),'torikizoku.co.jp');
+assert.equal(getLogoMapping(common,nameOnly,'name'),'');
+const individual=setLogoMapping(common,brand,'store','other.example');
+assert.equal(individual.stores['node/100'],'other.example');
+assert.equal(individual.brands['鳥貴族'],'torikizoku.co.jp','store setting does not delete common setting');
+assert.equal(setLogoMapping(individual,brand,'store',null).stores['node/100'],undefined);
+assert.equal(validLogoSelection({type:'logo-selected',version:1,domain:'torikizoku.co.jp'}),true);
+assert.equal(validLogoSelection({type:'logo-selected',version:1,domain:'https://invalid'}),false);
+assert.throws(()=>setLogoMapping(common,brand,'brand','https://bad'));
+assert.throws(()=>parseLogoMappings({version:2,brands:{},names:{},stores:{}}));
+assert.throws(()=>parseLogoMappings({version:1,brands:{鳥貴族:'javascript:evil'},names:{},stores:{}}));
+assert.equal(parseLogoMappings(blank()).version,1);
+console.log('Logo mapping data protection and precedence: PASS');

@@ -1,0 +1,118 @@
+import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,loadPublicLogoMappings,saveLogoMapping} from './logo-mappings.js?v=logo-picker-mapping-20261203';
+
+// Optional editor panel; neither the game loop nor OSM tag updates wait for it.
+export function attachLogoMappingEditor(form,item){
+ const section=document.createElement('section');
+ section.className='komo-logo-mapping';
+ section.style.cssText='border:1px solid #618c79;border-radius:13px;background:#14352b;padding:12px;margin:14px 0;color:#e9fff1;';
+ const title=document.createElement('h4');title.textContent='◇ ロゴ設定（Komorebi共通）';
+ title.style.cssText='margin:0 0 5px;font-size:15px';
+ const description=document.createElement('p');
+ description.textContent='OSMタグとは別に管理。紐付けは全ユーザー共通です。3D描画への反映は次の開発工程で対応します。';
+ description.style.cssText='font-size:12px;color:#c4e2d4;margin:4px 0 8px';
+ const scopeRow=document.createElement('label');scopeRow.textContent='設定範囲';
+ scopeRow.style.cssText='display:block;font-size:13px';
+ const scope=document.createElement('select');
+ scope.style.cssText='display:block;width:100%;margin:5px 0 9px;padding:9px;border-radius:8px;background:#f4fff7;color:#16332b';
+ const choices=[
+  ['brand','ブランド共通（OSM brand）'],
+  ['name','名前共通（brand未設定時のname）'],
+  ['store','この店舗・建物だけ（OSM ID）']
+ ];
+ for(const [value,label] of choices){
+  const option=document.createElement('option');option.value=value;
+  const key=logoMappingKey(item,value);
+  option.textContent=key?label+'：'+key:label+'（使用不可）';option.disabled=!key;
+  scope.append(option);
+ }
+ scope.value=logoMappingScope(item);scopeRow.append(scope);
+ const current=document.createElement('p');
+ current.style.cssText='font-size:12px;overflow-wrap:anywhere;color:#b6efce';
+ const selected=document.createElement('p');
+ selected.style.cssText='font-size:13px;overflow-wrap:anywhere;color:#fff';
+ const status=document.createElement('p');status.style.cssText='font-size:12px;color:#c6e9da;white-space:pre-wrap;overflow-wrap:anywhere';
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const pick=document.createElement('button');
+ pick.type='button';pick.textContent='Devkitからロゴを選ぶ';
+ const clear=document.createElement('button');
+ clear.type='button';clear.textContent='選択を解除';
+ const save=document.createElement('button');
+ save.type='button';save.textContent='GitHubに紐付けを保存';
+ const token=document.createElement('input');
+ token.type='password';token.autocomplete='off';token.placeholder='Komorebi GitHub PAT（保存時のみ）';
+ token.setAttribute('aria-label','GitHub Personal Access Token');
+ const frameWrap=document.createElement('div');frameWrap.hidden=true;
+ const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='検索画面を閉じる';
+ const iframe=document.createElement('iframe');
+ iframe.title='ロゴ検索・選択';
+ iframe.setAttribute('sandbox','allow-scripts'); // Opaque origin: Devkit cannot access parent DOM or PAT.
+ iframe.setAttribute('referrerpolicy','origin');
+ iframe.style.cssText='display:block;width:100%;height:370px;margin-top:8px;border:1px solid #658f7c;border-radius:8px;background:#fff';
+ frameWrap.append(dismiss,iframe);
+ const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap;margin:8px 0';
+ actions.append(pick,clear);
+ for(const button of [pick,clear,save,dismiss]){
+  button.style.cssText='border:1px solid #85bda0;border-radius:8px;background:#244a3c;color:#fff;padding:9px 10px;font:700 13px system-ui;min-height:39px';
+ }
+ save.style.background='#a8ef88';save.style.color='#16321c';
+ token.style.cssText='box-sizing:border-box;width:100%;min-width:0;margin:6px 0;padding:9px;background:#fff;color:#132f26;border:1px solid #a0c3ae;border-radius:8px';
+ section.append(title,description,scopeRow,current,selected,actions,frameWrap,token,save,status);
+ form.appendChild(section);
+ let mapping=null,draft='',busy=false,disposed=false;
+ const show=()=>{
+  const existing=mapping?getLogoMapping(mapping,item,scope.value):'';
+  current.textContent='現在のGitHub設定：'+(existing||'未設定');
+  selected.textContent='選択中：'+(draft||'なし');
+  clear.disabled=busy;save.disabled=busy;pick.disabled=busy;scope.disabled=busy;
+ };
+ const displayError=err=>String(err?.message||err).slice(0,240);
+ const read=async()=>{
+  status.textContent='公開済みの紐付け情報を確認中…';
+  try{
+   const result=await loadPublicLogoMappings();
+   if(disposed)return;
+   mapping=result;draft=getLogoMapping(result,item,scope.value);status.textContent='公開済み設定を読み込みました。';
+  }catch(e){
+   if(disposed)return;
+   status.textContent='設定取得失敗：'+displayError(e)+'。保存時はGitHub mainの最新内容を使います。';
+  }
+  show();
+ };
+ scope.onchange=()=>{draft=mapping?getLogoMapping(mapping,item,scope.value):'';show()};
+ pick.onclick=()=>{
+  const url=new URL(LOGO_PICKER_URL);
+  url.searchParams.set('view','picker');
+  url.searchParams.set('q',String(item.tags?.brand||item.tags?.name||item.name||'').slice(0,150));
+  url.searchParams.set('targetOrigin',location.origin);
+  iframe.src=url.href;
+  frameWrap.hidden=false;
+  status.textContent='画像をタップするとドメインが選択されます。';
+ };
+ dismiss.onclick=()=>{frameWrap.hidden=true;iframe.removeAttribute('src')};
+ clear.onclick=()=>{draft='';status.textContent='選択を解除しました。GitHubへ反映するには保存してください。';show()};
+ const onMessage=event=>{
+  if(disposed||frameWrap.hidden||event.source!==iframe.contentWindow||event.origin!=='null'||!validLogoSelection(event.data))return;
+  draft=event.data.domain;show();
+  frameWrap.hidden=true;iframe.removeAttribute('src');
+  status.textContent='ロゴを選択しました。確認後にGitHubへ保存してください。';
+ };
+ window.addEventListener('message',onMessage);
+ save.onclick=async()=>{
+  const value=draft||null;
+  if(busy)return;
+  if(!confirm('Komorebi GitHub mainの「'+scope.options[scope.selectedIndex].textContent+'」を'+(value?'「'+value+'」に設定':'解除')+'しますか？'))return;
+  busy=true;show();status.textContent='GitHubへ保存しています…';
+  try{
+   const updated=await saveLogoMapping(token.value,item,scope.value,value);
+   if(disposed)return;
+   mapping=updated;draft=value||'';
+   status.textContent='保存成功。GitHub Pages反映後、他のユーザーにも同じ設定が配信されます。3Dロゴ表示はまだ未接続です。';
+  }catch(e){if(!disposed)status.textContent='保存失敗：'+displayError(e)}
+  finally{token.value='';busy=false;if(!disposed)show()}
+ };
+ show();void read();
+ return {element:section,destroy(){
+  disposed=true;window.removeEventListener('message',onMessage);
+  iframe.removeAttribute('src');token.value='';
+ }};
+}
