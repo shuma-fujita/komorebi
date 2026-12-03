@@ -1,7 +1,7 @@
 // Optional external logo catalog. No dependency on the external application's JavaScript.
 import {loadPublicLogoMappings,resolveLogoMapping,validLogoDomain} from './logo-mappings.js?v=logo-name-fallback-20261203';
 const BASE='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
-const VALID_FILE=/^(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp)$/;
+const VALID_FILE=/^(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp|jpg|jpeg)$/;
 const imagePromises=new Map(),imageErrors=new Map();
 let catalog=null,catalogPending=null;
 const domainList=data=>new Set(Object.values(data.brands).concat(Object.values(data.names),Object.values(data.stores)));
