@@ -16,6 +16,18 @@ async function readRegistryIndex(){
   return body.brands;
  }finally{clearTimeout(timer)}
 }
+async function readRegistryMetadata(domain){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),6000);
+ try{
+  const response=await fetch(BASE+'logos/'+encodeURIComponent(domain)+'/metadata.json',
+   {cache:'no-store',signal:controller.signal,credentials:'omit'});
+  if(!response.ok)throw Error('Registry metadata HTTP '+response.status);
+  return await response.json();
+ }finally{clearTimeout(timer)}
+}
+// The search index carries only identifiers. Fetch once per mapped brand,
+// never once per shop. Legacy index rows remain readable during migration.
 // Start early, but never await this from geometry loading or the game loop.
 // Failure is contained: ordinary walls and controls remain usable.
 export function loadLogoRegistryCatalog(){
@@ -25,18 +37,29 @@ export function loadLogoRegistryCatalog(){
   const mapped=domainList(mappings);
   const records=new Map();
   if(mapped.size){
-   for(const row of await readRegistryIndex()){
-    if(!row||!validLogoDomain(row.domain)||row.folder!==row.domain||
-       !mapped.has(row.domain)||!Array.isArray(row.logos))continue;
+   const rows=(await readRegistryIndex()).filter(row=>row&&validLogoDomain(row.domain)&&mapped.has(row.domain));
+   const candidates=await Promise.all(rows.map(async row=>{
+    try{
+     const detail=Array.isArray(row.logos)?row:await readRegistryMetadata(row.domain);
+     if(!detail||detail.domain!==row.domain||detail.folder!==row.domain||
+        (row.id&&row.id!==detail.id)||!Array.isArray(detail.logos))return null;
+     return {domain:row.domain,logos:detail.logos};
+    }catch(error){
+     console.warn('Optional registry metadata unavailable:',row.domain,error?.message||error);
+     return null;
+    }
+   }));
+   for(const entry of candidates){
+    if(!entry)continue;
     const logos=new Map();
-    for(const logo of row.logos){
+    for(const logo of entry.logos){
      if(!['horizontal','symbol'].includes(logo?.type)||!VALID_FILE.test(logo.file)||
         !logo.file.startsWith(logo.type+'.')&&!logo.file.startsWith(logo.type+'_'))continue;
      const width=Number(logo.width),height=Number(logo.height);
      if(!(width>0&&height>0&&width<30000&&height<30000))continue;
      logos.set(logo.type,{file:logo.file,ratio:width/height});
     }
-    if(logos.size)records.set(row.domain,logos);
+    if(logos.size)records.set(entry.domain,logos);
    }
   }
   catalog={mappings,records};

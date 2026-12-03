@@ -2,5 +2,5 @@
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
   "matsudo": "ファミマ企業QIDを互換描画し、ブランドQIDへの修正警告を店舗一覧・タグ編集に追加。",
-  "common": "Logo RegistryのAVIFロゴを既存P154優先の非同期描画経路で読み込めるように対応。"
+  "common": "Logo Registryの検索用3項目indexから、紐付くブランドのmetadataだけを非同期で取得（P154優先維持）。"
 }

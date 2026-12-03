@@ -1,31 +1,36 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-avif-v1-20261203';
+import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-index-v2-20261204';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
 import {advanceRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
 
 const mappings={version:1,brands:{鳥貴族:'torikizoku.co.jp',別ブランド:'other.example',AVIF確認:'avif.example'},
  names:{'鳥貴族 松戸店':'torikizoku.co.jp'},stores:{'node/99':'other.example'}};
-const brands=[
- {domain:'torikizoku.co.jp',folder:'torikizoku.co.jp',logos:[{type:'horizontal',file:'horizontal.svg',width:180,height:90}]},
- {domain:'other.example',folder:'other.example',logos:[
+const metadata={
+ 'torikizoku.co.jp':{id:'torikizoku',domain:'torikizoku.co.jp',folder:'torikizoku.co.jp',logos:[{type:'horizontal',file:'horizontal.svg',width:180,height:90}]},
+ 'other.example':{id:'other',domain:'other.example',folder:'other.example',logos:[
   {type:'horizontal',file:'horizontal.jpeg',width:200,height:100},
   {type:'symbol',file:'symbol.jpg',width:120,height:120}]},
- {domain:'avif.example',folder:'avif.example',logos:[{type:'horizontal',file:'horizontal.avif',width:192,height:96}]},
- {domain:'bad.example',folder:'../wrong',logos:[{type:'horizontal',file:'../../escape.svg',width:1,height:1}]}
-];
+ 'avif.example':{id:'avif',domain:'avif.example',folder:'avif.example',logos:[{type:'horizontal',file:'horizontal.avif',width:192,height:96}]}
+};
+const brands=Object.entries(metadata).map(([domain,row])=>({id:row.id,brand:domain,domain}))
+ .concat([{id:'bad',brand:'bad',domain:'bad.example'}]);
 const previousFetch=globalThis.fetch;
 let requests=0;
+const requested=[];
 globalThis.fetch=async url=>{
- requests++;
- const value=String(url).includes('logo-mappings.json')?mappings:{version:1,brands};
- return {ok:true,json:async()=>value};
+ requests++;requested.push(String(url));
+ const value=String(url).includes('logo-mappings.json')?mappings:
+  String(url).includes('index.json')?{version:2,brands}:
+  metadata[(/\/logos\/([^/]+)\/metadata\.json/.exec(String(url))||[])[1]];
+ return {ok:!!value,status:value?200:404,json:async()=>value};
 };
 try{
  const catalog=await loadLogoRegistryCatalog();
  assert.ok(catalog);
- assert.equal(requests,2,'only mapping and index fetched, no per-store requests');
+ assert.equal(requests,5,'mapping, index and three mapped metadata files, no per-store requests');
+ assert.equal(requested.filter(url=>url.endsWith('/metadata.json')).length,3);
  assert.equal(resolveMappedLogoDomain({brand:'鳥貴族'}, {type:'node',id:1}),'torikizoku.co.jp');
  assert.equal(resolveMappedLogoDomain({name:'鳥貴族'},{type:'node',id:5789646456}),'torikizoku.co.jp',
   'brand-less east shop inherits brand-common registry mapping');
@@ -79,6 +84,6 @@ try{
  assert.deepEqual(advanceRemoteLogoCandidates(['registry:torikizoku.co.jp:horizontal'],
   ['registry:torikizoku.co.jp:horizontal'],ground.fallbacks),[],'no retry loop on missing registry');
  assert.equal(await loadLogoRegistryCatalog(),catalog,'catalog cached across consumers');
- assert.equal(requests,2,'no redundant requests');
+ assert.equal(requests,5,'no redundant requests');
  console.log('Optional logo catalog, priority, level variants, fallbacks: PASS');
 }finally{globalThis.fetch=previousFetch;}
