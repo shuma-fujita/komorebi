@@ -58,6 +58,17 @@ export function getLogoMapping(data,item,scope){
  const collection=scope==='brand'?'brands':scope==='name'?'names':'stores';
  return key?data?.[collection]?.[key]||'': '';
 }
+// Resolve the effective rendering scope without mutating explicit GitHub mappings.
+ // Store override > explicit brand > explicit name > brand entry matched by name
+ // only when OSM brand is absent. All keys must match exactly.
+export function resolveLogoMapping(data,item){
+ const direct=getLogoMapping(data,item,'store')||
+  getLogoMapping(data,item,'brand')||
+  getLogoMapping(data,item,'name');
+ if(direct)return direct;
+ const name=logoMappingKey(item,'name');
+ return name&&Object.hasOwn(data?.brands??{},name)?data.brands[name]:'';
+}
 export async function loadPublicLogoMappings(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
  try{

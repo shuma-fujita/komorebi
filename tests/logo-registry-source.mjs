@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-draw-20261203';
+import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-name-fallback-20261203';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
 import {advanceRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
@@ -26,6 +26,10 @@ try{
  assert.ok(catalog);
  assert.equal(requests,2,'only mapping and index fetched, no per-store requests');
  assert.equal(resolveMappedLogoDomain({brand:'鳥貴族'}, {type:'node',id:1}),'torikizoku.co.jp');
+ assert.equal(resolveMappedLogoDomain({name:'鳥貴族'},{type:'node',id:5789646456}),'torikizoku.co.jp',
+  'brand-less east shop inherits brand-common registry mapping');
+ assert.equal(resolveMappedLogoDomain({brand:'other',name:'鳥貴族'},{type:'node',id:5789646456}),null,
+  'present brand must never fall back to name');
  assert.equal(resolveMappedLogoDomain({brand:'Unknown',name:'鳥貴族 松戸店'}, {type:'node',id:1}),null,'brand wins over name');
  assert.equal(resolveMappedLogoDomain({name:'鳥貴族 松戸店'}, {type:'node',id:1}),'torikizoku.co.jp');
  assert.equal(resolveMappedLogoDomain({brand:'鳥貴族'}, {type:'node',id:99}),'other.example','store override');
@@ -39,6 +43,14 @@ try{
  const linked=identifyLogoBrand({brand:'鳥貴族','brand:wikidata':'Q123'},{type:'node',id:1});
  assert.equal(linked.id,'wikidata:Q123');
  assert.equal(linked.registryDomain,'torikizoku.co.jp');
+ const east=identifyLogoBrand({name:'鳥貴族','brand:wikidata':'Q11675129',level:'5'},
+  {type:'node',id:5789646456});
+ assert.equal(east.registryDomain,'torikizoku.co.jp');
+ const eastFloor=describeRemoteLogoCandidate([{brand:east,level:'5',name:'鳥貴族'}],
+  {'building:levels':'6'},24,null,'way/72709448',0,0);
+ assert.deepEqual(eastFloor.ids,['Q11675129'],'P154 remains primary');
+ assert.deepEqual(eastFloor.fallbacks.Q11675129,['registry:torikizoku.co.jp:horizontal'],
+  'name-only sixth-floor POI uses the existing logo after P154 failure');
  const qidStore=[{brand:linked,level:'0',name:'鳥貴族'}];
  const ground=describeRemoteLogoCandidate(qidStore,{'building:levels':'3'},12,null,'way/10',0,0);
  assert.deepEqual(ground.ids,['Q123'],'P154 is primary');

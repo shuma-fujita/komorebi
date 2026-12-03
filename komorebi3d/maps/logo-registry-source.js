@@ -1,5 +1,5 @@
 // Optional external logo catalog. No dependency on the external application's JavaScript.
-import {loadPublicLogoMappings,getLogoMapping,validLogoDomain} from './logo-mappings.js?v=logo-draw-20261203';
+import {loadPublicLogoMappings,resolveLogoMapping,validLogoDomain} from './logo-mappings.js?v=logo-name-fallback-20261203';
 const BASE='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const VALID_FILE=/^(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp)$/;
 const imagePromises=new Map(),imageErrors=new Map();
@@ -51,9 +51,7 @@ export function getLogoRegistryCatalog(){return catalog;}
 export function resolveMappedLogoDomain(tags,element){
  if(!catalog)return null;
  const item={tags,osmType:element?.type,osmId:element?.id};
- const domain=getLogoMapping(catalog.mappings,item,'store')||
-  getLogoMapping(catalog.mappings,item,'brand')||
-  getLogoMapping(catalog.mappings,item,'name');
+ const domain=resolveLogoMapping(catalog.mappings,item);
  return domain&&catalog.records.has(domain)?domain:null;
 }
 export function registryLogoChoice(domain,upper=false){
