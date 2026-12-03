@@ -1,6 +1,8 @@
 {
   "version": 1,
-  "brands": {},
+  "brands": {
+    "鳥貴族": "torikizoku.co.jp"
+  },
   "names": {},
   "stores": {}
 }
