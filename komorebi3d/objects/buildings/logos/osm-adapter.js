@@ -7,7 +7,7 @@ import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
 import {paintImageFacade} from './facade.js?v=logo-draw-20261203';
 import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=logo-draw-20261203';
 import {resolveMappedLogoDomain,registryLogoChoice} from '../../../maps/logo-registry-source.js?v=logo-draw-20261203';
-import {imageFacadeMode} from '../brand-facade.js?v=commons-aspect-recovery-v1-20261129';
+import {imageFacadeMode} from '../brand-facade.js?v=logo-draw-20261203';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
