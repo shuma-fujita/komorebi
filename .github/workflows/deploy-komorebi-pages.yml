@@ -36,6 +36,7 @@ jobs:
           node tests/storage-safety.mjs
           node tests/map-dynamic-priority.mjs
           node tests/map-focus.mjs
+          node tests/logo-mappings.mjs
           node tests/map-occupants.mjs
           node tests/tenant-level-inference.mjs
           node tests/tenant-outside-warning.mjs

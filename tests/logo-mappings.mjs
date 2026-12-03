@@ -9,6 +9,8 @@ assert.equal(logoMappingScope(nameOnly),'name');
 assert.equal(logoMappingKey(brand,'name'),null,'brand takes precedence');
 assert.equal(logoMappingKey(brand,'store'),'node/100');
 assert.equal(logoMappingKey(nameOnly,'name'),'鳥貴族');
+assert.equal(logoMappingKey({osmType:'node',osmId:101,tags:{brand:'   ',name:'鳥貴族'}},'name'),'鳥貴族');
+assert.equal(logoMappingKey({osmType:'node',osmId:102,tags:{brand:'__proto__'}},'brand'),null);
 const common=setLogoMapping(blank(),brand,'brand','torikizoku.co.jp');
 assert.equal(getLogoMapping(common,brand,'brand'),'torikizoku.co.jp');
 assert.equal(getLogoMapping(common,nameOnly,'name'),'');

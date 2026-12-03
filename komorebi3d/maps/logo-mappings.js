@@ -19,8 +19,11 @@ export function logoMappingKey(item,scope){
   const type=item?.osmType,id=item?.osmId;
   return ['node','way','relation'].includes(type)&&/^[1-9]\d*$/.test(String(id))?type+'/'+id:null;
  }
- if(scope==='brand')return typeof tags.brand==='string'&&tags.brand.trim()?tags.brand:null;
- if(scope==='name')return !tags.brand&&typeof tags.name==='string'&&tags.name.trim()?tags.name:null;
+ const brand=typeof tags.brand==='string'?tags.brand:'';
+ const name=typeof tags.name==='string'?tags.name:'';
+ const permitted=s=>s.trim()&&!['__proto__','prototype','constructor'].includes(s);
+ if(scope==='brand')return permitted(brand)?brand:null;
+ if(scope==='name')return !brand.trim()&&permitted(name)?name:null;
  return null;
 }
 export function logoMappingScope(item){
