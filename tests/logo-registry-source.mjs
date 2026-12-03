@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict';
+import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js';
+import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
+import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
+import {advanceRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
+
+const mappings={version:1,brands:{鳥貴族:'torikizoku.co.jp',別ブランド:'other.example'},
+ names:{'鳥貴族 松戸店':'torikizoku.co.jp'},stores:{'node/99':'other.example'}};
+const brands=[
+ {domain:'torikizoku.co.jp',folder:'torikizoku.co.jp',logos:[{type:'horizontal',file:'horizontal.svg',width:180,height:90}]},
+ {domain:'other.example',folder:'other.example',logos:[
+  {type:'horizontal',file:'horizontal.png',width:200,height:100},
+  {type:'symbol',file:'symbol.svg',width:120,height:120}]},
+ {domain:'bad.example',folder:'../wrong',logos:[{type:'horizontal',file:'../../escape.svg',width:1,height:1}]}
+];
+const previousFetch=globalThis.fetch;
+let requests=0;
+globalThis.fetch=async url=>{
+ requests++;
+ const value=String(url).includes('logo-mappings.json')?mappings:{version:1,brands};
+ return {ok:true,json:async()=>value};
+};
+try{
+ const catalog=await loadLogoRegistryCatalog();
+ assert.ok(catalog);
+ assert.equal(requests,2,'only mapping and index fetched, no per-store requests');
+ assert.equal(resolveMappedLogoDomain({brand:'鳥貴族'}, {type:'node',id:1}),'torikizoku.co.jp');
+ assert.equal(resolveMappedLogoDomain({brand:'Unknown',name:'鳥貴族 松戸店'}, {type:'node',id:1}),null,'brand wins over name');
+ assert.equal(resolveMappedLogoDomain({name:'鳥貴族 松戸店'}, {type:'node',id:1}),'torikizoku.co.jp');
+ assert.equal(resolveMappedLogoDomain({brand:'鳥貴族'}, {type:'node',id:99}),'other.example','store override');
+ assert.equal(resolveMappedLogoDomain({brand:'鳥貴族 松戸店'}, {type:'node',id:1}),null,'exact matching');
+ assert.equal(registryLogoChoice('torikizoku.co.jp',true)?.type,'horizontal','symbol missing falls back to horizontal');
+ assert.equal(registryLogoChoice('other.example',true)?.type,'symbol');
+ assert.equal(registryLogoChoice('other.example',false)?.type,'horizontal');
+ assert.equal(registryLogoForId('registry:bad.example:horizontal'),null);
+ assert.equal(registryLogoForId('registry:other.example:symbol')?.ratio,1);
+ assert.equal(identifyLogoBrand({brand:'鳥貴族'},{type:'node',id:1}).id,'registry:torikizoku.co.jp');
+ const linked=identifyLogoBrand({brand:'鳥貴族','brand:wikidata':'Q123'},{type:'node',id:1});
+ assert.equal(linked.id,'wikidata:Q123');
+ assert.equal(linked.registryDomain,'torikizoku.co.jp');
+ const qidStore=[{brand:linked,level:'0',name:'鳥貴族'}];
+ const ground=describeRemoteLogoCandidate(qidStore,{'building:levels':'3'},12,null,'way/10',0,0);
+ assert.deepEqual(ground.ids,['Q123'],'P154 is primary');
+ assert.deepEqual(ground.fallbacks.Q123,['registry:torikizoku.co.jp:horizontal']);
+ const upper=describeRemoteLogoCandidate([{...qidStore[0],level:'0;1'}],{'building:levels':'3'},12,null,'way/10',0,0);
+ assert.deepEqual(upper.fallbacks.Q123,['registry:torikizoku.co.jp:horizontal'],'only horizontal is still usable on upper levels');
+ const both=identifyLogoBrand({brand:'別ブランド','brand:wikidata':'Q987'},{type:'node',id:1});
+ const symbol=describeRemoteLogoCandidate([{brand:both,level:'0;1',name:'別ブランド'}],
+  {'building:levels':'3'},12,null,'way/20',0,0);
+ assert.deepEqual(symbol.fallbacks.Q987,['registry:other.example:symbol'],'upper group prefers symbol');
+ const registryOnly=describeRemoteLogoCandidate([{brand:identifyLogoBrand({brand:'別ブランド'},{type:'node',id:2}),level:'0'}],
+  {'building:levels':'3'},12,null,'way/30',0,0);
+ assert.deepEqual(registryOnly.ids,['registry:other.example:horizontal']);
+ const missing=describeRemoteLogoCandidate([{brand:linked,level:null}],{'building:levels':'3'},12,null,'way/40',0,0);
+ assert.deepEqual(missing.ids,[],'no valid level: no image request');
+ assert.deepEqual(advanceRemoteLogoCandidates(['Q123'],[],ground.fallbacks),['Q123']);
+ assert.deepEqual(advanceRemoteLogoCandidates(['Q123'],['Q123'],ground.fallbacks),
+  ['registry:torikizoku.co.jp:horizontal']);
+ assert.deepEqual(advanceRemoteLogoCandidates(['registry:torikizoku.co.jp:horizontal'],
+  ['registry:torikizoku.co.jp:horizontal'],ground.fallbacks),[],'no retry loop on missing registry');
+ assert.equal(await loadLogoRegistryCatalog(),catalog,'catalog cached across consumers');
+ assert.equal(requests,2,'no redundant requests');
+ console.log('Optional logo catalog, priority, level variants, fallbacks: PASS');
+}finally{globalThis.fetch=previousFetch;}

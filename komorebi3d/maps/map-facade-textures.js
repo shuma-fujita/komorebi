@@ -2,6 +2,7 @@
 // Opaque solid wall bands and PNG logo inlays share one facade plane.
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
+import {registryLogoForId,loadRegistryLogoImage} from './logo-registry-source.js?v=logo-draw-20261203';
 import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=sign-config-20261201';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
@@ -128,15 +129,21 @@ function reverseCommonsColors(image){
  ctx.putImageData(pixels,0,0);
  return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
 }
-const dynamicWikidataIds=new Map();
+const dynamicWikidataIds=new Map(),dynamicRegistryIds=new Map();
 export function registerWikidataFacade(id){
  if(!/^Q[1-9]\d*$/.test(id))throw Error('Invalid Wikidata logo id');
  const texture='wikidata:'+id;
  dynamicWikidataIds.set(texture,id);
  return texture;
 }
+export function registerRegistryFacade(id){
+ if(!registryLogoForId(id))throw Error('Invalid or unavailable Registry logo: '+id);
+ dynamicRegistryIds.set(id,id);
+ return id;
+}
+const registryForTexture=name=>dynamicRegistryIds.get(name)??(registryLogoForId(name)?.id||null);
 const wikidataForTexture=name=>dynamicWikidataIds.get(name)??(/^wikidata:Q[1-9]\d*$/.test(name)?name.slice(9):null);
-const hasFacadeTexture=name=>Object.hasOwn(TEXTURE_URLS,name)||dynamicWikidataIds.has(name);
+const hasFacadeTexture=name=>Object.hasOwn(TEXTURE_URLS,name)||dynamicWikidataIds.has(name)||dynamicRegistryIds.has(name);
 // The local-PNG registry is also the single source of truth for name-only fallback.
 // Removing a PNG URL automatically disables that fallback for the brand.
 const TEXTURE_URLS=Object.freeze({
@@ -461,14 +468,15 @@ export function createMapFacadeTextureLayer(renderer){
     return {color:null,transparent:null};
    }
   };
-  const wikidataId=wikidataForTexture(name);
-  if(wikidataId)resource.activate=()=>{
+  const wikidataId=wikidataForTexture(name),registryId=registryForTexture(name);
+  if(wikidataId||registryId)resource.activate=()=>{
    const backend=isThree?'B':'A';
    if(resource.activated)return;
-   reportWikidataLogoStage(wikidataId,backend,'loading');
+   if(wikidataId)reportWikidataLogoStage(wikidataId,backend,'loading');
    resource.activated=true;
-   loadWikidataLogo(wikidataId).then(remote=>{
-    if(disposed){reportWikidataLogoStage(wikidataId,backend,'cancelled');return;}
+   const pending=wikidataId?loadWikidataLogo(wikidataId):loadRegistryLogoImage(registryId);
+   pending.then(remote=>{
+    if(disposed){if(wikidataId)reportWikidataLogoStage(wikidataId,backend,'cancelled');return;}
     // Contain the remote logo in the existing sign rectangle, preserving aspect
     // without rebuilding the map or changing the shared facade wall selection.
     const width=image.naturalWidth||512,height=image.naturalHeight||512;
@@ -501,8 +509,8 @@ export function createMapFacadeTextureLayer(renderer){
     // successfully. Fill the square texture in that case: UV geometry restores
     // the original proportions. Otherwise preserve the old contain fallback.
     const remoteAspect=remote.naturalWidth/remote.naturalHeight;
-    if(name.startsWith('wikidata:'))imageAspectRatios.set(name,remoteAspect);
-    const actualAspect=resource.geometryAspect??(name.startsWith('wikidata:')?remoteAspect:null);
+    imageAspectRatios.set(name,remoteAspect);
+    const actualAspect=resource.geometryAspect??remoteAspect;
     const geometryMatchesCommons=Number.isFinite(actualAspect)&&actualAspect>0&&
      Math.abs(actualAspect/remoteAspect-1)<.01;
     const scale=Math.min(width/sw,height/sh);
@@ -512,7 +520,7 @@ export function createMapFacadeTextureLayer(renderer){
     const padding=geometryMatchesCommons&&corners.transparent!==false ? .2 : 0;
     const w=geometryMatchesCommons?width*(1-2*padding):sw*scale;
     const h=geometryMatchesCommons?height*(1-2*padding):sh*scale;
-    const signOverride=WIKIDATA_SIGN_OVERRIDES[wikidataId];
+    const signOverride=wikidataId?WIKIDATA_SIGN_OVERRIDES[wikidataId]:null;
     const reverse=signOverride?.reverse?reverseCommonsColors(remote):null;
     const reverseBottom=signOverride?.['reverse-bottom']?reverseBottomCommonsColors(remote):null;
     const cleanup=Object.hasOwn(LOGO_FILE_CLEANUPS,remote.commonsFilename)
@@ -524,14 +532,15 @@ export function createMapFacadeTextureLayer(renderer){
     ctx.drawImage(logoSource,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
      resource.commonsCornerColor=signOverride?.background??reverseBottom?.background??reverse?.background??corners.color;
-     reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
+     if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
-     reportWikidataLogoStage(wikidataId,backend,'success');
+     if(wikidataId)reportWikidataLogoStage(wikidataId,backend,'success');
     }
     else throw Error('Texture upload did not complete');
    }).catch(error=>{
-    reportWikidataLogoStage(wikidataId,backend,disposed?'cancelled':'failed',error?.message||error);
-    console.warn('Wikidata logo fallback:',error);
+    resource.failed=true;
+    if(wikidataId)reportWikidataLogoStage(wikidataId,backend,disposed?'cancelled':'failed',error?.message||error);
+    console.warn('Remote logo unavailable:',name,error?.message||error);
    });
   };
   image.onerror=()=>{
@@ -588,9 +597,13 @@ export function createMapFacadeTextureLayer(renderer){
    [...resources.values()].some(r=>r.failed)?'failed':'loading';},
   // Start remote work without rendering placeholder geometry. A fully uploaded
   // image is required before replacing an ordinary building wall.
+  genericFailure(id){
+   const name=String(id).startsWith('registry:')?id:'wikidata:'+id;
+   return Boolean(resources.get(name)?.failed);
+  },
   preloadGeneric(id){
    if(disposed)return false;
-   const name=registerWikidataFacade(id);
+   const name=String(id).startsWith('registry:')?registerRegistryFacade(id):registerWikidataFacade(id);
    const resource=ensureResource(name,null);
    resource.activate?.();
    return Boolean(resource.ready&&resource.dynamicReady);

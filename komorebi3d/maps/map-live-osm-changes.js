@@ -156,18 +156,22 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
 
 // A successful remote logo and both renderer uploads are prerequisites.
 // Reuse the same one-building replacement path as OSM edits, without a tile rebuild.
-export function refreshGenericWikidataBuilding(world,id,ids,createMeshGeometry){
+export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  if(!world?.sourceMap||!world.buildingSlices?.has(id))return false;
  const building=world.sourceMap.elements.find(e=>keyOf(e)===id);
  if(!building)return false;
  const enabled=new Set(ids);
  const origin=tileCenterWgs84(world.sourceMap.tile);
  const replacement=rebuildOne(world.sourceMap,building,origin,enabled);
- if(!replacement.data?.positions.length||!replacement.texturedFaces.some(face=>ids.some(qid=>face.texture==='wikidata:'+qid)))return false;
- const geometry=createMeshGeometry({id:'matsudo:generic-logo:'+id+':'+ ++revision,...replacement.data});
+ if(!replacement.data?.positions.length||!replacement.texturedFaces.some(face=>ids.some(id=>
+  face.texture===(String(id).startsWith('registry:')?id:'wikidata:'+id))))return false;
+ const geometry=createMeshGeometry({id:'matsudo:remote-logo:'+id+':'+ ++revision,...replacement.data});
  removeOriginalTriangles(world,id,createMeshGeometry);
  world.liveMeshes.set(id,geometry);
  world.texturedFaces=world.texturedFaces.filter(face=>face.ownerKey!==id).concat(replacement.texturedFaces);
  world.genericReady.set(id,enabled);
  return true;
 }
+
+// Keep the previous public name available for existing callers.
+export const refreshGenericWikidataBuilding=refreshRemoteLogoBuilding;

@@ -36,7 +36,7 @@ export function matchStoreBuildings(elements,project,halfSize,identifyBrand){
  }
  const matched=new Map(),tolerance=BUILDING_POI_OUTSIDE_TOLERANCE_METRES;
  for(const element of elements){
-  const brand=identifyBrand(element.tags);if(!brand)continue;
+  const brand=identifyBrand(element.tags,element);if(!brand)continue;
   // OSM shops may be mapped as an area (way), not only as a node.
   // Reuse the same smallest-containing-footprint ownership policy.
   let point=null;

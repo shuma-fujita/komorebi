@@ -6,7 +6,8 @@ import {LOVE_HOTEL_COLOR} from '../objects/buildings/love-hotel/const.js?v=love-
 import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/facade-glazing.js';
 import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
 import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=shared-floor-20261126';
-import {matchLogoBuildings,paintLogoBuilding} from '../objects/buildings/logos/osm-adapter.js?v=familymart-qid-20261201';
+import {matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../objects/buildings/logos/osm-adapter.js?v=logo-draw-20261203';
+import {registryLogoChoice,getLogoRegistryCatalog} from './logo-registry-source.js?v=logo-draw-20261203';
 import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=shared-floor-20261126';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
@@ -66,6 +67,60 @@ function createFeatureWorkQueue(elements,xy,priorityX,priorityZ){
   }
  };
 }
+// A single candidate planner serves the progressive build and late optional catalog arrival.
+// QID is always primary; registry variants are queued only after failed P154 or when no QID exists.
+export function describeRemoteLogoCandidate(stores,tags,height,inferredLevels,osmKey,centerX,centerZ){
+ const qids=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(Boolean))];
+ const ids=[],fallbacks={},skipped=[],names={};
+ for(const id of qids){
+  const matches=stores.filter(s=>s.brand?.wikidataId===id);
+  const first=matches.find(s=>s.name);
+  if(first)names[id]=first.name;
+  const spans=resolveLogoLevels(stores,tags,height,inferredLevels,'wikidata:'+id);
+  if(spans.length)ids.push(id);
+  else skipped.push({id,name:names[id]||'',
+   reason:matches.every(s=>s.level==null||String(s.level).trim()==='')?'levelタグなし':'描画可能な階なし'});
+ }
+ const domains=[...new Set((stores||[]).map(s=>s.brand?.registryDomain).filter(Boolean))];
+ for(const domain of domains){
+  const registryStores=stores.map(s=>s.brand?.registryDomain===domain
+   ?{...s,brand:{...s.brand,id:'registry:'+domain}}:s);
+  const spans=resolveLogoLevels(registryStores,tags,height,inferredLevels,'registry:'+domain);
+  const ground=spans.find(span=>Math.abs(span.bottom)<1e-8);
+  const variants=[...new Set(contiguousLogoGroups(spans).map(group=>{
+   const groundOnly=ground&&group.bottom<1e-8&&group.top<=ground.top+1e-8;
+   return registryLogoChoice(domain,!groundOnly)?.id;
+  }).filter(Boolean))];
+  const linkedQids=[...new Set(stores.filter(s=>s.brand?.registryDomain===domain&&s.brand?.wikidataId)
+   .map(s=>s.brand.wikidataId))].filter(id=>ids.includes(id));
+  if(linkedQids.length){
+   for(const qid of linkedQids)fallbacks[qid]=[...new Set([...(fallbacks[qid]||[]),...variants])];
+  }else ids.push(...variants);
+ }
+ const unique=[...new Set(ids)];
+ return qids.length||unique.length?{osmKey,ids:unique,fallbacks,names,skipped,centerX,centerZ}:null;
+}
+// Used only when the small optional catalog arrived after geometry streaming started.
+// It does not build any meshes; existing one-building swap still owns rendering.
+export function collectLateLogoCandidates(map,features,halfSize=1000){
+ if(!getLogoRegistryCatalog()||!map?.elements?.length||!features?.length)return [];
+ const center=map.tile?tileCenterWgs84(map.tile):{latitude:35.78444,longitude:139.90061};
+ const xy=p=>[(p.lon-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180),-(p.lat-center.latitude)*111320];
+ const matched=matchLogoBuildings(map.elements,xy,halfSize);
+ const inferred=inferBuildingLevelsFromTenants(map.elements,xy,halfSize);
+ const byId=new Map(features.filter(f=>f.type==='building').map(f=>[String(f.osmId),f]));
+ const candidates=[];
+ for(const [id,stores] of matched){
+  if(!stores.some(s=>s.brand?.registryDomain))continue;
+  const b=byId.get(String(id));if(!b)continue;
+  const xs=b.bounds||[],missing=!Number.isFinite(Number(b.tags?.height))&&!Number.isFinite(Number(b.tags?.['building:levels']));
+  const candidate=describeRemoteLogoCandidate(stores,b.tags,b.height,missing?inferred.get(id)||null:null,
+   b.osmType+'/'+id,(xs[0]+xs[1])/2,(xs[2]+xs[3])/2);
+  if(candidate&&(candidate.ids.some(id=>id.startsWith('registry:'))||Object.keys(candidate.fallbacks).length))candidates.push(candidate);
+ }
+ return candidates;
+}
+
 // Door selection and road rendering share the same category and width.
 function roadStyle(highway){
  const pedestrian=['footway','pedestrian','path','steps','cycleway','corridor','living_street'].includes(highway);
@@ -295,22 +350,9 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    // Reuse the exact drawing floor policy before requesting remote images.
    // A valid floor is necessary, though facade/occupancy checks can still reject a sign.
    const logoStores=logoBuildings.get(e.id)||[];
-   const candidateIds=[...new Set(logoStores.map(s=>s.brand?.wikidataId).filter(Boolean))];
-   if(candidateIds.length){
-     const names=Object.fromEntries(logoStores.filter(store=>store.brand?.wikidataId&&store.name)
-      .map(store=>[store.brand.wikidataId,store.name]));
-     const eligibleIds=[],skipped=[];
-     for(const id of candidateIds){
-      const brandId='wikidata:'+id;
-      if(resolveLogoLevels(logoStores,tags,height,inferredLevels,brandId).length){eligibleIds.push(id);continue;}
-      const matching=logoStores.filter(store=>store.brand?.id===brandId);
-      const reason=matching.every(store=>store.level===undefined||store.level===null||String(store.level).trim()==='')
-       ?'levelタグなし':'描画可能な階なし';
-      skipped.push({id,name:names[id]||'',reason});
-     }
-     genericLogoCandidates.push({osmKey:e.type+'/'+e.id,ids:eligibleIds,names,skipped,
-      centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2});
-   }
+   const candidate=describeRemoteLogoCandidate(logoStores,tags,height,inferredLevels,
+    e.type+'/'+e.id,(minX+maxX)/2,(minZ+maxZ)/2);
+   if(candidate)genericLogoCandidates.push(candidate);
    paintLogoBuilding(quad,buildingMesh,p,logoBuildings.get(e.id),tags,height,
     inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
    building(buildingMesh,p,height,tint,[],frontEdge,tags,pinkSpans,foodSpans,blockedWalls,paintedGroups,texturedFaces,e.type+'/'+e.id);

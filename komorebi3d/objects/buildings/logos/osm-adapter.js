@@ -4,23 +4,31 @@ import {LOGO_BRANDS} from './brands/index.js?v=q-facades-20261201';
 import {getCustomFacadeOptions,hasCustomWikidataFacade} from './wikidata-sign-config.js?v=familymart-qid-20261201';
 import {matchLogoFootprints} from './matching.js?v=logos-unified-name-v2-20261129';
 import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
-import {paintImageFacade} from './facade.js?v=commons-aspect-recovery-v1-20261129';
-import {registerWikidataFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=commons-aspect-recovery-v1-20261129';
+import {paintImageFacade} from './facade.js?v=logo-draw-20261203';
+import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=logo-draw-20261203';
+import {resolveMappedLogoDomain,registryLogoChoice} from '../../../maps/logo-registry-source.js?v=logo-draw-20261203';
+import {imageFacadeMode} from '../brand-facade.js?v=commons-aspect-recovery-v1-20261129';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
 const nameKeys=['brand:ja','brand','brand:en','name:ja','name','name:en'];
-export function identifyLogoBrand(tags={}){
- // A valid Wikidata tag remains authoritative. Without it, only brands
- // with a registered local PNG may match by name.
- const qid=String(tags['brand:wikidata']??'').trim();
- if(qid&&(!/^Q[1-9]\d*$/.test(qid)||isIgnoredWikidataLogo(qid)))return null;
+export function identifyLogoBrand(tags={},element=null){
+ // A manually linked domain uses exact OSM brand/name/store identity, never QID inference.
+ const linkedDomain=resolveMappedLogoDomain(tags,element);
+ const raw=String(tags['brand:wikidata']??'').trim();
+ const qid=/^Q[1-9]\d*$/.test(raw)&&!isIgnoredWikidataLogo(raw)?raw:null;
+ if(linkedDomain){
+  // The existing generic P154 pipeline stays authoritative, even if a legacy
+  // local PNG brand matches by its old name. Registry is only its fallback.
+  if(qid)return {id:'wikidata:'+qid,names:[],wikidataId:qid,registryDomain:linkedDomain};
+  return {id:'registry:'+linkedDomain,names:[],registryDomain:linkedDomain};
+ }
+ if(raw&&!qid)return null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
  const existing=LOGO_BRANDS.find(e=>e.brand.exactBrand!==undefined ? tags.brand===e.brand.exactBrand :
   names.some(name=>e.brand.names.some(alias=>name.startsWith(normalize(alias)))))?.brand;
  if(existing&&(qid||hasLocalFacadePng(existing.id)))return existing;
- if(!qid)return null;
- return {id:'wikidata:'+qid,names:[],wikidataId:qid};
+ return qid?{id:'wikidata:'+qid,names:[],wikidataId:qid}:null;
 }
 export function matchLogoBuildings(elements,project,halfSize){
  return matchLogoFootprints(elements,project,halfSize,identifyLogoBrand);
@@ -41,6 +49,22 @@ export function contiguousLogoGroups(spans){
 export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredLevels,texturedFaces,ownerKey,occupied=[],entranceEdgeIndex=null,blockedWalls=null,logoWallIndices=null,paintedGroups=null,facadeAssessment=null,enabledGenericLogos=null){
  let count=0;
  const genericIds=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&enabledGenericLogos?.has(id)))];
+ const registryDomains=[...new Set((stores||[]).map(s=>s.brand?.registryDomain).filter(Boolean))];
+ const registryEntries=registryDomains.map(domain=>({
+  brand:{id:'registry:'+domain},
+  // The same matcher, floor resolver and UV painter handle all image sources.
+  stores:(stores||[]).map(s=>s.brand?.registryDomain===domain
+   ?{...s,brand:{...s.brand,id:'registry:'+domain}}:s),
+  paint:(quad,mesh,polygon,options={})=>{
+   const mode=imageFacadeMode(options);
+   const choice=registryLogoChoice(domain,mode!=='ground-only');
+   if(!choice||!enabledGenericLogos?.has(choice.id))return false;
+   return paintImageFacade(quad,mesh,polygon,{
+    ...options,texture:registerRegistryFacade(choice.id),
+    logoAspectRatio:choice.ratio,backgroundColor:0xffffff
+   });
+  }
+ }));
  const entries=[...LOGO_BRANDS,...genericIds.map(id=>({
   brand:{id:'wikidata:'+id},
   paint:(quad,mesh,polygon,options={})=>{
@@ -50,10 +74,10 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
    return paintImageFacade(quad,mesh,polygon,{
     ...options,texture:registerWikidataFacade(id),backgroundColor:0xffffff,...custom});
   }
- }))];
- for(const {brand,paint} of entries){
-  // Preserve per-brand OSM validation and existing occupied-floor protection.
-  const spans=resolveLogoLevels(stores,tags,height,inferredLevels,brand.id);
+ })),...registryEntries];
+ for(const {brand,paint,stores:entryStores=stores} of entries){
+  // Keep the same occupied-floor policy for Commons and Registry candidates.
+  const spans=resolveLogoLevels(entryStores,tags,height,inferredLevels,brand.id);
   for(const group of contiguousLogoGroups(spans)){
    if(occupied.some(other=>group.bottom<other.top-1e-8&&group.top>other.bottom+1e-8))continue;
    const ground=spans.find(span=>Math.abs(span.bottom)<1e-8);
