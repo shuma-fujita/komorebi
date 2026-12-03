@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-jpeg-v1-20261203';
+import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-avif-v1-20261203';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
 import {advanceRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
 
-const mappings={version:1,brands:{鳥貴族:'torikizoku.co.jp',別ブランド:'other.example'},
+const mappings={version:1,brands:{鳥貴族:'torikizoku.co.jp',別ブランド:'other.example',AVIF確認:'avif.example'},
  names:{'鳥貴族 松戸店':'torikizoku.co.jp'},stores:{'node/99':'other.example'}};
 const brands=[
  {domain:'torikizoku.co.jp',folder:'torikizoku.co.jp',logos:[{type:'horizontal',file:'horizontal.svg',width:180,height:90}]},
  {domain:'other.example',folder:'other.example',logos:[
   {type:'horizontal',file:'horizontal.jpeg',width:200,height:100},
   {type:'symbol',file:'symbol.jpg',width:120,height:120}]},
+ {domain:'avif.example',folder:'avif.example',logos:[{type:'horizontal',file:'horizontal.avif',width:192,height:96}]},
  {domain:'bad.example',folder:'../wrong',logos:[{type:'horizontal',file:'../../escape.svg',width:1,height:1}]}
 ];
 const previousFetch=globalThis.fetch;
@@ -36,6 +37,9 @@ try{
  assert.equal(resolveMappedLogoDomain({brand:'鳥貴族 松戸店'}, {type:'node',id:1}),null,'exact matching');
  assert.equal(registryLogoChoice('torikizoku.co.jp',true)?.type,'horizontal','symbol missing falls back to horizontal');
  assert.equal(registryLogoChoice('other.example',true)?.type,'symbol');
+ assert.equal(registryLogoChoice('avif.example',false)?.ratio,2,'AVIF image ratio from index');
+ assert.ok(registryLogoChoice('avif.example',false)?.url.endsWith('/horizontal.avif'));
+ assert.ok(registryLogoForId('registry:avif.example:horizontal')?.url.endsWith('/horizontal.avif'));
  assert.ok(registryLogoChoice('other.example',true)?.url.endsWith('/symbol.jpg'));
  assert.ok(registryLogoChoice('other.example',false)?.url.endsWith('/horizontal.jpeg'));
  assert.ok(registryLogoForId('registry:other.example:horizontal')?.url.endsWith('/horizontal.jpeg'));
