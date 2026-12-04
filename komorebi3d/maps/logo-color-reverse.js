@@ -152,3 +152,69 @@ export function prepareLogoDisplay(image,{reversed=false,background='auto'}={}){
  catch{/* Inaccessible pixel data: retain usable original or reverse result. */}
  return {image:layer||converted,background:manual??inferred,separated:Boolean(layer)};
 }
+
+
+// Vector-only preview path. Unsupported structures return null so callers can
+// retain the existing raster algorithm. Never insert source XML into the page.
+export function reverseSvgColors(text){
+ if(typeof text!=='string'||text.length>5*1024*1024||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))return null;
+ const doc=new DOMParser().parseFromString(text,'image/svg+xml'),root=doc.documentElement;
+ if(root.localName!=='svg'||root.namespaceURI!=='http://www.w3.org/2000/svg'||doc.querySelector('parsererror'))return null;
+ const shapes=new Set(['path','rect','circle','ellipse','polygon','polyline','line','text','tspan']);
+ const allowed=new Set(['svg','g','title','desc',...shapes]);
+ const parse=value=>{
+  const v=value.trim().toLowerCase();
+  if(v==='none')return null;
+  const named={black:'#000000',white:'#ffffff',red:'#ff0000',green:'#008000',blue:'#0000ff'};
+  let h=named[v]||v;
+  if(/^#[0-9a-f]{3}$/.test(h))h='#'+[...h.slice(1)].map(c=>c+c).join('');
+  if(/^#[0-9a-f]{6}$/.test(h))return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const m=v.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
+  if(m&&m.slice(1).every(n=>Number(n)<=255))return m.slice(1).map(Number);
+  throw new Error('Unsupported paint');
+ };
+ const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ const hex=p=>'#'+p.map(v=>v.toString(16).padStart(2,'0')).join('');
+ const entries=[];
+ try{
+  for(const e of [root,...root.querySelectorAll('*')]){
+   if(e.namespaceURI!==root.namespaceURI||!allowed.has(e.localName))return null;
+   for(const a of e.attributes){
+    if(!/^(xmlns|viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-opacity|fill-opacity|opacity|transform|preserveAspectRatio|id|font-size|font-family|font-weight|text-anchor|version|class)$/.test(a.name)||/url\s*\(|javascript:|data:/i.test(a.value))return null;
+   }
+   if(!shapes.has(e.localName))continue;
+   for(const attr of ['fill','stroke']){
+    let owner=e;while(owner&&!owner.hasAttribute(attr))owner=owner.parentElement;
+    const rgb=parse(owner?.getAttribute(attr)??(attr==='fill'?'black':'none'));
+    if(rgb)entries.push({e,attr,rgb});
+   }
+  }
+ }catch{return null}
+ if(!entries.length)return null;
+ // Initial vector heuristic: count painted shapes, not pixels. A full-viewBox
+ // first rectangle is treated as a background only when its geometry matches.
+ const vb=(root.getAttribute('viewBox')||'').trim().split(/[ ,]+/).map(Number);
+ const first=[...root.children].find(e=>!['title','desc'].includes(e.localName));
+ const bgEntry=entries.find(x=>x.e===first&&x.attr==='fill');
+ const full=first?.localName==='rect'&&bgEntry&&!first.hasAttribute('transform')&&!first.hasAttribute('rx')&&!first.hasAttribute('ry')&&vb.length===4&&
+  ['x','y','width','height'].every((a,i)=>Number(first.getAttribute(a)??(i<2?0:NaN))===vb[i]);
+ const bg=full?bgEntry.rgb:[255,255,255];
+ const bins=new Map();
+ for(const x of entries){
+  if(x===bgEntry&&full||full&&distance(x.rgb,bg)<55)continue;
+  const k=hex(x.rgb);const b=bins.get(k)||{rgb:x.rgb,count:0};b.count++;bins.set(k,b);
+ }
+ const primary=[...bins.values()].sort((a,b)=>b.count-a.count)[0]?.rgb;
+ if(!primary)return null;
+ const chroma=p=>{const mean=p.reduce((a,b)=>a+b,0)/3;return p.map(v=>v-mean)};
+ const pc=chroma(primary),pl=Math.hypot(...pc);
+ for(const x of entries){
+  if(full&&x.e===first)continue;
+  const c=chroma(x.rgb),l=Math.hypot(...c);
+  const same=distance(x.rgb,primary)<85||(l>=12&&pl>=12&&c.reduce((s,v,i)=>s+v*pc[i],0)/(l*pl)>0.88);
+  if(same)x.e.setAttribute(x.attr,hex(bg));
+  else if(full&&distance(x.rgb,bg)<55)x.e.setAttribute(x.attr,hex(primary));
+ }
+ if(full)first.remove();
+ return {svg:new XMLSerializer().serializeToString(root),background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
+}
