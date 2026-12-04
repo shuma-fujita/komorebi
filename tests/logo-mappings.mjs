@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {parseLogoMappings,setLogoMapping,getLogoMapping,resolveLogoMapping,
- logoMappingScope,logoMappingKey,validLogoSelection} from '../komorebi3d/maps/logo-mappings.js';
+ logoMappingScope,logoMappingKey,validLogoSelection,saveLogoMapping} from '../komorebi3d/maps/logo-mappings.js';
 const legacy=()=>({version:1,brands:{},names:{},stores:{}});
 const blank=()=>({version:2,logos:{},stores:{}});
 const brand={osmType:'node',osmId:100,tags:{brand:'鳥貴族',name:'鳥貴族 松戸店'}};
@@ -71,4 +72,36 @@ assert.throws(()=>setLogoMapping(common,brand,'brand','https://bad'));
 assert.throws(()=>parseLogoMappings({version:2,brands:{},names:{},stores:{}}));
 assert.throws(()=>parseLogoMappings({version:1,brands:{鳥貴族:'javascript:evil'},names:{},stores:{}}));
 assert.deepEqual(parseLogoMappings(legacy()),blank());
-console.log('Logo mapping v2 migration, data protection and precedence: PASS');
+// A committed mapping is already canonical v2; no rendering-time migration is needed.
+const published=JSON.parse(readFileSync(new URL('../komorebi3d/maps/logo-mappings.json',import.meta.url),'utf8'));
+assert.equal(published.version,2);
+assert.deepEqual(parseLogoMappings(published),published);
+assert.equal(resolveLogoMapping(published,nameOnly),'torikizoku.co.jp',
+ 'committed brand mapping also covers the brand-less shop');
+// GitHub save must serialize canonical v2 even when the file read from GitHub
+// is an older v1 snapshot. Only mock the API; never write to a real repository.
+const savedFetch=globalThis.fetch;
+let saved=null;
+globalThis.fetch=async(_url,options={})=>{
+ if(!options.method)return {ok:true,json:async()=>({
+  sha:'test-only-sha',content:Buffer.from(JSON.stringify({
+   version:1,brands:{鳥貴族:'torikizoku.co.jp'},names:{},stores:{}
+  }),'utf8').toString('base64')})};
+ if(options.method==='PUT'){
+  saved=JSON.parse(options.body);
+  return {ok:true,status:200,json:async()=>({})};
+ }
+ throw Error('Unexpected mock GitHub request');
+};
+try{
+ const name={osmType:'node',osmId:789,tags:{name:'喫茶こもれび'}};
+ const updated=await saveLogoMapping('test-only-token',name,'name','example.jp');
+ assert.equal(saved.sha,'test-only-sha','safe GitHub sha precondition is maintained');
+ assert.equal(saved.branch,'main');
+ const payload=JSON.parse(Buffer.from(saved.content,'base64').toString('utf8'));
+ assert.deepEqual(payload,updated,'save sends the migrated v2 JSON, never legacy brands/names');
+ assert.deepEqual(payload.logos['鳥貴族'],{domain:'torikizoku.co.jp',match:['brand','name']});
+ assert.deepEqual(payload.logos['喫茶こもれび'],{domain:'example.jp',match:['name']});
+ assert.deepEqual(payload.stores,{});
+}finally{globalThis.fetch=savedFetch;}
+console.log('Logo mapping v2 migration, GitHub save, data protection and precedence: PASS');
