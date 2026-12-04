@@ -11,7 +11,17 @@ export function validLogoDomain(domain){
  return typeof domain==='string'&&domain.length<=253&&DOMAIN.test(domain);
 }
 export function validLogoSelection(value){
- return value&&typeof value==='object'&&value.type==='logo-selected'&&value.version===1&&validLogoDomain(value.domain);
+ if(!value||typeof value!=='object'||value.type!=='logo-selected'||!validLogoDomain(value.domain))return false;
+ if(value.version===1)return true; // Existing generic Picker messages stay valid.
+ if(value.version!==2||!isPlain(value.logos)||
+    Object.keys(value.logos).some(k=>!['horizontal','symbol'].includes(k)))return false;
+ try{
+  for(const type of ['horizontal','symbol']){
+   if(!Object.hasOwn(value.logos,type))return false;
+   displaySettings(value.logos,type);
+  }
+  return true;
+ }catch{return false}
 }
 export function logoMappingKey(item,scope){
  const tags=item?.tags||{};
@@ -106,15 +116,30 @@ export function parseLogoMappings(value){
  }
  return result;
 }
-export function setLogoMapping(data,item,scope,domain){
+// Optional display is only supplied by the interactive editor Picker (v2).
+// A legacy domain-only update preserves settings when the linked domain matches.
+export function setLogoMapping(data,item,scope,domain,display=null){
  if(!['brand','name','store'].includes(scope))throw Error('設定範囲が不正です');
  const key=logoMappingKey(item,scope);
  if(!key)throw Error('この店舗には設定できる識別情報がありません');
  if(domain!==null&&!validLogoDomain(domain))throw Error('ドメインが不正です');
  const next=parseLogoMappings(data);
+ let config=null;
+ if(display!==null){
+  if(!isPlain(display)||Object.keys(display).some(k=>!['horizontal','symbol'].includes(k)))
+   throw Error('ロゴ表示設定が不正です');
+  config={};
+  for(const type of ['horizontal','symbol']){
+   const value=displaySettings(display,type);
+   if(value)config[type]=value;
+  }
+ }
  if(scope==='store'){
   if(domain===null)delete next.stores[key];
-  else put(next.stores,key,{...(Object.hasOwn(next.stores,key)?next.stores[key]:{}),domain});
+  else{
+   const existing=Object.hasOwn(next.stores,key)?next.stores[key]:null;
+   put(next.stores,key,{...(existing?.domain===domain?existing:{}),domain,...(config??{})});
+  }
   return next;
  }
  const old=Object.hasOwn(next.logos,key)?next.logos[key]:null;
@@ -129,7 +154,7 @@ export function setLogoMapping(data,item,scope,domain){
   throw Error('同じ名前のbrand/nameに別のロゴは設定できません。店舗個別設定を使用してください：'+key);
  const match=scope==='brand'?['brand','name']:
   old?.match.includes('brand')?['brand','name']:['name'];
- put(next.logos,key,{...(old||{}),domain,match});
+ put(next.logos,key,{...(old?.domain===domain?old:{}),domain,match,...(config??{})});
  return next;
 }
 export function getLogoMapping(data,item,scope){
@@ -138,6 +163,24 @@ export function getLogoMapping(data,item,scope){
  if(scope==='store')return Object.hasOwn(data?.stores??{},key)?data.stores[key].domain:'';
  const entry=Object.hasOwn(data?.logos??{},key)?data.logos[key]:null;
  return entry?.match?.includes(scope)?entry.domain:'';
+}
+export function getLogoMappingDisplay(data,item,scope){
+ const key=logoMappingKey(item,scope);
+ if(!key)return {};
+ const entry=scope==='store'?data?.stores?.[key]:data?.logos?.[key];
+ if(!entry||(scope!=='store'&&!entry.match?.includes(scope)))return {};
+ return Object.fromEntries(['horizontal','symbol']
+  .filter(type=>entry[type])
+  .map(type=>[type,entry[type]]));
+}
+export function resolveLogoMappingEntry(data,item){
+ for(const scope of ['store','brand','name']){
+  const key=logoMappingKey(item,scope);
+  if(!key)continue;
+  const entry=scope==='store'?data?.stores?.[key]:data?.logos?.[key];
+  if(entry&&(scope==='store'||entry.match?.includes(scope)))return entry;
+ }
+ return null;
 }
 // O(1) key access per POI; no per-store traversal of the logo catalog.
 // Store override > exact brand > exact name only when brand is absent.
@@ -159,7 +202,7 @@ function encodeBase64Unicode(str){
  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return btoa(binary);
 }
-export async function saveLogoMapping(token,item,scope,domain){
+export async function saveLogoMapping(token,item,scope,domain,display=null){
  const key=logoMappingKey(item,scope);
  if(!key)throw Error('設定対象が不正です');
  if(domain!==null&&!validLogoDomain(domain))throw Error('ドメインが不正です');
@@ -175,7 +218,7 @@ export async function saveLogoMapping(token,item,scope,domain){
  if(typeof raw.content!=='string'||typeof raw.sha!=='string')throw Error('GitHubファイル形式が不正です');
  const bytes=Uint8Array.from(atob(raw.content.replace(/\s/g,'')),ch=>ch.charCodeAt(0));
  const data=parseLogoMappings(JSON.parse(new TextDecoder().decode(bytes)));
- const updated=setLogoMapping(data,item,scope,domain);
+ const updated=setLogoMapping(data,item,scope,domain,display);
  const response=await fetch(url,{method:'PUT',headers,body:JSON.stringify({
   message:'common: Update logo mapping ('+scope+' '+key+')',
   sha:raw.sha,branch:'main',content:encodeBase64Unicode(JSON.stringify(updated,null,2)+'\n')
