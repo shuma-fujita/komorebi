@@ -3,7 +3,7 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 import {registryLogoForId,loadRegistryLogoImage} from './logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
-import {reverseCommonsColors,prepareLogoDisplay} from './logo-color-reverse.js?v=logo-reversed-bool-v2-20261205';
+import {reverseCommonsColors,prepareRemoteLogoDisplay} from './logo-color-reverse.js?v=registry-svg-texture-v1-20261205';
 import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=logo-reversed-bool-v2-20261205';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
@@ -365,7 +365,7 @@ export function createMapFacadeTextureLayer(renderer){
    if(wikidataId)reportWikidataLogoStage(wikidataId,backend,'loading');
    resource.activated=true;
    const pending=wikidataId?loadWikidataLogo(wikidataId):loadRegistryLogoImage(registryId);
-   pending.then(remote=>{
+   pending.then(async remote=>{
     if(disposed){if(wikidataId)reportWikidataLogoStage(wikidataId,backend,'cancelled');return;}
     // Contain the remote logo in the existing sign rectangle, preserving aspect
     // without rebuilding the map or changing the shared facade wall selection.
@@ -417,10 +417,17 @@ export function createMapFacadeTextureLayer(renderer){
     // Explicit Registry display settings change only this sign texture.
     // Untouched P154, Registry and dedicated facades keep their original path.
     const styled=display&&(display.reversed===true||display.background!=='auto');
-    const prepared=styled?prepareLogoDisplay(remote,display):null;
+    const prepared=styled?await prepareRemoteLogoDisplay(remote,registryLogoForId(registryId).url,display,{transparentReplacement:'#FFFFFF'}):null;
+     if(disposed)return;
     const reverse=!prepared&&signOverride?.reversed?reverseCommonsColors(remote):null;
     const logoSource=prepared?.image??reverse?.image??remote;
-    ctx.drawImage(logoSource,sx,sy,sw,sh,fitted.x,fitted.y,fitted.width,fitted.height);
+    if(prepared?.vector){
+      // Use the full vector viewBox; original pixel crop coordinates do not
+      // necessarily match the decoded transformed SVG dimensions.
+      const vectorFit=fitFacadeLogoImage(width,height,logoSource.naturalWidth,logoSource.naturalHeight,actualAspect,padding);
+      if(!vectorFit)throw Error('Invalid vector logo aspect ratio');
+      ctx.drawImage(logoSource,vectorFit.x,vectorFit.y,vectorFit.width,vectorFit.height);
+     }else ctx.drawImage(logoSource,sx,sy,sw,sh,fitted.x,fitted.y,fitted.width,fitted.height);
     if(upload(canvas)){
      resource.commonsCornerColor=prepared?.background??signOverride?.background??reverse?.background??corners.color;
      if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
