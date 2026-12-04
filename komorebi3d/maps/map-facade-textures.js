@@ -3,30 +3,10 @@
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 import {registryLogoForId,loadRegistryLogoImage} from './logo-registry-source.js?v=logo-mapping-v2-20261204';
-import {reverseCommonsColors,reverseBottomCommonsColors} from './logo-color-reverse.js?v=commons-reverse-shared-20261204';
-import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=sign-config-20261201';
+import {reverseCommonsColors} from './logo-color-reverse.js?v=commons-reverse-shared-20261204';
+import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=special-sign-overrides-removed-20261204';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
-// File-specific Commons fixes; other logos bypass pixel cleanup entirely.
-const LOGO_FILE_CLEANUPS=Object.freeze({
- // Komeda's Coffee Shop logo.svg固有の白・薄ピンク系ノイズを透明化する
- "Komeda's Coffee Shop logo.svg":cleanupKomedaLogo
-});
-function cleanupKomedaLogo(image){
- const canvas=document.createElement('canvas');
- canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});
- if(!ctx)return image;
- ctx.drawImage(image,0,0);
- const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
- const data=pixels.data;
- for(let i=0;i<data.length;i+=4){
-  const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
-  if(a>0&&r>=220&&g>=145&&b>=105&&g>b&&g-b<=90)data[i+3]=0;
- }
- ctx.putImageData(pixels,0,0);
- return canvas;
-}
 const dynamicWikidataIds=new Map(),dynamicRegistryIds=new Map();
 export function registerWikidataFacade(id){
  if(!/^Q[1-9]\d*$/.test(id))throw Error('Invalid Wikidata logo id');
@@ -420,16 +400,10 @@ export function createMapFacadeTextureLayer(renderer){
     const h=geometryMatchesCommons?height*(1-2*padding):sh*scale;
     const signOverride=wikidataId?WIKIDATA_SIGN_OVERRIDES[wikidataId]:null;
     const reverse=signOverride?.reverse?reverseCommonsColors(remote):null;
-    const reverseBottom=signOverride?.['reverse-bottom']?reverseBottomCommonsColors(remote):null;
-    const cleanup=Object.hasOwn(LOGO_FILE_CLEANUPS,remote.commonsFilename)
-     ?LOGO_FILE_CLEANUPS[remote.commonsFilename]:null;
-    let logoSource=reverseBottom?.image??reverse?.image??remote;
-    if(cleanup){
-     try{logoSource=cleanup(remote);}catch(error){console.warn('Commons logo cleanup failed:',remote.commonsFilename,error);}
-    }
+    const logoSource=reverse?.image??remote;
     ctx.drawImage(logoSource,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
-     resource.commonsCornerColor=signOverride?.background??reverseBottom?.background??reverse?.background??corners.color;
+     resource.commonsCornerColor=signOverride?.background??reverse?.background??corners.color;
      if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
      if(wikidataId)reportWikidataLogoStage(wikidataId,backend,'success');

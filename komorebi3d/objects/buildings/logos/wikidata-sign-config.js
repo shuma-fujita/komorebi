@@ -10,8 +10,6 @@ export const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q1038929:{customFacade:q1038929}, // MINISTOP
  Q848773:{background:0xffdd4d}, // Matsuya
  Q11294597:{background:0x8e1439}, // Caffe Veloce
- Q11302679:{background:0x422212}, // Komeda Coffee
- Q2660418:{'reverse-bottom':true}, // SMBC
  Q4674469:{reverse:true}, // Acom
  Q244457:{reverse:true}, // Subway
  Q893011:{background:0xee7a00}, // Book Off
