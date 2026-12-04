@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {reverseCommonsColors,reverseBottomCommonsColors} from '../komorebi3d/maps/logo-color-reverse.js';
+import {reverseCommonsColors} from '../komorebi3d/maps/logo-color-reverse.js';
 
 function sample(width,height,paint){
  const pixels=new Uint8ClampedArray(width*height*4);
@@ -41,7 +41,4 @@ assert.equal(twoTone.result.background,0x008838);
 assert.deepEqual(rgb(twoTone.pixels,24,14,5),[255,255,255]);
 assert.deepEqual(rgb(twoTone.pixels,24,5,5),yellow.slice(0,3));
 assert.deepEqual(rgb(twoTone.pixels,24,0,0),green.slice(0,3));
-// No transparent divider: reverse-bottom must not invent a split.
-const solid=sample(24,24,()=>blue);
-assert.equal(apply(reverseBottomCommonsColors,solid).result,null);
-console.log('Shared P154 reverse/full and reverse-bottom guard: PASS');
+console.log('Shared P154 normal reverse pixel rules: PASS');

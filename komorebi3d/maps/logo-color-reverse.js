@@ -1,51 +1,5 @@
-// Single source of truth for P154/Commons logo reverse and optional Logo Registry previews.
-// Keep the pixel algorithms unchanged; this module uses Canvas only when called.
-// Reverse only the lettering below the transparent gap; retain the upper logo.
-export function reverseBottomCommonsColors(image){
- const w=image.naturalWidth,h=image.naturalHeight;
- const source=document.createElement('canvas');source.width=w;source.height=h;
- const sc=source.getContext('2d',{willReadFrequently:true});if(!sc)return null;
- sc.drawImage(image,0,0);const pixels=sc.getImageData(0,0,w,h).data;
- const groups=new Map();
- for(let y=Math.floor(h*.08);y<Math.floor(h*.42);y+=2)
-  for(let x=Math.floor(w*.08);x<Math.floor(w*.92);x+=2){
-   const i=(y*w+x)*4;if(pixels[i+3]<240)continue;
-   const key=((pixels[i]>>4)<<8)|((pixels[i+1]>>4)<<4)|(pixels[i+2]>>4);
-   const g=groups.get(key)||{n:0,r:0,g:0,b:0};
-   g.n++;g.r+=pixels[i];g.g+=pixels[i+1];g.b+=pixels[i+2];groups.set(key,g);
-  }
- const top=[...groups.values()].sort((a,b)=>b.n-a.n)[0];
- if(!top||top.n<20)return null;
- const color=[top.r,top.g,top.b].map(v=>Math.round(v/top.n));
- const background=(color[0]<<16)|(color[1]<<8)|color[2];
- const rowCounts=new Array(h).fill(0);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pixels[(y*w+x)*4+3]>80)rowCounts[y]++;
- const threshold=Math.max(2,w*.015);
- const active=rowCounts.map((n,y)=>n>threshold?y:-1).filter(y=>y>=0);
- if(!active.length)return null;
- let split=-1,longest=0,run=0,start=0;
- for(let y=active[0];y<=active[active.length-1];y++){
-  if(rowCounts[y]<=threshold){if(!run)start=y;run++;}
-  else{if(run>longest){longest=run;split=start+Math.floor(run/2);}run=0;}
- }
- if(longest<Math.max(3,h*.015)||split<0||split>h*.85)return null;
- const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
- const ctx=canvas.getContext('2d');if(!ctx)return null;
- const cssColor='#'+background.toString(16).padStart(6,'0');
- ctx.fillStyle=cssColor;ctx.fillRect(0,0,w,h);
- ctx.drawImage(image,0,0);
- const lower=sc.getImageData(0,0,w,h);
- for(let y=split+1;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4;if(lower.data[i+3]===0)continue;
-  lower.data[i]=255;lower.data[i+1]=255;lower.data[i+2]=255;
- }
- const lettering=document.createElement('canvas');lettering.width=w;lettering.height=h;
- const lc=lettering.getContext('2d');if(!lc)return null;
- lc.putImageData(lower,0,0);
- ctx.fillStyle=cssColor;ctx.fillRect(0,split+1,w,h-split-1);
- ctx.drawImage(lettering,0,0);
- return {image:canvas,background};
-}
+// Single source of truth for P154/Commons normal reverse and optional Logo Registry previews.
+// Keep the normal reverse pixel algorithm unchanged; this module uses Canvas only when called.
 // Swap the dominant lettering and background colors while preserving accents.
 export function reverseCommonsColors(image){
  const w=image.naturalWidth,h=image.naturalHeight;

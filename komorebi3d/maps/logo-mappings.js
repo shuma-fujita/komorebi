@@ -46,7 +46,7 @@ function displaySettings(record,type){
   output.background=input.background;
  }
  if(Object.hasOwn(input,'reverse')){
-  if(!['none','full','bottom'].includes(input.reverse))throw Error('ロゴreverse設定が不正です');
+  if(!['none','full'].includes(input.reverse))throw Error('ロゴreverse設定が不正です');
   output.reverse=input.reverse;
  }
  return output;

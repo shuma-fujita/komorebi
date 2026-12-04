@@ -56,12 +56,16 @@ assert.deepEqual(parseLogoMappings({version:1,brands:{鳥貴族:'torikizoku.co.j
  names:{鳥貴族:'torikizoku.co.jp'},stores:{}}).logos['鳥貴族'],common.logos['鳥貴族']);
 const futureStyle=parseLogoMappings({version:2,logos:{鳥貴族:{
  domain:'torikizoku.co.jp',match:['brand','name'],
- horizontal:{background:'#FFFFFF',reverse:'none'},symbol:{reverse:'bottom'}}},
+ horizontal:{background:'#FFFFFF',reverse:'none'},symbol:{reverse:'full'}}},
  stores:{'node/99':{domain:'other.example',horizontal:{background:'auto'}}}});
 assert.deepEqual(setLogoMapping(futureStyle,brand,'brand','new.example').logos['鳥貴族'].horizontal,
  {background:'#FFFFFF',reverse:'none'},'editing a mapping retains future display settings');
 assert.equal(setLogoMapping(futureStyle,brand,'store','another.example').stores['node/100'].domain,'another.example');
 assert.equal(parseLogoMappings(futureStyle).stores['node/99'].horizontal.background,'auto');
+assert.equal(parseLogoMappings(futureStyle).logos['鳥貴族'].symbol.reverse,'full');
+assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{
+ domain:'torikizoku.co.jp',match:['brand'],symbol:{reverse:'bottom'}}},stores:{}}),
+ /ロゴreverse設定が不正です/,'retired Reverse Bottom must fail explicitly, not be silently changed');
 assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{domain:'torikizoku.co.jp',match:['name','name']}},stores:{}}));
 assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{domain:'torikizoku.co.jp',match:['wildcard']}},stores:{}}));
 assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{domain:'torikizoku.co.jp',match:['brand'],horizontal:{background:'red'}}},stores:{}}));
