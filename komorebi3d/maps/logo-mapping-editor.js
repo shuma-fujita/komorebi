@@ -91,6 +91,8 @@ export function attachLogoMappingEditor(form,item){
   const url=new URL(LOGO_PICKER_URL);
   url.searchParams.set('view','picker');
   url.searchParams.set('editor','1');
+  // Keep Safari's sandboxed iframe HTML in step with updated CORS-safe assets.
+  url.searchParams.set('v','20261205-editor-picker-cors-v10');
   // Prefill only the currently linked Registry logo; a new logo starts clean.
   if(draft&&draftDisplay&&Object.keys(draftDisplay).length){
    url.searchParams.set('linked',draft);
