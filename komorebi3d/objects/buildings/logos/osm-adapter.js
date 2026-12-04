@@ -76,11 +76,12 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
    return paintImageFacade(quad,mesh,polygon,{
     ...options,texture:registerWikidataFacade(id),backgroundColor:0xffffff,...custom});
   }
- })),...registryEntries].filter(entry=>!remoteOnlyId||
-  remoteOnlyId.startsWith('registry:')
-   ?(!remoteOnlyId||remoteOnlyId.startsWith('registry:')&&
-     Boolean(entry.registryDomain)&&remoteOnlyId.startsWith('registry:'+entry.registryDomain+':'))
-   :entry.brand.id==='wikidata:'+remoteOnlyId);
+ })),...registryEntries].filter(entry=>{
+  if(!remoteOnlyId)return true;
+  if(remoteOnlyId.startsWith('registry:'))
+   return Boolean(entry.registryDomain)&&remoteOnlyId.startsWith('registry:'+entry.registryDomain+':');
+  return entry.brand.id==='wikidata:'+remoteOnlyId;
+ });
  for(const {brand,paint,stores:entryStores=stores} of entries){
   // Keep the same occupied-floor policy for Commons and Registry candidates.
   // Registry suppresses the P154 sign only for tenants linked to its domain.
