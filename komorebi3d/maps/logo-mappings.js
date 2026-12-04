@@ -138,7 +138,7 @@ export function setLogoMapping(data,item,scope,domain,display=null){
   if(domain===null)delete next.stores[key];
   else{
    const existing=Object.hasOwn(next.stores,key)?next.stores[key]:null;
-   put(next.stores,key,{...(existing?.domain===domain?existing:{}),domain,...(config??{})});
+   put(next.stores,key,{...(existing||{}),domain,...(config??{})});
   }
   return next;
  }
@@ -154,7 +154,7 @@ export function setLogoMapping(data,item,scope,domain,display=null){
   throw Error('同じ名前のbrand/nameに別のロゴは設定できません。店舗個別設定を使用してください：'+key);
  const match=scope==='brand'?['brand','name']:
   old?.match.includes('brand')?['brand','name']:['name'];
- put(next.logos,key,{...(old?.domain===domain?old:{}),domain,match,...(config??{})});
+ put(next.logos,key,{...(old||{}),domain,match,...(config??{})});
  return next;
 }
 export function getLogoMapping(data,item,scope){
