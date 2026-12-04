@@ -1,4 +1,4 @@
-import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,loadPublicLogoMappings,saveLogoMapping} from './logo-mappings.js?v=logo-picker-mapping-20261203';
+import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,loadPublicLogoMappings,saveLogoMapping} from './logo-mappings.js?v=logo-mapping-v2-20261204';
 
 // Optional editor panel; neither the game loop nor OSM tag updates wait for it.
 export function attachLogoMappingEditor(form,item){
@@ -8,7 +8,7 @@ export function attachLogoMappingEditor(form,item){
  const title=document.createElement('h4');title.textContent='◇ ロゴ設定（Komorebi共通）';
  title.style.cssText='margin:0 0 5px;font-size:15px';
  const description=document.createElement('p');
- description.textContent='OSMタグとは別に管理。紐付けは全ユーザー共通です。3D描画への反映は次の開発工程で対応します。';
+ description.textContent='OSMタグとは別に管理。brand/name共通・店舗個別の設定はKomorebi GitHubに保存され、3D描画に使われます。';
  description.style.cssText='font-size:12px;color:#c4e2d4;margin:4px 0 8px';
  const scopeRow=document.createElement('label');scopeRow.textContent='設定範囲';
  scopeRow.style.cssText='display:block;font-size:13px';
@@ -106,7 +106,7 @@ export function attachLogoMappingEditor(form,item){
    const updated=await saveLogoMapping(token.value,item,scope.value,value);
    if(disposed)return;
    mapping=updated;draft=value||'';
-   status.textContent='保存成功。GitHub Pages反映後、他のユーザーにも同じ設定が配信されます。3Dロゴ表示はまだ未接続です。';
+   status.textContent='保存成功。GitHub Pages反映後、他のユーザーの3Dロゴ表示にも適用されます。';
   }catch(e){if(!disposed)status.textContent='保存失敗：'+displayError(e)}
   finally{token.value='';busy=false;if(!disposed)show()}
  };

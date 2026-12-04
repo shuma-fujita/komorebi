@@ -1,5 +1,5 @@
 // Optional external logo catalog. No dependency on the external application's JavaScript.
-import {loadPublicLogoMappings,resolveLogoMapping,validLogoDomain} from './logo-mappings.js?v=logo-name-fallback-20261203';
+import {loadPublicLogoMappings,resolveLogoMapping,validLogoDomain} from './logo-mappings.js?v=logo-mapping-v2-20261204';
 const BASE='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const VALID_FILE=/^(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp|jpg|jpeg|avif)$/;
 const VALID_EXT=/^(?:svg|png|webp|jpg|jpeg|avif)$/;
@@ -41,7 +41,7 @@ function publishRegistryEntry(domain,entries){
   }
  }
 }
-const domainList=data=>new Set(Object.values(data.brands).concat(Object.values(data.names),Object.values(data.stores)));
+const domainList=data=>new Set([...Object.values(data.logos),...Object.values(data.stores)].map(entry=>entry.domain));
 async function readRegistryIndex(){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),6000);

@@ -6,7 +6,7 @@ import {matchLogoFootprints} from './matching.js?v=logos-unified-name-v2-2026112
 import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
 import {paintImageFacade} from './facade.js?v=solid-fascia-panels-20261204';
 import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=registry-stream-tree-20261204';
-import {resolveMappedLogoDomain,registryLogoChoice} from '../../../maps/logo-registry-source.js?v=logo-registry-stream-20261204';
+import {resolveMappedLogoDomain,registryLogoChoice} from '../../../maps/logo-registry-source.js?v=logo-mapping-v2-20261204';
 import {imageFacadeMode} from '../brand-facade.js?v=solid-fascia-panels-20261204';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()

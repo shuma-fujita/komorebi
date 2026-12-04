@@ -22,7 +22,7 @@ const osmTestOAuthReturn=finishOsmTestLogin();
 const osmProductionOAuthReturn=finishOsmProductionLogin();
 import {pickFocusedBuilding,pickBuildingAtScreen} from './map-focus.js?v=tap-unlimited-20261119';
 import {shopsInFocusedBuilding} from './map-occupants.js?v=shared-outside-1m-20261119';
-import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=logo-picker-mapping-20261203';
+import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=logo-mapping-v2-20261204';
 
 export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null}={}){
  const layer=document.createElement('div');

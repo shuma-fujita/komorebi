@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-registry-stream-20261204';
+import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-mapping-v2-20261204';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js';
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from '../komorebi3d/maps/remote-logo-queue.js';
@@ -8,8 +8,12 @@ import {buildMap} from '../komorebi3d/maps/map-builder.js';
 import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js';
 import {tileCenterWgs84} from '../komorebi3d/maps/tile-grid.js';
 
-const mappings={version:1,brands:{鳥貴族:'torikizoku.co.jp',別ブランド:'other.example',AVIF確認:'avif.example'},
- names:{'鳥貴族 松戸店':'torikizoku.co.jp'},stores:{'node/99':'other.example'}};
+const mappings={version:2,logos:{
+ 鳥貴族:{domain:'torikizoku.co.jp',match:['brand','name']},
+ 別ブランド:{domain:'other.example',match:['brand','name']},
+ AVIF確認:{domain:'avif.example',match:['brand','name']},
+ '鳥貴族 松戸店':{domain:'torikizoku.co.jp',match:['name']}
+},stores:{'node/99':{domain:'other.example'}}};
 const metadata={
  'torikizoku.co.jp':{id:'torikizoku',domain:'torikizoku.co.jp',logos:{horizontal:{ext:'svg',width:180,height:90}}},
  'other.example':{id:'other',domain:'other.example',folder:'other.example',logos:[

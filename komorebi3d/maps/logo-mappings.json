@@ -1,19 +1,74 @@
 {
-  "version": 1,
-  "brands": {
-    "鳥貴族": "torikizoku.co.jp",
-    "タリーズコーヒー": "tullys.co.jp"
-  },
-  "names": {
-    "ミライザカ": "miraizaka.com",
-    "保険の窓口": "hokennomadoguchi.com",
-    "金太郎": "kin-v.jp",
-    "しちりん": "shichirin.com",
-    "焼肉トラジ": "ebisu-toraji.com",
-    "Goo-it": "gooit.jp",
-    "やきとりセンター": "yakitori-center.jp",
-    "Rizap": "rizap.jp",
-    "ハウスパートナー": "h-partner.com"
+  "version": 2,
+  "logos": {
+    "鳥貴族": {
+      "domain": "torikizoku.co.jp",
+      "match": [
+        "brand",
+        "name"
+      ]
+    },
+    "タリーズコーヒー": {
+      "domain": "tullys.co.jp",
+      "match": [
+        "brand",
+        "name"
+      ]
+    },
+    "ミライザカ": {
+      "domain": "miraizaka.com",
+      "match": [
+        "name"
+      ]
+    },
+    "保険の窓口": {
+      "domain": "hokennomadoguchi.com",
+      "match": [
+        "name"
+      ]
+    },
+    "金太郎": {
+      "domain": "kin-v.jp",
+      "match": [
+        "name"
+      ]
+    },
+    "しちりん": {
+      "domain": "shichirin.com",
+      "match": [
+        "name"
+      ]
+    },
+    "焼肉トラジ": {
+      "domain": "ebisu-toraji.com",
+      "match": [
+        "name"
+      ]
+    },
+    "Goo-it": {
+      "domain": "gooit.jp",
+      "match": [
+        "name"
+      ]
+    },
+    "やきとりセンター": {
+      "domain": "yakitori-center.jp",
+      "match": [
+        "name"
+      ]
+    },
+    "Rizap": {
+      "domain": "rizap.jp",
+      "match": [
+        "name"
+      ]
+    },
+    "ハウスパートナー": {
+      "domain": "h-partner.com",
+      "match": [
+        "name"
+      ]
+    }
   },
   "stores": {}
 }

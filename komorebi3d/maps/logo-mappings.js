@@ -1,5 +1,5 @@
 // Public mapping data belongs to Komorebi. No Devkit JS or storage dependency.
-const EMPTY=()=>({version:1,brands:{},names:{},stores:{}});
+const EMPTY=()=>({version:2,logos:{},stores:{}});
 const DOMAIN=/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const REPO_API='https://api.github.com/repos/shuma-fujita/komorebi';
 const FILE='komorebi3d/maps/logo-mappings.json';
@@ -29,45 +29,122 @@ export function logoMappingKey(item,scope){
 export function logoMappingScope(item){
  return logoMappingKey(item,'brand')?'brand':logoMappingKey(item,'name')?'name':'store';
 }
-const RECORDS=['brands','names','stores'];
 const isPlain=value=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
+const safeKey=key=>typeof key==='string'&&Boolean(key.trim())&&
+ !['__proto__','prototype','constructor'].includes(key);
+const put=(map,key,value)=>Object.defineProperty(map,key,{value,enumerable:true,writable:true,configurable:true});
+const MODES=['brand','name'];
+function displaySettings(record,type){
+ if(!Object.hasOwn(record,type))return null;
+ const input=record[type];
+ if(!isPlain(input)||Object.keys(input).some(k=>!['background','reverse'].includes(k)))
+  throw Error('ロゴの表示設定が不正です');
+ const output={};
+ if(Object.hasOwn(input,'background')){
+  if(input.background!=='auto'&&!(typeof input.background==='string'&&/^#[0-9a-fA-F]{6}$/.test(input.background)))
+   throw Error('ロゴ背景色が不正です');
+  output.background=input.background;
+ }
+ if(Object.hasOwn(input,'reverse')){
+  if(!['none','full','bottom'].includes(input.reverse))throw Error('ロゴreverse設定が不正です');
+  output.reverse=input.reverse;
+ }
+ return output;
+}
+function entryFrom(value,store=false){
+ if(!isPlain(value)||!validLogoDomain(value.domain))throw Error('ロゴ設定JSONのドメインが不正です');
+ const allowed=store?['domain','horizontal','symbol']:['domain','match','horizontal','symbol'];
+ if(Object.keys(value).some(k=>!allowed.includes(k)))throw Error('ロゴ設定JSONに未知の項目があります');
+ const entry={domain:value.domain};
+ if(!store){
+  if(!Array.isArray(value.match)||!value.match.length||
+     new Set(value.match).size!==value.match.length||
+     value.match.some(kind=>!MODES.includes(kind)))
+   throw Error('ロゴ設定JSONのmatchが不正です');
+  entry.match=MODES.filter(kind=>value.match.includes(kind));
+ }
+ for(const type of ['horizontal','symbol']){
+  const config=displaySettings(value,type);
+  if(config)entry[type]=config;
+ }
+ return entry;
+}
+// Read legacy v1 without dropping mappings, but always return canonical v2.
+// In v1 a brand mapping also matched brand-less POIs with the same name.
 export function parseLogoMappings(value){
- if(!isPlain(value)||value.version!==1)throw Error('ロゴ設定JSONのversionが不正です');
+ if(!isPlain(value)||![1,2].includes(value.version))
+  throw Error('ロゴ設定JSONのversionが不正です');
  const result=EMPTY();
- for(const key of RECORDS){
-  if(!isPlain(value[key]))throw Error('ロゴ設定JSONの'+key+'が不正です');
-  for(const [id,domain] of Object.entries(value[key])){
-   if(!id||id==='__proto__'||id==='constructor'||id==='prototype'||!validLogoDomain(domain))
-    throw Error('ロゴ設定JSONに不正な紐付けがあります');
-   Object.defineProperty(result[key],id,{value:domain,writable:true,configurable:true,enumerable:true});
+ if(value.version===2){
+  if(!isPlain(value.logos)||!isPlain(value.stores))throw Error('ロゴ設定JSONの構造が不正です');
+  for(const [key,record] of Object.entries(value.logos)){
+   if(!safeKey(key))throw Error('ロゴ設定JSONの登録名が不正です');
+   put(result.logos,key,entryFrom(record));
+  }
+  for(const [key,record] of Object.entries(value.stores)){
+   if(!/^(node|way|relation)\/[1-9]\d*$/.test(key))throw Error('ロゴ設定JSONのOSM IDが不正です');
+   put(result.stores,key,entryFrom(record,true));
+  }
+  return result;
+ }
+ for(const part of ['brands','names','stores']){
+  if(!isPlain(value[part]))throw Error('旧ロゴ設定JSONの'+part+'が不正です');
+  for(const [key,domain] of Object.entries(value[part])){
+   if(!safeKey(key)||!validLogoDomain(domain))throw Error('旧ロゴ設定JSONに不正な紐付けがあります');
+   if(part==='stores'){
+    if(!/^(node|way|relation)\/[1-9]\d*$/.test(key))throw Error('旧ロゴ設定JSONのOSM IDが不正です');
+    put(result.stores,key,{domain});continue;
+   }
+   const old=Object.hasOwn(result.logos,key)?result.logos[key]:null;
+   if(old){
+    if(old.domain!==domain)throw Error('旧JSONに同じ名前の異なるbrand/name紐付けがあります。手動確認が必要です：'+key);
+    old.match=MODES.filter(kind=>kind==='name'||old.match.includes(kind));
+   }else{
+    put(result.logos,key,{domain,match:part==='brands'?['brand','name']:['name']});
+   }
   }
  }
  return result;
 }
 export function setLogoMapping(data,item,scope,domain){
+ if(!['brand','name','store'].includes(scope))throw Error('設定範囲が不正です');
  const key=logoMappingKey(item,scope);
  if(!key)throw Error('この店舗には設定できる識別情報がありません');
  if(domain!==null&&!validLogoDomain(domain))throw Error('ドメインが不正です');
  const next=parseLogoMappings(data);
- const collection=scope==='brand'?'brands':scope==='name'?'names':'stores';
- if(domain===null)delete next[collection][key];else Object.defineProperty(next[collection],key,{value:domain,writable:true,configurable:true,enumerable:true});
+ if(scope==='store'){
+  if(domain===null)delete next.stores[key];
+  else put(next.stores,key,{...(Object.hasOwn(next.stores,key)?next.stores[key]:{}),domain});
+  return next;
+ }
+ const old=Object.hasOwn(next.logos,key)?next.logos[key]:null;
+ if(domain===null){
+  if(scope==='brand'||!old?.match.includes('brand'))delete next.logos[key];
+  else put(next.logos,key,{...old,match:old.match.filter(kind=>kind!=='name')});
+  return next;
+ }
+ if(old&&old.domain!==domain&&
+    (scope==='name'&&old.match.includes('brand')||
+     scope==='brand'&&!old.match.includes('brand')))
+  throw Error('同じ名前のbrand/nameに別のロゴは設定できません。店舗個別設定を使用してください：'+key);
+ const match=scope==='brand'?['brand','name']:
+  old?.match.includes('brand')?['brand','name']:['name'];
+ put(next.logos,key,{...(old||{}),domain,match});
  return next;
 }
 export function getLogoMapping(data,item,scope){
  const key=logoMappingKey(item,scope);
- const collection=scope==='brand'?'brands':scope==='name'?'names':'stores';
- return key?data?.[collection]?.[key]||'': '';
+ if(!key)return '';
+ if(scope==='store')return Object.hasOwn(data?.stores??{},key)?data.stores[key].domain:'';
+ const entry=Object.hasOwn(data?.logos??{},key)?data.logos[key]:null;
+ return entry?.match?.includes(scope)?entry.domain:'';
 }
-// Resolve the effective rendering scope without mutating explicit GitHub mappings.
- // Store override > explicit brand > explicit name > brand entry matched by name
- // only when OSM brand is absent. All keys must match exactly.
+// O(1) key access per POI; no per-store traversal of the logo catalog.
+// Store override > exact brand > exact name only when brand is absent.
 export function resolveLogoMapping(data,item){
- const direct=getLogoMapping(data,item,'store')||
+ return getLogoMapping(data,item,'store')||
   getLogoMapping(data,item,'brand')||
   getLogoMapping(data,item,'name');
- if(direct)return direct;
- const name=logoMappingKey(item,'name');
- return name&&Object.hasOwn(data?.brands??{},name)?data.brands[name]:'';
 }
 export async function loadPublicLogoMappings(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
