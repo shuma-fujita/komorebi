@@ -43,7 +43,15 @@
       "domain": "ebisu-toraji.com",
       "match": [
         "name"
-      ]
+      ],
+      "horizontal": {
+        "background": "#252525",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     },
     "Goo-it": {
       "domain": "gooit.jp",
