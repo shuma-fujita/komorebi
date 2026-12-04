@@ -92,7 +92,7 @@ export function attachLogoMappingEditor(form,item){
   url.searchParams.set('view','picker');
   url.searchParams.set('editor','1');
   // Keep Safari's sandboxed iframe HTML in step with updated CORS-safe assets.
-  url.searchParams.set('v','20261205-reversed-bool-v12');
+  url.searchParams.set('v','20261205-svg-vector-preview-v5-save-v2');
   // Prefill only the currently linked Registry logo; a new logo starts clean.
   if(draft&&draftDisplay&&Object.keys(draftDisplay).length){
    url.searchParams.set('linked',draft);
@@ -107,9 +107,13 @@ export function attachLogoMappingEditor(form,item){
  dismiss.onclick=()=>{frameWrap.hidden=true;iframe.removeAttribute('src')};
  clear.onclick=()=>{draft='';draftDisplay=null;status.textContent='選択を解除しました。GitHubへ反映するには保存してください。';show()};
  const onMessage=event=>{
-  if(disposed||frameWrap.hidden||event.source!==iframe.contentWindow||event.origin!=='null'||!validLogoSelection(event.data))return;
+  if(disposed||frameWrap.hidden||event.source!==iframe.contentWindow||event.origin!=='null' )return;
+  if(event.data?.type!=='logo-selected')return;
+  if(event.data.version!==2||!validLogoSelection(event.data)||!['horizontal','symbol'].every(type=>typeof event.data.logos[type].reversed==='boolean'&&typeof event.data.logos[type].background==='string')){
+   status.textContent='色設定を含む選択通知が必要です。検索画面を開き直してください。';return;
+  }
   draft=event.data.domain;
-  draftDisplay=event.data.version===2?event.data.logos:null;
+  draftDisplay=event.data.logos;
   show();
   frameWrap.hidden=true;iframe.removeAttribute('src');
   status.textContent='ロゴを選択しました。確認後にGitHubへ保存してください。';
@@ -118,13 +122,15 @@ export function attachLogoMappingEditor(form,item){
  save.onclick=async()=>{
   const value=draft||null;
   if(busy)return;
+  if(value&&(!draftDisplay||!['horizontal','symbol'].every(type=>typeof draftDisplay[type]?.reversed==='boolean'&&typeof draftDisplay[type]?.background==='string'))){status.textContent='ロゴを選び直してReverse・背景色設定を取得してください。';return;}
   if(!confirm('Komorebi GitHub mainの「'+scope.options[scope.selectedIndex].textContent+'」を'+(value?'「'+value+'」に設定':'解除')+'しますか？'))return;
   busy=true;show();status.textContent='GitHubへ保存しています…';
   try{
    const updated=await saveLogoMapping(token.value,item,scope.value,value,draftDisplay);
    if(disposed)return;
    mapping=updated;draft=value||'';
-   status.textContent='保存成功。GitHub Pages反映後、他のユーザーの3Dロゴ表示にも適用されます。';
+   draftDisplay=getLogoMappingDisplay(updated,item,scope.value);
+   status.textContent='GitHub設定確認完了（変更がある場合のみコミット）。保存済み設定：'+JSON.stringify(draftDisplay);
   }catch(e){if(!disposed)status.textContent='保存失敗：'+displayError(e)}
   finally{token.value='';busy=false;if(!disposed)show()}
  };
