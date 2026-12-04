@@ -130,12 +130,12 @@ try{
  }
  // A stalled P154 lookup for a different tenant must never block a ready Registry logo.
  const candidates=['Q259340','registry:hokennomadoguchi.com:horizontal','Q6109053'];
- const requested=[];
+ const checkedIds=[];
  const availability=partitionRemoteLogoCandidates(candidates,id=>{
-  requested.push(id);
+  checkedIds.push(id);
   return id==='registry:hokennomadoguchi.com:horizontal';
  });
- assert.deepEqual(requested,candidates,'every candidate checked even if earlier ones are pending');
+ assert.deepEqual(checkedIds,candidates,'every candidate checked even if earlier ones are pending');
  assert.deepEqual(availability.ready,['registry:hokennomadoguchi.com:horizontal']);
  assert.deepEqual(availability.waiting,['Q259340','Q6109053']);
  assert.deepEqual(partitionRemoteLogoCandidates(availability.waiting,id=>id==='Q259340'),{
