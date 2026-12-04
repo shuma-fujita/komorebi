@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-metadata-v3-20261204';
+import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-registry-stream-20261204';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
@@ -21,17 +21,40 @@ const brands=Object.entries(metadata).map(([domain,row])=>({id:row.id,brand:doma
  .concat([{id:'bad',brand:'bad',domain:'bad.example'}]);
 const previousFetch=globalThis.fetch;
 let requests=0;
-const requested=[];
+const requested=[],published=[];
+let releaseSlowMetadata;
+const slowMetadata=new Promise(resolve=>{releaseSlowMetadata=resolve;});
+let firstResolve,allResolve;
+const firstPublished=new Promise(resolve=>{firstResolve=resolve;});
+const allPublished=new Promise(resolve=>{allResolve=resolve;});
+const unsubscribe=subscribeLogoRegistryEntries(domain=>{
+ published.push(domain);
+ if(domain==='torikizoku.co.jp')firstResolve();
+ if(published.length===3)allResolve();
+});
 globalThis.fetch=async url=>{
  requests++;requested.push(String(url));
+ const domain=String(url).split('/logos/')[1]?.split('/metadata.json')[0];
  const value=String(url).includes('logo-mappings.json')?mappings:
-  String(url).includes('index.json')?{version:2,brands}:
-  metadata[(/\/logos\/([^/]+)\/metadata\.json/.exec(String(url))||[])[1]];
- return {ok:!!value,status:value?200:404,json:async()=>value};
+  String(url).includes('index.json')?{version:2,brands}:metadata[domain];
+ return {ok:!!value,status:value?200:404,json:async()=>{
+  if(domain==='other.example')await slowMetadata;
+  return value;
+ }};
 };
 try{
  const catalog=await loadLogoRegistryCatalog();
  assert.ok(catalog);
+ await firstPublished;
+ assert.equal(getLogoRegistryCatalog(),catalog,'catalog is available before the slowest metadata');
+ assert.equal(resolveMappedLogoDomain({brand:'鳥貴族'},{type:'node',id:1}),'torikizoku.co.jp',
+  'first store is usable independently of a pending metadata response');
+ assert.equal(resolveMappedLogoDomain({brand:'別ブランド'},{type:'node',id:1}),null,
+  'pending domain must remain unavailable');
+ assert.equal(published.includes('other.example'),false,'other store must not publish early');
+ releaseSlowMetadata();
+ await allPublished;
+ assert.equal(new Set(published).size,3,'each usable domain is published once');
  assert.equal(requests,5,'mapping, index and three mapped metadata files, no per-store requests');
  assert.equal(requested.filter(url=>url.endsWith('/metadata.json')).length,3);
  assert.equal(resolveMappedLogoDomain({brand:'鳥貴族'}, {type:'node',id:1}),'torikizoku.co.jp');
@@ -157,4 +180,4 @@ try{
  assert.deepEqual(partitionRemoteLogoCandidates(availability.waiting,()=>false).ready,[],
   'unfinished remote candidates must not generate a sign');
  console.log('Optional logo catalog, priority, level variants, independent readiness and late multi-logo swaps: PASS');
-}finally{globalThis.fetch=previousFetch;}
+}finally{releaseSlowMetadata();unsubscribe();globalThis.fetch=previousFetch;}

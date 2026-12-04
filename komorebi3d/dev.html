@@ -786,7 +786,7 @@ import {recordConfirmedOsmTagChanges} from "./maps/osm-pending-changes.js?v=auto
 import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=tenant-logo-overlays-20261204";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=auto-release-20261126";
 import {createMapBuildSteps,collectLateLogoCandidates} from "./maps/map-builder.js?v=logo-metadata-v3-20261204";
-import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError} from "./maps/logo-registry-source.js?v=logo-metadata-v3-20261204";
+import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscribeLogoRegistryEntries} from "./maps/logo-registry-source.js?v=logo-registry-stream-20261204";
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates} from "./maps/remote-logo-queue.js?v=logo-independent-ready-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
 import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=logo-metadata-v3-20261204";
@@ -1941,30 +1941,22 @@ window.addEventListener('komorebi:wikidata-logo',event=>{
 // Registry metadata is an optional background resource. If it arrives after
 // building streaming started, register only the affected buildings for the
 // already-existing one-building async swap; do not reload the full map.
-function enqueueLateRegistryCandidates(world){
- if(!world?.ready||world.registryCatalogReadyAtStart||world.lateRegistryQueued||!getLogoRegistryCatalog())return;
- world.lateRegistryQueued=true;
+function enqueueLateRegistryCandidates(world,domain=null){
+ if(!world?.ready||!getLogoRegistryCatalog())return;
+ if(domain&&!getLogoRegistryCatalog().records.has(domain))return;
  try{
   const candidates=collectLateLogoCandidates(world.sourceMap,world.mapFeatures,1000);
   for(const candidate of candidates){
+   // Late registry metadata must not requeue an unrelated Wiki candidate.
+   const ids=candidate.ids.filter(id=>id.startsWith('registry:')&&
+    (!domain||id.startsWith('registry:'+domain+':')));
+   if(!ids.length)continue;
    const key=candidate.osmKey;
-   if(!world.buildingSlices.has(key)&&![...world.liveMeshes.keys()].some(id=>id===key||id.startsWith(key+'|logo:')))continue;
+   if(!world.buildingSlices.has(key)&&![...world.liveMeshes.keys()].some(
+    id=>id===key||id.startsWith(key+'|logo:')))continue;
    const ready=world.genericReady.get(key)||new Set();
    const current=new Set(world.genericPending.get(key)||[]);
-   const fallbacks={...(world.genericFallbacks.get(key)||{}),...candidate.fallbacks};
-   world.genericFallbacks.set(key,fallbacks);
-   for(const id of candidate.ids){
-    if(ready.has(id))continue;
-    if(id.startsWith('registry:')){
-     if(!registryImageError(id))current.add(id);
-    }else if(!asyncLogoFailed.has(id))current.add(id);
-   }
-   // If the Wikimedia attempt ended before the registry arrived, retry only
-   // the corresponding registered alternative. Never retry the failed QID.
-   for(const [qid,alternatives] of Object.entries(fallbacks)){
-    if(ready.has(qid)||current.has(qid)||!asyncLogoFailed.has(qid))continue;
-    for(const id of alternatives)if(!registryImageError(id))current.add(id);
-   }
+   for(const id of ids)if(!ready.has(id)&&!registryImageError(id))current.add(id);
    if(!current.size)continue;
    world.genericPending.set(key,[...current]);
    world.genericLogoPriority.centers.set(key,{x:candidate.centerX,z:candidate.centerZ});
@@ -1972,6 +1964,12 @@ function enqueueLateRegistryCandidates(world){
   }
  }catch(error){console.warn('Optional logo catalog candidate update failed:',error)}
 }
+// Each successful domain independently feeds its building candidates.
+// Entries published while a map is building are reconciled at map.ready.
+subscribeLogoRegistryEntries(domain=>{
+ setTimeout(()=>{for(const world of Object.values(matsudoMaps))
+  enqueueLateRegistryCandidates(world,domain);},0);
+});
 
 function renderFacadeTextureLayer(screen,renderer,snapshot){
  if(activeWorld==='forest')return;
@@ -2296,10 +2294,7 @@ async function loadMatsudoMapInBackground(){
  publishRuntimeStatus('map-source-status','🗺️ A/B地図 読み込み中');
  // Start metadata requests immediately but never await any optional logo data.
  void prepareFacadeImageMetadata().catch(error=>console.warn('Facade metadata preparation failed:',error));
- void loadLogoRegistryCatalog().then(()=>{
-  if(!getLogoRegistryCatalog())return;
-  setTimeout(()=>{for(const world of Object.values(matsudoMaps))enqueueLateRegistryCandidates(world)},0);
- });
+ void loadLogoRegistryCatalog();
  try{
   let freeOpeningApplied=false;
   for(const source of ['new','old']){
@@ -2317,14 +2312,12 @@ async function loadMatsudoMapInBackground(){
     }
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
     const profile=createMapBuildProfiler();
-    const registryCatalogReadyAtStart=Boolean(getLogoRegistryCatalog());
     const builder=createMapBuildSteps(map,{
      halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,profile
     });
     const displayed={meshes:[],texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
      sourceMap:map,tileFilename:map.tileFilename,
      buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),genericFallbacks:new Map(),
-     registryCatalogReadyAtStart,lateRegistryQueued:false,
      genericLogoPriority:{centers:new Map(),focusX:game.x,focusZ:game.z,order:null,dirty:true},
      ready:false,deferredEdits:new Map(),deferredReviewKeys:new Set()};
     matsudoMaps[source]=displayed;
@@ -2549,7 +2542,9 @@ async function loadMatsudoMapInBackground(){
     displayed.labels=next.labels;
     displayed.mapFeatures=next.mapFeatures;
     displayed.ready=true;
-    if(!registryCatalogReadyAtStart&&getLogoRegistryCatalog())setTimeout(()=>enqueueLateRegistryCandidates(displayed),0);
+    // Catch entries that arrived before this map finished streaming.
+    if(getLogoRegistryCatalog()?.records.size)
+     setTimeout(()=>enqueueLateRegistryCandidates(displayed),0);
     if(source==='new'&&displayed.deferredEdits.size){
      for(const entry of displayed.deferredEdits.values()){
       try{synchronizeReviewStorageWithScene(displayed,entry.type,entry.id);}

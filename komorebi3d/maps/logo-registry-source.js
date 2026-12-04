@@ -17,6 +17,30 @@ function metadataLogoEntries(logos){
 }
 const imagePromises=new Map(),imageErrors=new Map();
 let catalog=null,catalogPending=null;
+const entryListeners=new Set();
+// Publish each domain as soon as its metadata is valid, without waiting
+// for other brands' requests to finish or time out.
+export function subscribeLogoRegistryEntries(listener){
+ entryListeners.add(listener);
+ return ()=>entryListeners.delete(listener);
+}
+function publishRegistryEntry(domain,entries){
+ const logos=new Map();
+ for(const logo of entries){
+  if(!['horizontal','symbol'].includes(logo?.type)||!VALID_FILE.test(logo.file)||
+     !logo.file.startsWith(logo.type+'.')&&!logo.file.startsWith(logo.type+'_'))continue;
+  const width=Number(logo.width),height=Number(logo.height);
+  if(!(width>0&&height>0&&width<30000&&height<30000))continue;
+  logos.set(logo.type,{file:logo.file,ratio:width/height});
+ }
+ if(!logos.size)return;
+ catalog.records.set(domain,logos);
+ for(const listener of entryListeners){
+  try{listener(domain)}catch(error){
+   console.warn('Optional Registry entry listener failed:',domain,error);
+  }
+ }
+}
 const domainList=data=>new Set(Object.values(data.brands).concat(Object.values(data.names),Object.values(data.stores)));
 async function readRegistryIndex(){
  const controller=new AbortController();
@@ -47,36 +71,25 @@ export function loadLogoRegistryCatalog(){
  if(catalogPending)return catalogPending;
  catalogPending=(async()=>{
   const mappings=await loadPublicLogoMappings();
-  const mapped=domainList(mappings);
-  const records=new Map();
-  if(mapped.size){
-   const rows=(await readRegistryIndex()).filter(row=>row&&validLogoDomain(row.domain)&&mapped.has(row.domain));
-   const candidates=await Promise.all(rows.map(async row=>{
+  const mapped=domainList(mappings),records=new Map();
+  const rows=mapped.size?(await readRegistryIndex())
+   .filter(row=>row&&validLogoDomain(row.domain)&&mapped.has(row.domain)):[];
+  catalog={mappings,records};
+  // There is no final Promise.all barrier: each result becomes visible and
+  // notifies the map independently. The game never awaits the whole catalog.
+  for(const row of rows){
+   void (async()=>{
     try{
      const detail=Array.isArray(row.logos)?row:await readRegistryMetadata(row.domain);
      if(!detail||detail.domain!==row.domain||
         (detail.folder!==undefined&&detail.folder!==row.domain)||
-        (row.id&&row.id!==detail.id)||!detail.logos)return null;
-     return {domain:row.domain,logos:metadataLogoEntries(detail.logos)};
+        (row.id&&row.id!==detail.id)||!detail.logos)return;
+     publishRegistryEntry(row.domain,metadataLogoEntries(detail.logos));
     }catch(error){
      console.warn('Optional registry metadata unavailable:',row.domain,error?.message||error);
-     return null;
     }
-   }));
-   for(const entry of candidates){
-    if(!entry)continue;
-    const logos=new Map();
-    for(const logo of entry.logos){
-     if(!['horizontal','symbol'].includes(logo?.type)||!VALID_FILE.test(logo.file)||
-        !logo.file.startsWith(logo.type+'.')&&!logo.file.startsWith(logo.type+'_'))continue;
-     const width=Number(logo.width),height=Number(logo.height);
-     if(!(width>0&&height>0&&width<30000&&height<30000))continue;
-     logos.set(logo.type,{file:logo.file,ratio:width/height});
-    }
-    if(logos.size)records.set(entry.domain,logos);
-   }
+   })();
   }
-  catalog={mappings,records};
   return catalog;
  })().catch(error=>{
   console.warn('Optional logo registry unavailable:',error?.message||error);
