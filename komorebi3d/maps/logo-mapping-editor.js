@@ -1,4 +1,4 @@
-import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,loadPublicLogoMappings,saveLogoMapping} from './logo-mappings.js?v=logo-mapping-v2-20261204';
+import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,getLogoMappingDisplay,loadPublicLogoMappings,saveLogoMapping} from './logo-mappings.js?v=logo-display-editor-20261204';
 
 // Optional editor panel; neither the game loop nor OSM tag updates wait for it.
 export function attachLogoMappingEditor(form,item){
@@ -47,7 +47,7 @@ export function attachLogoMappingEditor(form,item){
  iframe.title='ロゴ検索・選択';
  iframe.setAttribute('sandbox','allow-scripts'); // Opaque origin: Devkit cannot access parent DOM or PAT.
  iframe.setAttribute('referrerpolicy','origin');
- iframe.style.cssText='display:block;width:100%;height:370px;margin-top:8px;border:1px solid #658f7c;border-radius:8px;background:#fff';
+ iframe.style.cssText='display:block;width:100%;height:540px;margin-top:8px;border:1px solid #658f7c;border-radius:8px;background:#fff';
  frameWrap.append(dismiss,iframe);
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap;margin:8px 0';
  actions.append(pick,clear);
@@ -58,11 +58,16 @@ export function attachLogoMappingEditor(form,item){
  token.style.cssText='box-sizing:border-box;width:100%;min-width:0;margin:6px 0;padding:9px;background:#fff;color:#132f26;border:1px solid #a0c3ae;border-radius:8px';
  section.append(title,description,scopeRow,current,selected,actions,frameWrap,token,save,status);
  form.appendChild(section);
- let mapping=null,draft='',busy=false,disposed=false;
+ let mapping=null,draft='',draftDisplay=null,busy=false,disposed=false;
  const show=()=>{
   const existing=mapping?getLogoMapping(mapping,item,scope.value):'';
   current.textContent='現在のGitHub設定：'+(existing||'未設定');
-  selected.textContent='選択中：'+(draft||'なし');
+  const settings=draftDisplay?['horizontal','symbol'].map(type=>{
+   const value=draftDisplay[type]||{};
+   return type+': Reverse '+(value.reverse==='full'?'ON':'OFF')+' / 背景 '+(value.background||'auto');
+  }).join('　'):'';
+  selected.textContent='選択中：'+(draft||'なし')+(settings?'\n'+settings:'');
+  selected.style.whiteSpace='pre-wrap';
   clear.disabled=busy;save.disabled=busy;pick.disabled=busy;scope.disabled=busy;
  };
  const displayError=err=>String(err?.message||err).slice(0,240);
@@ -71,28 +76,34 @@ export function attachLogoMappingEditor(form,item){
   try{
    const result=await loadPublicLogoMappings();
    if(disposed)return;
-   mapping=result;draft=getLogoMapping(result,item,scope.value);status.textContent='公開済み設定を読み込みました。';
+   mapping=result;draft=getLogoMapping(result,item,scope.value);
+   draftDisplay=getLogoMappingDisplay(result,item,scope.value);
+   status.textContent='公開済み設定を読み込みました。';
   }catch(e){
    if(disposed)return;
    status.textContent='設定取得失敗：'+displayError(e)+'。保存時はGitHub mainの最新内容を使います。';
   }
   show();
  };
- scope.onchange=()=>{draft=mapping?getLogoMapping(mapping,item,scope.value):'';show()};
+ scope.onchange=()=>{draft=mapping?getLogoMapping(mapping,item,scope.value):'';
+  draftDisplay=mapping?getLogoMappingDisplay(mapping,item,scope.value):null;show()};
  pick.onclick=()=>{
   const url=new URL(LOGO_PICKER_URL);
   url.searchParams.set('view','picker');
+  url.searchParams.set('editor','1');
   url.searchParams.set('q',String(item.tags?.brand||item.tags?.name||item.name||'').slice(0,150));
   url.searchParams.set('targetOrigin',location.origin);
   iframe.src=url.href;
   frameWrap.hidden=false;
-  status.textContent='画像をタップするとドメインが選択されます。';
+  status.textContent='ロゴのReverse・背景色を調整し、画像をタップすると設定ごと選択されます。';
  };
  dismiss.onclick=()=>{frameWrap.hidden=true;iframe.removeAttribute('src')};
- clear.onclick=()=>{draft='';status.textContent='選択を解除しました。GitHubへ反映するには保存してください。';show()};
+ clear.onclick=()=>{draft='';draftDisplay=null;status.textContent='選択を解除しました。GitHubへ反映するには保存してください。';show()};
  const onMessage=event=>{
   if(disposed||frameWrap.hidden||event.source!==iframe.contentWindow||event.origin!=='null'||!validLogoSelection(event.data))return;
-  draft=event.data.domain;show();
+  draft=event.data.domain;
+  draftDisplay=event.data.version===2?event.data.logos:null;
+  show();
   frameWrap.hidden=true;iframe.removeAttribute('src');
   status.textContent='ロゴを選択しました。確認後にGitHubへ保存してください。';
  };
@@ -103,7 +114,7 @@ export function attachLogoMappingEditor(form,item){
   if(!confirm('Komorebi GitHub mainの「'+scope.options[scope.selectedIndex].textContent+'」を'+(value?'「'+value+'」に設定':'解除')+'しますか？'))return;
   busy=true;show();status.textContent='GitHubへ保存しています…';
   try{
-   const updated=await saveLogoMapping(token.value,item,scope.value,value);
+   const updated=await saveLogoMapping(token.value,item,scope.value,value,draftDisplay);
    if(disposed)return;
    mapping=updated;draft=value||'';
    status.textContent='保存成功。GitHub Pages反映後、他のユーザーの3Dロゴ表示にも適用されます。';
