@@ -16,6 +16,8 @@
 - 旧2km索引とJSON本体の整合性を再調査する（11/22時点で索引559枚、本体84枚）。データ保護・公開サイズを踏まえて補完または索引修正を提案する。
 
 ### 描画・店舗外観・UI
+- 2026-12-05 P154ロゴ横つぶれ修正：Commons画像の比率を記録するmap-facade-texturesのmodule URLを看板形状・A/B描画で一本化。透明余白の可視領域を切り取る場合も図柄の縦横比を維持するUV配置へ変更。画像原本・固定Engine・OSM・看板配置ルールは不変。Actions・Pages・Safari実機（P154 A/B）は区別して確認する。
+- 2026-12-05 ユーザー実機PASS：reversed:booleanに変更したLogo Registryの操作。
 - ユーザー実機PASS：ロゴ紐付けJSON v2移行後の既存ロゴ表示は確認済み。
 - 2026-12-05 ロゴ表示設定を `reversed: boolean` に統一：KomorebiのJSON v2、検証・GitHub保存・編集画面・Registry画像識別子・A/B看板判定・共通Reverse画像処理・P154のQID別Override、DevkitシミュレーターとPicker v2通知まで置換。既存「やきとりセンター」はhorizontal/symbolとも `reversed:false` に移行、背景色 `#E6BD35` 等は維持。旧 `reverse:"none"/"full"` は保存済みv2の読み込み時のみbooleanへ変換、廃止済みbottom値と新旧キー混在はエラー。新規通知・保存はboolのみ。DevkitはCI成功、Komorebi側の最新Actions・Pages反映・今回のSafari実機は別途確認。
 - 2026-12-05 ビル編集iframe内Reverse修正：iframeは `sandbox="allow-scripts"` を維持しつつ、Devkitの設定付きPickerでロゴ画像を `crossOrigin="anonymous"` 指定してから読み込むよう変更。opaque origin下でCanvasがtaintされReverseが止まる経路を解消。Komorebi側のiframe URLと参照モジュールのバージョンも更新。Devkit Actions・Komorebi Actions（9c91c5a3）ともPASS。ユーザーがKomorebiビル編集iframe内のReverse動作をSafari実機PASS（2026-12-05）。その後、やきとりセンターのGitHub設定保存はユーザーSafari実機PASS（2026-12-05）。3D A/B看板表示は未確認。

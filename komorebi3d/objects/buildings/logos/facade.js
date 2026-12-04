@@ -1,2 +1,2 @@
 // Shared square/wide UV facade geometry, outside the pinned Engine.
-export {paintImageFacade} from '../brand-facade.js?v=logo-mapping-v2-20261204';
+export {paintImageFacade} from '../brand-facade.js?v=p154-aspect-20261205';

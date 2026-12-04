@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {chooseFacadeCornerColor as choose} from '../komorebi3d/maps/map-facade-textures.js';
-import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js';
-import {buildMap} from '../komorebi3d/maps/map-builder.js';
-import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js';
+import {chooseFacadeCornerColor as choose,fitFacadeLogoImage} from '../komorebi3d/maps/map-facade-textures.js?v=p154-aspect-20261205';
+import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=p154-aspect-20261205';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=p154-aspect-20261205';
+import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=p154-aspect-20261205';
 import {paintIsomaruFacade} from '../komorebi3d/objects/buildings/food/isomaru-sign.js';
 import {paintKaikatsuFacade} from '../komorebi3d/objects/buildings/leisure/kaikatsu-sign.js';
 import {paintHidakayaFacade} from '../komorebi3d/objects/buildings/food/hidakaya-sign.js';
@@ -277,3 +277,18 @@ assert.deepEqual(suppressDenseLogoWalls(compactOutline,[0,2],692/193),[0,2],'Non
 
 const priorityAssessment=[{i:0,road:{priority:1},roadEligible:true},{i:1,road:{priority:1},roadEligible:true},{i:2,road:{priority:0},roadEligible:true}];
 assert.deepEqual(suppressDenseLogoWalls(compactOutline,[0,1,2],692/193,priorityAssessment),[0],'Dense cluster retains road priority before wall width');
+
+
+// The visible (possibly alpha-cropped) artwork must keep its physical aspect
+// when its square UV texture is mapped onto a rectangular storefront sign.
+for(const [sw,sh,signAspect,pad] of [
+ [400,100,4,0],[400,100,1,0],[300,80,4,.2],[80,240,.5,.2]
+]){
+ const rect=fitFacadeLogoImage(512,512,sw,sh,signAspect,pad);
+ assert.ok(rect);
+ assert.ok(Math.abs((rect.width/rect.height)*signAspect-sw/sh)<1e-10,
+  'source aspect is preserved by UV projection, not flattened');
+ assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=512+1e-7&&rect.y+rect.height<=512+1e-7);
+}
+assert.equal(fitFacadeLogoImage(512,512,400,0,4),null);
+console.log('Remote logo visible aspect and UV crop: PASS');
