@@ -5,8 +5,8 @@ import {getCustomFacadeOptions,hasCustomWikidataFacade} from './wikidata-sign-co
 import {matchLogoFootprints} from './matching.js?v=logos-unified-name-v2-20261129';
 import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
 import {paintImageFacade} from './facade.js?v=logo-mapping-v2-20261204';
-import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=logo-display-editor-20261204';
-import {resolveMappedLogoDomain,resolveMappedLogoDisplay,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=logo-display-editor-20261204';
+import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=logo-reversed-bool-20261205';
+import {resolveMappedLogoDomain,resolveMappedLogoDisplay,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=logo-reversed-bool-20261205';
 import {imageFacadeMode} from '../brand-facade.js?v=logo-mapping-v2-20261204';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
