@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-metadata-v3-20261204';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
-import {advanceRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
+import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
 import {buildMap} from '../komorebi3d/maps/map-builder.js';
 import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js';
 import {tileCenterWgs84} from '../komorebi3d/maps/tile-grid.js';
@@ -128,5 +128,19 @@ try{
    'invalid new logo must not alter a successful building');
   assert.equal(world.liveMeshes.get(key),before,'failed addition keeps the last valid mesh');
  }
- console.log('Optional logo catalog, priority, level variants and late multi-logo swaps: PASS');
+ // A stalled P154 lookup for a different tenant must never block a ready Registry logo.
+ const candidates=['Q259340','registry:hokennomadoguchi.com:horizontal','Q6109053'];
+ const requested=[];
+ const availability=partitionRemoteLogoCandidates(candidates,id=>{
+  requested.push(id);
+  return id==='registry:hokennomadoguchi.com:horizontal';
+ });
+ assert.deepEqual(requested,candidates,'every candidate checked even if earlier ones are pending');
+ assert.deepEqual(availability.ready,['registry:hokennomadoguchi.com:horizontal']);
+ assert.deepEqual(availability.waiting,['Q259340','Q6109053']);
+ assert.deepEqual(partitionRemoteLogoCandidates(availability.waiting,id=>id==='Q259340'),{
+  ready:['Q259340'],waiting:['Q6109053']},'a later success can be added independently');
+ assert.deepEqual(partitionRemoteLogoCandidates(availability.waiting,()=>false).ready,[],
+  'unfinished remote candidates must not generate a sign');
+ console.log('Optional logo catalog, priority, level variants, independent readiness and late multi-logo swaps: PASS');
 }finally{globalThis.fetch=previousFetch;}

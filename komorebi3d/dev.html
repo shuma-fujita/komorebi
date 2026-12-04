@@ -787,7 +787,7 @@ import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-o
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=auto-release-20261126";
 import {createMapBuildSteps,collectLateLogoCandidates} from "./maps/map-builder.js?v=logo-metadata-v3-20261204";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError} from "./maps/logo-registry-source.js?v=logo-metadata-v3-20261204";
-import {advanceRemoteLogoCandidates} from "./maps/remote-logo-queue.js?v=logo-draw-20261203";
+import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates} from "./maps/remote-logo-queue.js?v=logo-independent-ready-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
 import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=logo-metadata-v3-20261204";
 import {loadWikidataLogo} from "./maps/wikidata-logo.js?v=commons-edge-v1-20261128";
@@ -2018,20 +2018,23 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
     if(!ids.length){world.genericPending.delete(key);continue;}
     world.genericPending.set(key,ids);
    }
-   // A and B may be displayed individually. Wait only for the currently
-   // visible renderer(s), never for a renderer whose frame is not running.
+   // A and B may be displayed individually. A candidate is ready only after
+   // the currently visible renderer(s) uploaded it. Do not wait for unrelated
+   // stores' logos in the same building: they can be added by a later swap.
    const visibleSides=renderMode==='A'?['A']:renderMode==='B'?['B']:['A','B'];
-   if(!visibleSides.every(side=>facadeTextureLayers[side]&&ids.every(id=>facadeTextureLayers[side].preloadGeneric(id))))continue;
+   const {ready,waiting}=partitionRemoteLogoCandidates(ids,id=>
+    visibleSides.every(side=>facadeTextureLayers[side]&&facadeTextureLayers[side].preloadGeneric(id)));
+   if(!ready.length)continue;
    try{
-    const swapped=refreshRemoteLogoBuilding(world,key,ids,createMeshGeometry);
-    swappedThisFrame=true;
-    for(const id of ids)if(asyncLogoReportedQids.get(id)===sourceKey)traceAsyncLogo('終了',id,sourceKey+' / '+(swapped?'看板差し替え':'看板生成なし')+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
-    if(!swapped)console.warn('Wikidata logo ready but no eligible sign facade:',key,ids);
-    // A completed image with no eligible floor/wall must retain the ordinary
-    // building, not rebuild the same geometry on every animation frame.
-    world.genericPending.delete(key);
-   }
-   catch(error){console.warn('Deferred Wikidata facade update failed:',key,error);world.genericPending.delete(key);}
+    const swapped=refreshRemoteLogoBuilding(world,key,ready,createMeshGeometry);
+    for(const id of ready)if(asyncLogoReportedQids.get(id)===sourceKey)traceAsyncLogo('終了',id,sourceKey+' / '+(swapped?'看板差し替え':'看板生成なし')+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
+    if(!swapped)console.warn('Remote logo ready but no eligible sign facade:',key,ready);
+   }catch(error){console.warn('Deferred remote facade update failed:',key,error);}
+   // A completed logo with no eligible wall is terminal; other pending
+   // candidates remain independent. Retrieval failures still keep normal walls.
+   if(waiting.length)world.genericPending.set(key,waiting);
+   else world.genericPending.delete(key);
+   swappedThisFrame=true;
   }
  }
 }

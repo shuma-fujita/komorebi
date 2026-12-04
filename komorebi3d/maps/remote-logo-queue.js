@@ -7,3 +7,11 @@ export function advanceRemoteLogoCandidates(ids,failed,fallbacks={}){
  }
  return [...next];
 }
+
+// Each store's logo can become ready independently. A pending or stalled
+// candidate for another store in the same building must not block it.
+export function partitionRemoteLogoCandidates(ids,isReady){
+ const ready=[],waiting=[];
+ for(const id of ids)(isReady(id)?ready:waiting).push(id);
+ return {ready,waiting};
+}
