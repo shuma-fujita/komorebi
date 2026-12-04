@@ -155,7 +155,7 @@ export function prepareLogoDisplay(image,{reversed=false,background='auto'}={}){
 
 
 // Vector-only preview path. Unsupported structures return null; SVG previews retain their original vector. Never insert source XML into the page.
-export function reverseSvgColors(text,{reversed=true,background=null}={}){
+export function reverseSvgColors(text,{reversed=true,background=null,transparentReplacement=null}={}){
  if(typeof text!=='string'||text.length>5*1024*1024||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))return null;
  const doc=new DOMParser().parseFromString(text,'image/svg+xml'),root=doc.documentElement;
  if(root.localName!=='svg'||root.namespaceURI!=='http://www.w3.org/2000/svg'||doc.querySelector('parsererror'))return null;
@@ -217,7 +217,7 @@ export function reverseSvgColors(text,{reversed=true,background=null}={}){
  const bgEntry=entries.find(x=>x.e===first&&x.attr==='fill');
  const full=first?.localName==='rect'&&bgEntry&&!first.closest('[transform]')&&!first.hasAttribute('rx')&&!first.hasAttribute('ry')&&vb.length===4&&
   ['x','y','width','height'].every((a,i)=>Number(first.getAttribute(a)??(i<2?0:NaN))===vb[i]);
- const bg=background&&/^#[0-9a-f]{6}$/i.test(background)?parse(background):full?bgEntry.rgb:null;
+ const bg=background&&/^#[0-9a-f]{6}$/i.test(background)?parse(background):full?bgEntry.rgb:transparentReplacement?parse(transparentReplacement):null;
  if(!reversed){
   if(full)first.remove();
   return {svg:new XMLSerializer().serializeToString(root),background:null};
@@ -236,7 +236,7 @@ export function reverseSvgColors(text,{reversed=true,background=null}={}){
   const c=chroma(x.rgb),l=Math.hypot(...c);
   const same=distance(x.rgb,primary)<85||(l>=12&&pl>=12&&c.reduce((s,v,i)=>s+v*pc[i],0)/(l*pl)>0.88);
   if(same)x.e.setAttribute(x.attr,bg?hex(bg):'none');
-  else if(full&&distance(x.rgb,bg)<55)x.e.setAttribute(x.attr,hex(primary));
+  else if(full&&distance(x.rgb,bgEntry.rgb)<55)x.e.setAttribute(x.attr,hex(primary));
  }
  if(full)first.remove();
  if(!bg){
@@ -268,3 +268,25 @@ export function reverseSvgColors(text,{reversed=true,background=null}={}){
  }
  return {svg:new XMLSerializer().serializeToString(root),background:(primary[0]<<16)|(primary[1]<<8)|primary[2],transparentCutout:!bg};
 }
+
+ // Shared format dispatch for texture consumers. SVG paint changes happen
+ // before rasterization; unsupported SVGs retain their original image.
+ export async function prepareRemoteLogoDisplay(image,url,settings,{transparentReplacement=null}={}){
+  if(!/\.svg(?:[?#]|$)/i.test(url))return prepareLogoDisplay(image,settings);
+  const manual=/^#[0-9a-f]{6}$/i.test(settings.background)?settings.background:null;
+  const fallback={image,background:manual?parseInt(manual.slice(1),16):null,vector:true};
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
+  try{
+   const response=await fetch(url,{credentials:'omit',signal:controller.signal});
+   if(!response.ok)throw Error('SVG HTTP '+response.status);
+   const result=reverseSvgColors(await response.text(),{reversed:settings.reversed,background:manual,transparentReplacement});
+   if(!result)throw Error('Unsupported SVG structure');
+   const vector=new Image();
+   vector.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(result.svg);
+   await vector.decode();
+   return {image:vector,background:result.background??fallback.background,vector:true};
+  }catch(error){
+   console.warn('SVG direct processing unavailable:',error?.message||error);
+   return fallback;
+  }finally{clearTimeout(timer)}
+ }
