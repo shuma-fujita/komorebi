@@ -122,7 +122,8 @@ try{
  const map={tile,elements:[building,
   {type:'node',id:880091,...coord(-3,0),tags:{name:'Commons店',level:'0','brand:wikidata':'Q123'}},
   {type:'node',id:880092,...coord(3,0),tags:{name:'鳥貴族',brand:'鳥貴族',level:'3','brand:wikidata':'Q123'}},
-  {type:'node',id:880093,...coord(5,0),tags:{name:'無関係なWiki店舗',level:'5','brand:wikidata':'Q234'}}]};
+  {type:'node',id:880093,...coord(5,0),tags:{name:'無関係なWiki店舗',level:'5','brand:wikidata':'Q234'}},
+  {type:'node',id:880094,...coord(0,1),tags:{name:'日高屋',level:'2'}}]};
  const original=buildMap(map,{halfSize:1000});
  const key='way/'+building.id,registry='registry:torikizoku.co.jp:horizontal';
  // A new Registry entry can arrive before a building batch. It must use the
@@ -172,6 +173,8 @@ try{
  for(const order of [['Q123',registry],[registry,'Q123']]){
   const world=makeWorld(),slice=world.buildingSlices.get(key);
   const originalMesh=world.meshes[slice.meshIndex];
+  const untouchedPng=world.texturedFaces.find(face=>face.texture==='hidakaya');
+  assert.ok(untouchedPng,'legacy PNG adapter shares the initial wall inlay');
   assert.equal(refreshRemoteLogoBuilding(world,key,['Q234'],geometry),true,'unrelated Wiki tenant');
   assert.equal(world.buildingSlices.has(key),false,
    'opaque original wall slice is removed before presenting the remote image');
@@ -187,6 +190,8 @@ try{
   assert.deepEqual([...world.genericReady.get(key)].sort(),[...order,'Q234'].sort(),'independent sources remain ready');
   assert.equal(world.texturedFaces.find(face=>face.texture==='wikidata:Q234'),untouched,
    'Registry override never rebuilds an unrelated tenant facade');
+  assert.equal(world.texturedFaces.find(face=>face.texture==='hidakaya'),untouchedPng,
+   'Registry and Wiki arrival never replaces an unrelated local PNG face');
   const wikiFaces=world.texturedFaces.filter(face=>face.texture==='wikidata:Q123');
   const registryFaces=world.texturedFaces.filter(face=>face.texture===registry);
   assert.equal(wikiFaces.length,1,'Wiki tenant retained');
@@ -209,7 +214,9 @@ try{
    'Registry upper-floor image replaces its opaque wall rather than z-fighting');
   assert.ok(noWallAcross(shell,-10,16.5),
    'independent Wiki upper-floor image uses the same exclusion');
-  assert.equal(noWallAcross(shell,-10,6),false,
+  assert.ok(noWallAcross(shell,-10,7.5),
+   'transitional PNG uses the identical image-to-wall exclusion');
+  assert.equal(noWallAcross(shell,-10,4.5),false,
    'unoccupied floors retain their ordinary wall');
   const maxWikiY=Math.max(...wikiFaces[0].positions.filter((_,i)=>i%3===1));
   assert.ok(maxWikiY<4.1,'Registry overrides shared level three, not unrelated Wiki ground tenant');
