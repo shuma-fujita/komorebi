@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-registry-stream-20261204';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
-import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
-import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
+import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js';
+import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from '../komorebi3d/maps/remote-logo-queue.js';
 import {buildMap} from '../komorebi3d/maps/map-builder.js';
 import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js';
 import {tileCenterWgs84} from '../komorebi3d/maps/tile-grid.js';
@@ -125,6 +125,37 @@ try{
   {type:'node',id:880093,...coord(5,0),tags:{name:'無関係なWiki店舗',level:'5','brand:wikidata':'Q234'}}]};
  const original=buildMap(map,{halfSize:1000});
  const key='way/'+building.id,registry='registry:torikizoku.co.jp:horizontal';
+ // A new Registry entry can arrive before a building batch. It must use the
+ // same queue as Wiki, without waiting for the map's final ready flag.
+ const indexed=createLateLogoCandidateIndex(map,1000);
+ assert.ok(indexed,'an available Registry can be indexed independently of map completion');
+ const buildingFeature=original.mapFeatures.find(f=>f.type==='building'&&f.osmId===building.id);
+ assert.equal(indexed.candidates([], 'torikizoku.co.jp').length,0,'unpublished building is not queued');
+ const discovered=indexed.candidates([buildingFeature],'torikizoku.co.jp');
+ assert.equal(discovered.length,1,'own building publication releases its Registry candidate');
+ assert.ok(discovered[0].ids.includes(registry),'new Registry logo included independently of Wiki');
+ const fakePriority=()=>({centers:new Map(),dirty:false});
+ const notBuilt={buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),
+  genericReady:new Map(),genericFallbacks:new Map(),genericLogoPriority:fakePriority()};
+ assert.deepEqual(enqueueRemoteLogoCandidate(notBuilt,discovered[0],{registryOnly:true}),[],
+  'unpublished building leaves its Registry candidate deferred');
+ notBuilt.buildingSlices.set(key,{meshIndex:0,start:0,end:18});
+ const wikiCandidate={osmKey:key,ids:['Q123'],centerX:0,centerZ:0,fallbacks:{}};
+ assert.deepEqual(enqueueRemoteLogoCandidate(notBuilt,wikiCandidate),['Q123'],
+  'Wiki uses the common candidate queue');
+ assert.deepEqual(enqueueRemoteLogoCandidate(notBuilt,discovered[0],{registryOnly:true}),[registry],
+  'Registry appends to Wiki without overwriting it');
+ assert.deepEqual(notBuilt.genericPending.get(key),['Q123',registry],
+  'both tenants remain pending even if the new Registry arrived late');
+ assert.deepEqual(enqueueRemoteLogoCandidate(notBuilt,discovered[0],{registryOnly:true}),[],
+  'repeated metadata publication is idempotent');
+ notBuilt.genericPending.set(key,[]);
+ notBuilt.genericReady.set(key,new Set([registry]));
+ assert.deepEqual(enqueueRemoteLogoCandidate(notBuilt,discovered[0],{registryOnly:true}),[],
+  'already displayed Registry is not re-queued');
+ assert.deepEqual(indexed.candidates([buildingFeature],'unknown.example'),[],
+  'unrelated Registry notifications do not enqueue this building');
+
  const geometry=({id,positions,normals,colors})=>({id,positions,normals,colors});
  const makeWorld=()=>{
   const world={sourceMap:map,meshes:original.meshes.map((mesh,i)=>({...mesh,id:'test:'+i})),

@@ -783,17 +783,17 @@ import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=auto-rel
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
 import {recordConfirmedOsmTagChanges} from "./maps/osm-pending-changes.js?v=auto-release-20261126";
-import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=registry-stream-tree-20261204";
+import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=logo-publish-unified-20261204";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=auto-release-20261126";
-import {createMapBuildSteps,collectLateLogoCandidates} from "./maps/map-builder.js?v=registry-stream-tree-20261204";
+import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=logo-publish-unified-20261204";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscribeLogoRegistryEntries} from "./maps/logo-registry-source.js?v=logo-registry-stream-20261204";
-import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates} from "./maps/remote-logo-queue.js?v=logo-independent-ready-20261204";
+import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
 import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=registry-stream-tree-20261204";
 import {loadWikidataLogo} from "./maps/wikidata-logo.js?v=commons-edge-v1-20261128";
 import {matsudoCameraNear,MATSUDO_FAR_M} from "./maps/matsudo-camera-depth.js?v=adaptive-near-v2-20261124";
 import {createMapLabels} from "./maps/map-labels.js?v=familymart-qid-20261201";
-import {createBuildingEditorPreview,buildingEditorCamera} from "./maps/building-editor-preview.js?v=registry-stream-tree-20261204";
+import {createBuildingEditorPreview,buildingEditorCamera} from "./maps/building-editor-preview.js?v=logo-publish-unified-20261204";
 window.__komorebiModuleStarted=true;
 (function(){var d=document.getElementById("launch-diagnostic");if(d)d.textContent="診断：JavaScript実行OK / WebGL="+(function(){try{return !!document.createElement("canvas").getContext("webgl")}catch(e){return false}})()+" / Three.js読み込みを確認中";window.addEventListener("error",function(e){if(d)d.textContent="診断：JavaScriptエラー："+e.message});window.addEventListener("unhandledrejection",function(e){if(d)d.textContent="診断：読み込みエラー："+String(e.reason)});})();
 
@@ -1938,37 +1938,41 @@ window.addEventListener('komorebi:wikidata-logo',event=>{
  if(stage==='commons'&&state==='success'&&asyncLogoFetchStarted.has(id))traceAsyncLogo('画像取得時間',id,Math.round(performance.now()-asyncLogoFetchStarted.get(id))+'ms');
  traceAsyncLogo(state==='loading'?'通信開始':state==='success'?'通信完了':state==='failed'?'失敗':state==='cancelled'?'中断':'状態',id,stage+(detail?' '+detail:''));
 });
-// Registry metadata is an optional background resource. If it arrives after
-// building streaming started, register only the affected buildings for the
-// already-existing one-building async swap; do not reload the full map.
-function enqueueLateRegistryCandidates(world,domain=null){
- if(!world?.ready||!getLogoRegistryCatalog())return;
- if(domain&&!getLogoRegistryCatalog().records.has(domain))return;
- try{
-  const candidates=collectLateLogoCandidates(world.sourceMap,world.mapFeatures,1000);
-  for(const candidate of candidates){
-   // Late registry metadata must not requeue an unrelated Wiki candidate.
-   const ids=candidate.ids.filter(id=>id.startsWith('registry:')&&
-    (!domain||id.startsWith('registry:'+domain+':')));
-   if(!ids.length)continue;
-   const key=candidate.osmKey;
-   if(!world.buildingSlices.has(key)&&![...world.liveMeshes.keys()].some(
-    id=>id===key||id.startsWith(key+'|logo:')))continue;
-   const ready=world.genericReady.get(key)||new Set();
-   const current=new Set(world.genericPending.get(key)||[]);
-   for(const id of ids)if(!ready.has(id)&&!registryImageError(id))current.add(id);
-   if(!current.size)continue;
-   world.genericPending.set(key,[...current]);
-   world.genericLogoPriority.centers.set(key,{x:candidate.centerX,z:candidate.centerZ});
-   world.genericLogoPriority.dirty=true;
+// One entry point for ALL remote logos. Neither Registry notifications nor
+// initial map batches may replace another tenant's pending candidate.
+function enqueueMapLogoCandidate(source,world,candidate,{registryOnly=false,domain=null}={}){
+ const sourceKey=source+' '+candidate.osmKey;
+ if(!registryOnly)for(const skipped of candidate.skipped||[])
+  traceAsyncLogo('取得スキップ',skipped.id,sourceKey+' / '+skipped.reason,skipped.name||null);
+ const ids=enqueueRemoteLogoCandidate(world,candidate,{registryOnly,domain,
+  isFailed:id=>id.startsWith('registry:')?Boolean(registryImageError(id)):asyncLogoFailed.has(id)});
+ if(!ids.length)return;
+ if(!asyncLogoBuildings.has(sourceKey))asyncLogoBuildings.set(sourceKey,performance.now());
+ for(const id of ids){
+  const name=candidate.names?.[id];
+  if(name&&!asyncLogoNames.has(id))asyncLogoNames.set(id,name);
+  if(!asyncLogoReportedQids.has(id)){
+   asyncLogoReportedQids.set(id,sourceKey);
+   traceAsyncLogo('開始',id,sourceKey);
   }
- }catch(error){console.warn('Optional logo catalog candidate update failed:',error)}
+  if(!id.startsWith('registry:'))void loadWikidataLogo(id).catch(()=>{});
+ }
 }
-// Each successful domain independently feeds its building candidates.
-// Entries published while a map is building are reconciled at map.ready.
+// A new Registry metadata record is paired with buildings that already
+// exist; not-yet-published buildings are served from the SAME index when
+// their own batch arrives. There is no full-map-ready barrier or final flush.
 subscribeLogoRegistryEntries(domain=>{
- setTimeout(()=>{for(const world of Object.values(matsudoMaps))
-  enqueueLateRegistryCandidates(world,domain);},0);
+ setTimeout(()=>{
+  if(!getLogoRegistryCatalog()?.records.has(domain))return;
+  for(const [source,world] of Object.entries(matsudoMaps)){
+   if(!world?.sourceMap)continue;
+   try{
+    world.registryLogoIndex=createLateLogoCandidateIndex(world.sourceMap,1000);
+    for(const candidate of world.registryLogoIndex?.candidates(world.mapFeatures,domain)||[])
+     enqueueMapLogoCandidate(source,world,candidate,{registryOnly:true,domain});
+   }catch(error){console.warn('Optional Registry candidate update failed:',domain,error)}
+  }
+ },0);
 });
 
 function renderFacadeTextureLayer(screen,renderer,snapshot){
@@ -2318,6 +2322,7 @@ async function loadMatsudoMapInBackground(){
     const displayed={meshes:[],texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
      sourceMap:map,tileFilename:map.tileFilename,
      buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),genericFallbacks:new Map(),
+     registryLogoIndex:null,
      genericLogoPriority:{centers:new Map(),focusX:game.x,focusZ:game.z,order:null,dirty:true},
      ready:false,deferredEdits:new Map(),deferredReviewKeys:new Set()};
     matsudoMaps[source]=displayed;
@@ -2407,26 +2412,12 @@ async function loadMatsudoMapInBackground(){
        displayed.buildingSlices.set(slice.osmKey,{
         meshIndex:meshOffset+slice.meshIndex,start:slice.start,end:slice.end
        });
-      for(const candidate of batch.genericLogoCandidates||[]){
-       const sourceKey=source+' '+candidate.osmKey;
-       for(const skipped of candidate.skipped||[])
-        traceAsyncLogo('取得スキップ',skipped.id,sourceKey+' / '+skipped.reason,skipped.name||null);
-       if(!candidate.ids.length)continue;
-       displayed.genericPending.set(candidate.osmKey,candidate.ids);
-       displayed.genericFallbacks.set(candidate.osmKey,candidate.fallbacks||{});
-       displayed.genericLogoPriority.centers.set(candidate.osmKey,{x:candidate.centerX,z:candidate.centerZ});
-       displayed.genericLogoPriority.dirty=true;
-       asyncLogoBuildings.set(sourceKey,performance.now());
-       for(const id of candidate.ids){
-        const name=candidate.names?.[id];
-        if(name&&!asyncLogoNames.has(id))asyncLogoNames.set(id,name);
-        if(!asyncLogoReportedQids.has(id)){
-         asyncLogoReportedQids.set(id,sourceKey);
-         traceAsyncLogo('開始',id,sourceKey);
-        }
-        if(!id.startsWith('registry:'))void loadWikidataLogo(id).catch(()=>{});
-       }
-      }
+      for(const candidate of batch.genericLogoCandidates||[])
+       enqueueMapLogoCandidate(source,displayed,candidate);
+      // Registry may have arrived after the initial OSM match snapshot.
+      // Enqueue each newly published building now, not after the whole map.
+      for(const candidate of displayed.registryLogoIndex?.candidates(batch.mapFeatures)||[])
+       enqueueMapLogoCandidate(source,displayed,candidate,{registryOnly:true});
       quarterStats.meshCount+=batch.meshes.length;
       displayStats.meshTotal+=batch.meshes.length;
       quarterStats.meshMs+=performance.now()-meshStart;
@@ -2542,9 +2533,6 @@ async function loadMatsudoMapInBackground(){
     displayed.labels=next.labels;
     displayed.mapFeatures=next.mapFeatures;
     displayed.ready=true;
-    // Catch entries that arrived before this map finished streaming.
-    if(getLogoRegistryCatalog()?.records.size)
-     setTimeout(()=>enqueueLateRegistryCandidates(displayed),0);
     if(source==='new'&&displayed.deferredEdits.size){
      for(const entry of displayed.deferredEdits.values()){
       try{synchronizeReviewStorageWithScene(displayed,entry.type,entry.id);}

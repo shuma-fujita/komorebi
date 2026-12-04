@@ -96,25 +96,42 @@ export function describeRemoteLogoCandidate(stores,tags,height,inferredLevels,os
  const unique=[...new Set(ids)];
  return qids.length||unique.length?{osmKey,ids:unique,fallbacks,names,skipped,centerX,centerZ}:null;
 }
-// Used only when the small optional catalog arrived after geometry streaming started.
-// It does not build any meshes; existing one-building swap still owns rendering.
-export function collectLateLogoCandidates(map,features,halfSize=1000){
- if(!getLogoRegistryCatalog()||!map?.elements?.length||!features?.length)return [];
+// Snapshot currently available Registry-to-OSM matches once per metadata
+// notification. A building can use this index as soon as its OWN batch is
+// published, even if the rest of the map is still streaming.
+export function createLateLogoCandidateIndex(map,halfSize=1000){
+ if(!getLogoRegistryCatalog()?.records.size||!map?.elements?.length)return null;
  const center=map.tile?tileCenterWgs84(map.tile):{latitude:35.78444,longitude:139.90061};
- const xy=p=>[(p.lon-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180),-(p.lat-center.latitude)*111320];
- const matched=matchLogoBuildings(map.elements,xy,halfSize);
+ const xy=p=>[(p.lon-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180),
+  -(p.lat-center.latitude)*111320];
+ const matches=matchLogoBuildings(map.elements,xy,halfSize);
+ const matched=new Map([...matches].map(([id,stores])=>[String(id),stores]));
  const inferred=inferBuildingLevelsFromTenants(map.elements,xy,halfSize);
- const byId=new Map(features.filter(f=>f.type==='building').map(f=>[String(f.osmId),f]));
- const candidates=[];
- for(const [id,stores] of matched){
-  if(!stores.some(s=>s.brand?.registryDomain))continue;
-  const b=byId.get(String(id));if(!b)continue;
-  const xs=b.bounds||[],missing=!Number.isFinite(Number(b.tags?.height))&&!Number.isFinite(Number(b.tags?.['building:levels']));
-  const candidate=describeRemoteLogoCandidate(stores,b.tags,b.height,missing?inferred.get(id)||null:null,
-   b.osmType+'/'+id,(xs[0]+xs[1])/2,(xs[2]+xs[3])/2);
-  if(candidate&&candidate.ids.some(id=>id.startsWith('registry:')))candidates.push(candidate);
- }
- return candidates;
+ return {
+  candidates(features,domain=null){
+   const candidates=[];
+   for(const b of features||[]){
+    if(b.type!=='building')continue;
+    const stores=matched.get(String(b.osmId));
+    if(!stores?.some(store=>store.brand?.registryDomain&&
+     (!domain||store.brand.registryDomain===domain)))continue;
+    const bounds=b.bounds||[];
+    const missing=!Number.isFinite(Number(b.tags?.height))&&
+     !Number.isFinite(Number(b.tags?.['building:levels']));
+    const candidate=describeRemoteLogoCandidate(stores,b.tags,b.height,
+     missing?inferred.get(b.osmId)||null:null,b.osmType+'/'+b.osmId,
+     (bounds[0]+bounds[1])/2,(bounds[2]+bounds[3])/2);
+    if(candidate?.ids.some(id=>id.startsWith('registry:')&&
+     (!domain||id.startsWith('registry:'+domain+':'))))candidates.push(candidate);
+   }
+   return candidates;
+  }
+ };
+}
+// Compatibility for callers needing a one-shot lookup. The live map reuses
+// an index instead of rescanning all OSM features at each building batch.
+export function collectLateLogoCandidates(map,features,halfSize=1000){
+ return createLateLogoCandidateIndex(map,halfSize)?.candidates(features)||[];
 }
 
 // Door selection and road rendering share the same category and width.
