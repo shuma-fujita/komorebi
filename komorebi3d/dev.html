@@ -783,7 +783,7 @@ import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=auto-rel
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
 import {recordConfirmedOsmTagChanges} from "./maps/osm-pending-changes.js?v=auto-release-20261126";
-import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=logo-metadata-v3-20261204";
+import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=async-logo-multi-20261204";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=auto-release-20261126";
 import {createMapBuildSteps,collectLateLogoCandidates} from "./maps/map-builder.js?v=logo-metadata-v3-20261204";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError} from "./maps/logo-registry-source.js?v=logo-metadata-v3-20261204";
@@ -1948,7 +1948,7 @@ function enqueueLateRegistryCandidates(world){
   const candidates=collectLateLogoCandidates(world.sourceMap,world.mapFeatures,1000);
   for(const candidate of candidates){
    const key=candidate.osmKey;
-   if(!world.buildingSlices.has(key))continue;
+   if(!world.buildingSlices.has(key)&&!world.liveMeshes.has(key))continue;
    const ready=world.genericReady.get(key)||new Set();
    const current=new Set(world.genericPending.get(key)||[]);
    const fallbacks={...(world.genericFallbacks.get(key)||{}),...candidate.fallbacks};
@@ -2004,7 +2004,7 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
    if(!pendingIds)continue;
    if(swappedThisFrame)break;
    // The batch must have published the ordinary wall before its replacement.
-   if(!world.buildingSlices?.has(key))continue;
+   if(!world.buildingSlices?.has(key)&&!world.liveMeshes?.has(key))continue;
    let ids=pendingIds;
    const sourceKey=(world===matsudoMaps.old?'old':'new')+' '+key;
    const started=asyncLogoBuildings.get(sourceKey);

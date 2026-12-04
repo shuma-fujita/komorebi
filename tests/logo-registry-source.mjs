@@ -4,6 +4,9 @@ import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMapp
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
 import {advanceRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
+import {buildMap} from '../komorebi3d/maps/map-builder.js';
+import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js';
+import {tileCenterWgs84} from '../komorebi3d/maps/tile-grid.js';
 
 const mappings={version:1,brands:{鳥貴族:'torikizoku.co.jp',別ブランド:'other.example',AVIF確認:'avif.example'},
  names:{'鳥貴族 松戸店':'torikizoku.co.jp'},stores:{'node/99':'other.example'}};
@@ -87,5 +90,43 @@ try{
   ['registry:torikizoku.co.jp:horizontal'],ground.fallbacks),[],'no retry loop on missing registry');
  assert.equal(await loadLogoRegistryCatalog(),catalog,'catalog cached across consumers');
  assert.equal(requests,5,'no redundant requests');
- console.log('Optional logo catalog, priority, level variants, fallbacks: PASS');
+ // A shared building can receive P154 and then a later Registry logo (or vice versa).
+ // The first swap removes the original batch slice; later success must update its live mesh.
+ const tile={id:'0_0',gridX:0,gridY:0,sizeM:2000};
+ const center=tileCenterWgs84(tile),scale=111320*Math.cos(center.latitude*Math.PI/180);
+ const coord=(x,z)=>({lat:center.latitude-z/111320,lon:center.longitude+x/scale});
+ const building={type:'way',id:880090,version:1,tags:{building:'yes','building:levels':'6'},
+  geometry:[[-12,-10],[12,-10],[12,10],[-12,10],[-12,-10]].map(([x,z])=>coord(x,z))};
+ const map={tile,elements:[building,
+  {type:'node',id:880091,...coord(-3,0),tags:{name:'Commons店',level:'0','brand:wikidata':'Q123'}},
+  {type:'node',id:880092,...coord(3,0),tags:{name:'鳥貴族',brand:'鳥貴族',level:'3'}}]};
+ const original=buildMap(map,{halfSize:1000});
+ const key='way/'+building.id,registry='registry:torikizoku.co.jp:horizontal';
+ const geometry=({id,positions,normals,colors})=>({id,positions,normals,colors});
+ const makeWorld=()=>{
+  const world={sourceMap:map,meshes:original.meshes.map((mesh,i)=>({...mesh,id:'test:'+i})),
+   texturedFaces:[...original.texturedFaces],liveMeshes:new Map(),buildingSlices:new Map(),
+   genericReady:new Map()};
+  let offset=0;
+  for(const batch of original.displayBatches){
+   for(const slice of batch.buildingSlices||[])world.buildingSlices.set(slice.osmKey,
+    {meshIndex:offset+slice.meshIndex,start:slice.start,end:slice.end});
+   offset+=batch.meshes.length;
+  }
+  return world;
+ };
+ for(const order of [['Q123',registry],[registry,'Q123']]){
+  const world=makeWorld();
+  assert.equal(refreshRemoteLogoBuilding(world,key,[order[0]],geometry),true,'first async swap');
+  assert.equal(world.buildingSlices.has(key),false,'original batch slice removed after first swap');
+  assert.equal(refreshRemoteLogoBuilding(world,key,[order[1]],geometry),true,'late async logo must update live mesh');
+  assert.deepEqual([...world.genericReady.get(key)].sort(),[...order].sort(),'both successful logos remain ready');
+  assert.ok(world.texturedFaces.some(face=>face.texture==='wikidata:Q123'),'P154 facade retained');
+  assert.ok(world.texturedFaces.some(face=>face.texture===registry),'Registry facade added');
+  const before=world.liveMeshes.get(key);
+  assert.equal(refreshRemoteLogoBuilding(world,key,['registry:missing.example:horizontal'],geometry),false,
+   'invalid new logo must not alter a successful building');
+  assert.equal(world.liveMeshes.get(key),before,'failed addition keeps the last valid mesh');
+ }
+ console.log('Optional logo catalog, priority, level variants and late multi-logo swaps: PASS');
 }finally{globalThis.fetch=previousFetch;}
