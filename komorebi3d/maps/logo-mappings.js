@@ -44,10 +44,13 @@ const safeKey=key=>typeof key==='string'&&Boolean(key.trim())&&
  !['__proto__','prototype','constructor'].includes(key);
 const put=(map,key,value)=>Object.defineProperty(map,key,{value,enumerable:true,writable:true,configurable:true});
 const MODES=['brand','name'];
-function displaySettings(record,type){
+function displaySettings(record,type,allowLegacy=false){
  if(!Object.hasOwn(record,type))return null;
  const input=record[type];
- if(!isPlain(input)||Object.keys(input).some(k=>!['background','reverse'].includes(k)))
+ // Only persisted older v2 data can use the retired string field. Picker v2
+ // notifications and new writes must use the boolean 'reversed' contract.
+ const allowed=allowLegacy?['background','reversed','reverse']:['background','reversed'];
+ if(!isPlain(input)||Object.keys(input).some(k=>!allowed.includes(k)))
   throw Error('ロゴの表示設定が不正です');
  const output={};
  if(Object.hasOwn(input,'background')){
@@ -55,9 +58,14 @@ function displaySettings(record,type){
    throw Error('ロゴ背景色が不正です');
   output.background=input.background;
  }
+ if(Object.hasOwn(input,'reversed')){
+  if(typeof input.reversed!=='boolean')throw Error('ロゴreversed設定はbooleanで指定してください');
+  output.reversed=input.reversed;
+ }
  if(Object.hasOwn(input,'reverse')){
-  if(!['none','full'].includes(input.reverse))throw Error('ロゴreverse設定が不正です');
-  output.reverse=input.reverse;
+  if(Object.hasOwn(input,'reversed'))throw Error('旧reverseとreversedは同時に指定できません');
+  if(!['none','full'].includes(input.reverse))throw Error('旧ロゴreverse設定が不正です');
+  output.reversed=input.reverse==='full';
  }
  return output;
 }
@@ -74,7 +82,7 @@ function entryFrom(value,store=false){
   entry.match=MODES.filter(kind=>value.match.includes(kind));
  }
  for(const type of ['horizontal','symbol']){
-  const config=displaySettings(value,type);
+  const config=displaySettings(value,type,true);
   if(config)entry[type]=config;
  }
  return entry;
