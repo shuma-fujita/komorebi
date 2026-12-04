@@ -113,10 +113,10 @@ export function resolveMappedLogoDisplay(tags,element){
 // Style-specific texture IDs prevent two tenants sharing an image but using
 // different colors from accidentally sharing the same GPU texture.
 function normalizedDisplay(input){
- const reverse=input?.reverse==='full'?'full':'none';
+ const reversed=input?.reversed===true;
  const background=typeof input?.background==='string'&&/^#[0-9a-f]{6}$/i.test(input.background)
   ?input.background.toUpperCase():'auto';
- return {reverse,background};
+ return {reversed,background};
 }
 // Use the same grouping for initial and late-arriving building candidates.
 // A single domain can have store-specific display settings; never merge those
@@ -146,8 +146,8 @@ export function registryLogoChoice(domain,upper=false,settings=null){
  const item=logos.get(type);
  if(!item)return null;
  const display=normalizedDisplay(settings?.[type]);
- const variant=display.reverse==='none'&&display.background==='auto'?'':':'+
-  (display.reverse==='full'?'r1':'r0')+'-'+
+ const variant=!display.reversed&&display.background==='auto'?'':':'+
+  (display.reversed?'r1':'r0')+'-'+
   (display.background==='auto'?'auto':display.background.slice(1));
  return {id:'registry:'+domain+':'+type+variant,domain,type,ratio:item.ratio,display,
   url:BASE+'logos/'+encodeURIComponent(domain)+'/'+encodeURIComponent(item.file)};
@@ -156,7 +156,7 @@ export function registryLogoForId(id){
  const match=/^registry:([a-z0-9.-]+):(horizontal|symbol)(?::(r0|r1)-(auto|[0-9A-F]{6}))?$/.exec(String(id));
  if(!match)return null;
  const settings={};
- settings[match[2]]={reverse:match[3]==='r1'?'full':'none',
+ settings[match[2]]={reversed:match[3]==='r1',
   background:match[4]&&match[4]!=='auto'?'#'+match[4]:'auto'};
  const choice=registryLogoChoice(match[1],match[2]==='symbol',settings);
  return choice?.id===id?choice:null;
