@@ -402,7 +402,7 @@ export function createMapFacadeTextureLayer(renderer){
     const display=registryId?registryLogoForId(registryId)?.display:null;
     // Explicit Registry display settings change only this sign texture.
     // Untouched P154, Registry and dedicated facades keep their original path.
-    const styled=display&&(display.reverse==='full'||display.background!=='auto');
+    const styled=display&&(display.reversed===true||display.background!=='auto');
     const prepared=styled?prepareLogoDisplay(remote,display):null;
     const reverse=!prepared&&signOverride?.reverse?reverseCommonsColors(remote):null;
     const logoSource=prepared?.image??reverse?.image??remote;
