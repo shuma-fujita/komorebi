@@ -17,7 +17,7 @@
 
 ### 描画・店舗外観・UI
 - ユーザー実機PASS：ロゴ紐付けJSON v2移行後の既存ロゴ表示は確認済み。
-- P154のreverse/reverse-bottomを挙動変更なしで共通モジュールへ分離。Logo Registryのmockプレビューも同モジュールを参照する方針。現行P154表示とA/Bの実機確認は変更後別途必要。
+- P154のreverse/reverse-bottomを画素ロジック不変で共通モジュール `maps/logo-color-reverse.js` へ移管（de0faed）。P154本体・Devkit Logo Registry mock（chappy-devkit a7b0ba3）・Wikidata Logo Lab（chappy-devkit 61a172a）が同じモジュールを参照。Logo Labの別方式Alpha実験は維持。元のreverse関数との内容完全一致を確認。Komorebi Actions/Pages成功。mockのSafari実機・新モジュール参照後のゲーム実機確認は未実施。reverseと色指定のKomorebi JSON保存・建物への新適用は未着手。
 - 2026-12-04 ロゴ紐付けをversion 2の `logos`（名前1か所＋match）/ `stores` に移行。GitHub保存もv2を出力。旧v1は読み取り時にv2へ変換し、既存の店別優先・brandなしのnameフォールバック・P154併存を維持。背景色とreverseは今回は未適用。衝突する旧brand/name別ドメインは黙って移行せずエラーとする。旧/新のmodule URL二重登録を修正しRegistryを単一参照化。テスト・ビルド・Pagesデプロイ成功（549b04d）。v2移行のSafari実機確認待ち。
 - ユーザー報告：RIZAPの通常壁ちらつき、セブンの専用帯ちらつき解消をSafari実機でPASS。今回のv2移行については別途実機確認が必要。
 - 固有ファサードのカラー帯を白背景への重ね描きから、共通の非重複壁面パネルへ変更。看板画像とも同じ平面で領域を分割。RIZAPの共通壁面除外は維持し、セブン等のSafari実機・A/Bは未検証。
