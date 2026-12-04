@@ -55,7 +55,7 @@ export function reverseCommonsColors(image){
   data[i+3]=255;
  }
  ctx.putImageData(pixels,0,0);
- return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2],transparentCutout:!bg};
+ return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
 }
 
 // One source for extracting a foreground layer independently of its background.
@@ -266,5 +266,5 @@ export function reverseSvgColors(text,{reversed=true,background=null}={}){
   const backdrop=rect();backdrop.setAttribute('fill',hex(primary));backdrop.setAttribute('mask','url(#'+id+')');
   root.prepend(defs,backdrop);
  }
- return {svg:new XMLSerializer().serializeToString(root),background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
+ return {svg:new XMLSerializer().serializeToString(root),background:(primary[0]<<16)|(primary[1]<<8)|primary[2],transparentCutout:!bg};
 }
