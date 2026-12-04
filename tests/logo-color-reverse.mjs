@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import {reverseCommonsColors} from '../komorebi3d/maps/logo-color-reverse.js';
+import {WIKIDATA_SIGN_OVERRIDES} from '../komorebi3d/objects/buildings/logos/wikidata-sign-config.js';
 
 function sample(width,height,paint){
  const pixels=new Uint8ClampedArray(width*height*4);
@@ -41,4 +42,11 @@ assert.equal(twoTone.result.background,0x008838);
 assert.deepEqual(rgb(twoTone.pixels,24,14,5),[255,255,255]);
 assert.deepEqual(rgb(twoTone.pixels,24,5,5),yellow.slice(0,3));
 assert.deepEqual(rgb(twoTone.pixels,24,0,0),green.slice(0,3));
+// The P154 per-QID flags and the Registry JSON share a boolean name.
+// Do not reintroduce an unrelated `reverse` field by mistake.
+for(const options of Object.values(WIKIDATA_SIGN_OVERRIDES)){
+ assert.equal(Object.hasOwn(options,'reverse'),false,'legacy P154 reverse key is retired');
+ if(Object.hasOwn(options,'reversed'))
+  assert.equal(typeof options.reversed,'boolean','P154 reverse flags are booleans');
+}
 console.log('Shared P154 normal reverse pixel rules: PASS');
