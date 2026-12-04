@@ -1,5 +1,5 @@
 // Optional external logo catalog. No dependency on the external application's JavaScript.
-import {loadPublicLogoMappings,resolveLogoMapping,validLogoDomain} from './logo-mappings.js?v=logo-mapping-v2-20261204';
+import {loadPublicLogoMappings,resolveLogoMapping,resolveLogoMappingEntry,validLogoDomain} from './logo-mappings.js?v=logo-display-editor-20261204';
 const BASE='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const VALID_FILE=/^(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp|jpg|jpeg|avif)$/;
 const VALID_EXT=/^(?:svg|png|webp|jpg|jpeg|avif)$/;
@@ -104,7 +104,21 @@ export function resolveMappedLogoDomain(tags,element){
  const domain=resolveLogoMapping(catalog.mappings,item);
  return domain&&catalog.records.has(domain)?domain:null;
 }
-export function registryLogoChoice(domain,upper=false){
+export function resolveMappedLogoDisplay(tags,element){
+ if(!catalog)return null;
+ const item={tags,osmType:element?.type,osmId:element?.id};
+ const entry=resolveLogoMappingEntry(catalog.mappings,item);
+ return entry?{horizontal:entry.horizontal||null,symbol:entry.symbol||null}:null;
+}
+// Style-specific texture IDs prevent two tenants sharing an image but using
+// different colors from accidentally sharing the same GPU texture.
+function normalizedDisplay(input){
+ const reverse=input?.reverse==='full'?'full':'none';
+ const background=typeof input?.background==='string'&&/^#[0-9a-f]{6}$/i.test(input.background)
+  ?input.background.toUpperCase():'auto';
+ return {reverse,background};
+}
+export function registryLogoChoice(domain,upper=false,settings=null){
  if(!catalog||!validLogoDomain(domain))return null;
  const logos=catalog.records.get(domain);
  if(!logos)return null;
@@ -112,13 +126,20 @@ export function registryLogoChoice(domain,upper=false){
  const type=logos.has(preferred)?preferred:(preferred==='symbol'?'horizontal':'symbol');
  const item=logos.get(type);
  if(!item)return null;
- return {id:'registry:'+domain+':'+type,domain,type,ratio:item.ratio,
+ const display=normalizedDisplay(settings?.[type]);
+ const variant=display.reverse==='none'&&display.background==='auto'?'':':'+
+  (display.reverse==='full'?'r1':'r0')+'-'+
+  (display.background==='auto'?'auto':display.background.slice(1));
+ return {id:'registry:'+domain+':'+type+variant,domain,type,ratio:item.ratio,display,
   url:BASE+'logos/'+encodeURIComponent(domain)+'/'+encodeURIComponent(item.file)};
 }
 export function registryLogoForId(id){
- const match=/^registry:([a-z0-9.-]+):(horizontal|symbol)$/.exec(String(id));
+ const match=/^registry:([a-z0-9.-]+):(horizontal|symbol)(?::(r0|r1)-(auto|[0-9A-F]{6}))?$/.exec(String(id));
  if(!match)return null;
- const choice=registryLogoChoice(match[1],match[2]==='symbol');
+ const settings={};
+ settings[match[2]]={reverse:match[3]==='r1'?'full':'none',
+  background:match[4]&&match[4]!=='auto'?'#'+match[4]:'auto'};
+ const choice=registryLogoChoice(match[1],match[2]==='symbol',settings);
  return choice?.id===id?choice:null;
 }
 export function registryImageError(id){return imageErrors.get(id)||null;}
