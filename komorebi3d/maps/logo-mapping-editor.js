@@ -64,7 +64,7 @@ export function attachLogoMappingEditor(form,item){
   current.textContent='現在のGitHub設定：'+(existing||'未設定');
   const settings=draftDisplay?['horizontal','symbol'].map(type=>{
    const value=draftDisplay[type]||{};
-   return type+': Reverse '+(value.reverse==='full'?'ON':'OFF')+' / 背景 '+(value.background||'auto');
+   return type+': Reverse '+(value.reversed===true?'ON':'OFF')+' / 背景 '+(value.background||'auto');
   }).join('　'):'';
   selected.textContent='選択中：'+(draft||'なし')+(settings?'\n'+settings:'');
   selected.style.whiteSpace='pre-wrap';
