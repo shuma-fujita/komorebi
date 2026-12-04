@@ -191,6 +191,26 @@ try{
   const registryFaces=world.texturedFaces.filter(face=>face.texture===registry);
   assert.equal(wikiFaces.length,1,'Wiki tenant retained');
   assert.equal(registryFaces.length,1,'Registry tenant displayed');
+  // Validate the actual published shell, not only a geometry planner:
+  // opaque walls must be absent behind remote upper-floor image inlays.
+  const noWallAcross=(mesh,wallZ,y)=>{
+   for(let i=0;i<mesh.positions.length;i+=9){
+    const z=[mesh.positions[i+2],mesh.positions[i+5],mesh.positions[i+8]];
+    if(z.some(value=>Math.abs(value-wallZ)>1e-4))continue;
+    const x=[mesh.positions[i],mesh.positions[i+3],mesh.positions[i+6]];
+    if(Math.max(...x)-Math.min(...x)<.1)continue;
+    const h=[mesh.positions[i+1],mesh.positions[i+4],mesh.positions[i+7]];
+    if(Math.min(...h)<y-.01&&Math.max(...h)>y+.01)return false;
+   }
+   return true;
+  };
+  const shell=world.liveMeshes.get(key);
+  assert.ok(noWallAcross(shell,-10,10.5),
+   'Registry upper-floor image replaces its opaque wall rather than z-fighting');
+  assert.ok(noWallAcross(shell,-10,16.5),
+   'independent Wiki upper-floor image uses the same exclusion');
+  assert.equal(noWallAcross(shell,-10,6),false,
+   'unoccupied floors retain their ordinary wall');
   const maxWikiY=Math.max(...wikiFaces[0].positions.filter((_,i)=>i%3===1));
   assert.ok(maxWikiY<4.1,'Registry overrides shared level three, not unrelated Wiki ground tenant');
   assert.ok([...world.liveMeshes.keys()].every(k=>k===key||k.startsWith(key+'|logo:')),
