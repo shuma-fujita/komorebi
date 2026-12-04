@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-mapping-v2-20261204';
+import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-display-editor-20261204';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js';
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from '../komorebi3d/maps/remote-logo-queue.js';
