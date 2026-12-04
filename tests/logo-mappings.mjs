@@ -56,16 +56,40 @@ assert.deepEqual(parseLogoMappings({version:1,brands:{鳥貴族:'torikizoku.co.j
  names:{鳥貴族:'torikizoku.co.jp'},stores:{}}).logos['鳥貴族'],common.logos['鳥貴族']);
 const futureStyle=parseLogoMappings({version:2,logos:{鳥貴族:{
  domain:'torikizoku.co.jp',match:['brand','name'],
- horizontal:{background:'#FFFFFF',reverse:'none'},symbol:{reverse:'full'}}},
+ horizontal:{background:'#FFFFFF',reversed:false},symbol:{reversed:true}}},
  stores:{'node/99':{domain:'other.example',horizontal:{background:'auto'}}}});
 assert.deepEqual(setLogoMapping(futureStyle,brand,'brand','new.example').logos['鳥貴族'].horizontal,
- {background:'#FFFFFF',reverse:'none'},'editing a mapping retains future display settings');
+ {background:'#FFFFFF',reversed:false},'editing a mapping retains future display settings');
 assert.equal(setLogoMapping(futureStyle,brand,'store','another.example').stores['node/100'].domain,'another.example');
 assert.equal(parseLogoMappings(futureStyle).stores['node/99'].horizontal.background,'auto');
-assert.equal(parseLogoMappings(futureStyle).logos['鳥貴族'].symbol.reverse,'full');
+assert.equal(parseLogoMappings(futureStyle).logos['鳥貴族'].symbol.reversed,true);
 assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{
  domain:'torikizoku.co.jp',match:['brand'],symbol:{reverse:'bottom'}}},stores:{}}),
  /ロゴreverse設定が不正です/,'retired Reverse Bottom must fail explicitly, not be silently changed');
+// Persisted pre-migration v2 settings are readable but normalize to boolean.
+// The new Picker v2 contract must reject legacy string modes and invalid types.
+const oldStyle=parseLogoMappings({version:2,logos:{鳥貴族:{
+ domain:'torikizoku.co.jp',match:['brand','name'],
+ horizontal:{background:'#E6BD35',reverse:'none'},symbol:{reverse:'full'}}},stores:{}});
+assert.deepEqual(oldStyle.logos['鳥貴族'].horizontal,{background:'#E6BD35',reversed:false});
+assert.deepEqual(oldStyle.logos['鳥貴族'].symbol,{reversed:true});
+const pickerV2={type:'logo-selected',version:2,domain:'torikizoku.co.jp',logos:{
+ horizontal:{background:'#E6BD35',reversed:false},symbol:{background:'auto',reversed:true}
+}};
+assert.equal(validLogoSelection(pickerV2),true,'boolean v2 Picker is accepted');
+assert.equal(validLogoSelection({...pickerV2,logos:{...pickerV2.logos,
+ horizontal:{background:'auto',reversed:'false'}}}),false,'string booleans are rejected');
+assert.equal(validLogoSelection({...pickerV2,logos:{...pickerV2.logos,
+ horizontal:{background:'auto',reverse:'none'}}}),false,'old Picker v2 reverse string is rejected');
+assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{
+ domain:'torikizoku.co.jp',match:['brand'],horizontal:{reversed:1}}},stores:{}}),
+ /boolean/,'numeric values cannot silently toggle Reverse');
+assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{
+ domain:'torikizoku.co.jp',match:['brand'],horizontal:{reverse:'none',reversed:false}}},stores:{}}),
+ /同時/,'ambiguous legacy/new settings must be rejected');
+assert.deepEqual(setLogoMapping(oldStyle,brand,'brand','new.example').logos['鳥貴族'].symbol,
+ {reversed:true},'domain updates retain canonical boolean settings');
+
 assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{domain:'torikizoku.co.jp',match:['name','name']}},stores:{}}));
 assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{domain:'torikizoku.co.jp',match:['wildcard']}},stores:{}}));
 assert.throws(()=>parseLogoMappings({version:2,logos:{鳥貴族:{domain:'torikizoku.co.jp',match:['brand'],horizontal:{background:'red'}}},stores:{}}));
