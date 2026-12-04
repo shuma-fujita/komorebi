@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {chooseFacadeCornerColor as choose,fitFacadeLogoImage} from '../komorebi3d/maps/map-facade-textures.js?v=p154-aspect-20261205';
+import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspectRatio} from '../komorebi3d/maps/map-facade-textures.js?v=p154-aspect-20261205';
 import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=p154-aspect-20261205';
 import {buildMap} from '../komorebi3d/maps/map-builder.js?v=p154-aspect-20261205';
 import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=p154-aspect-20261205';
@@ -292,3 +292,69 @@ for(const [sw,sh,signAspect,pad] of [
 }
 assert.equal(fitFacadeLogoImage(512,512,400,0,4),null);
 console.log('Remote logo visible aspect and UV crop: PASS');
+
+
+// Runtime contract: an asynchronous P154 image loads before any tenant
+// overlay exists. The later image sign must read its natural ratio from
+// the very same facade module that recorded it.
+{
+ const before={fetch:globalThis.fetch,Image:globalThis.Image,document:globalThis.document};
+ const id='Q987654321';
+ let finalDraw=null;
+ try{
+  globalThis.fetch=async url=>{
+   const text=String(url);
+   if(text.includes('wikidata.org/w/api.php'))return {ok:true,json:async()=>({
+    entities:{[id]:{claims:{P154:[{rank:'normal',mainsnak:{snaktype:'value',
+     datavalue:{value:'Aspect fixture.svg'}}}]}}}
+   })};
+   if(text.includes('commons.wikimedia.org/w/api.php'))return {ok:true,json:async()=>({
+    query:{pages:{'1':{imageinfo:[{url:'https://upload.wikimedia.org/test/aspect.svg'}]}}}
+   })};
+   throw Error('Unexpected P154 fixture request: '+text);
+  };
+  globalThis.Image=class{
+   constructor(){this.naturalWidth=400;this.naturalHeight=100;}
+   set src(url){this._src=url;queueMicrotask(()=>this.onload?.());}
+   get src(){return this._src;}
+  };
+  globalThis.document={createElement:()=>({
+   width:0,height:0,getContext(){return{
+    drawImage(...args){if(args.length===9)finalDraw=args;},
+    getImageData(_x,_y,w,h){
+     const data=new Uint8ClampedArray(w*h*4);
+     if(w===400&&h===100)for(let y=10;y<90;y++)for(let x=50;x<350;x++)
+      data[(y*w+x)*4+3]=255;
+     return {data};
+    }
+   };}
+  })};
+  const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,
+   getAttribLocation:()=>0,getUniformLocation:()=>0},{
+   get:(target,key)=>key in target?target[key]:
+    typeof key==='string'&&key===key.toUpperCase()?key:
+    typeof key==='string'&&key.startsWith('create')?()=>({}):()=>{}
+  });
+  const layer=createMapFacadeTextureLayer({gl});
+  layer.preloadGeneric(id);
+  for(let i=0;i<40;i++)await Promise.resolve();
+  assert.ok(layer.preloadGeneric(id),'P154 test fixture has been decoded and uploaded');
+  assert.equal(getFacadeImageAspectRatio('wikidata:'+id),4,
+   'decoded 400:100 Commons ratio must be shared with geometry');
+  const faces=[];
+  assert.equal(paintImageFacade(()=>{},{},polygon,{
+   bottom:3,top:6,texture:'wikidata:'+id,backgroundColor:0xffffff,
+   texturedFaces:faces,logoWallIndices:[0],entranceEdgeIndex:0
+  }),true);
+  assert.equal(faces[0].logoAspectRatio,4,'P154 sign uses the real image ratio');
+  assert.ok(finalDraw&&finalDraw.length===9,'Commons logo is placed in UV canvas');
+  assert.ok(Math.abs((finalDraw[7]/finalDraw[8])*faces[0].logoAspectRatio-300/80)<1e-10,
+   'Alpha-cropped 300:80 artwork is not distorted by square texture mapping');
+  layer.dispose();
+ }finally{
+  if(before.fetch===undefined)delete globalThis.fetch;else globalThis.fetch=before.fetch;
+  if(before.Image===undefined)delete globalThis.Image;else globalThis.Image=before.Image;
+  if(before.document===undefined)delete globalThis.document;else globalThis.document=before.document;
+ }
+}
+console.log('P154 async ratio handoff and visual aspect: PASS');
