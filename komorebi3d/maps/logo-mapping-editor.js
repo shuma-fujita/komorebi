@@ -1,4 +1,4 @@
-import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,getLogoMappingDisplay,loadPublicLogoMappings,saveLogoMapping} from './logo-mappings.js?v=logo-display-editor-20261204';
+import {LOGO_PICKER_URL,LOGO_PICKER_ORIGIN,validLogoSelection,logoMappingScope,logoMappingKey,getLogoMapping,getLogoMappingDisplay,loadPublicLogoMappings,saveLogoMapping} from './logo-mappings.js?v=logo-reversed-bool-20261205';
 
 // Optional editor panel; neither the game loop nor OSM tag updates wait for it.
 export function attachLogoMappingEditor(form,item){
@@ -92,7 +92,7 @@ export function attachLogoMappingEditor(form,item){
   url.searchParams.set('view','picker');
   url.searchParams.set('editor','1');
   // Keep Safari's sandboxed iframe HTML in step with updated CORS-safe assets.
-  url.searchParams.set('v','20261205-editor-picker-cors-v10');
+  url.searchParams.set('v','20261205-reversed-bool-v11');
   // Prefill only the currently linked Registry logo; a new logo starts clean.
   if(draft&&draftDisplay&&Object.keys(draftDisplay).length){
    url.searchParams.set('linked',draft);
