@@ -53,6 +53,18 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
  export function getFacadeImageAspectRatio(texture,fallback=1){
   return imageAspectRatios.get(texture)??fallback;
  }
+ // A rectangular source is stored in a square UV texture. The physical sign
+ // stretches that texture by facadeAspect, so compensate in the destination
+ // rectangle: its physical width/height must equal the cropped source ratio.
+ export function fitFacadeLogoImage(canvasWidth,canvasHeight,sourceWidth,sourceHeight,facadeAspect,padding=0){
+  if(![canvasWidth,canvasHeight,sourceWidth,sourceHeight,facadeAspect].every(
+   v=>Number.isFinite(v)&&v>0)||!Number.isFinite(padding)||padding<0||padding>=.5)
+   return null;
+  const maxWidth=canvasWidth*(1-2*padding),maxHeight=canvasHeight*(1-2*padding);
+  const uvRatio=(sourceWidth/sourceHeight)/facadeAspect;
+  const width=Math.min(maxWidth,maxHeight*uvRatio),height=width/uvRatio;
+  return {x:(canvasWidth-width)/2,y:(canvasHeight-height)/2,width,height};
+ }
  export function prepareFacadeImageMetadata(){
   if(typeof Image==='undefined')return Promise.resolve(imageAspectRatios.size);
   if(metadataPending)return metadataPending;
@@ -387,17 +399,19 @@ export function createMapFacadeTextureLayer(renderer){
     // successfully. Fill the square texture in that case: UV geometry restores
     // the original proportions. Otherwise preserve the old contain fallback.
     const remoteAspect=remote.naturalWidth/remote.naturalHeight;
+    // Remote images finish before their tenant overlay geometry is built.
+    // The SAME module supplies the real image ratio when that mesh is created.
     imageAspectRatios.set(name,remoteAspect);
     const actualAspect=resource.geometryAspect??remoteAspect;
-    const geometryMatchesCommons=Number.isFinite(actualAspect)&&actualAspect>0&&
+    const geometryMatchesCommons=resource.geometryAspect!==null&&
+     Number.isFinite(actualAspect)&&actualAspect>0&&
      Math.abs(actualAspect/remoteAspect-1)<.01;
-    const scale=Math.min(width/sw,height/sh);
-    // Preserve baked-in margins on background-bearing logos. Unknown corners retain the previous padding.
-    // Keep the existing contain fallback when the actual UV ratio differs.
+    // The visible alpha bounds may have a DIFFERENT aspect from the full file.
+    // Preserve that visible aspect too, even when padding/cropping is applied.
     const corners=inspectCommonsCorners(remote);
     const padding=geometryMatchesCommons&&corners.transparent!==false ? .2 : 0;
-    const w=geometryMatchesCommons?width*(1-2*padding):sw*scale;
-    const h=geometryMatchesCommons?height*(1-2*padding):sh*scale;
+    const fitted=fitFacadeLogoImage(width,height,sw,sh,actualAspect,padding);
+    if(!fitted)throw Error('Invalid logo or facade aspect ratio');
     const signOverride=wikidataId?WIKIDATA_SIGN_OVERRIDES[wikidataId]:null;
     const display=registryId?registryLogoForId(registryId)?.display:null;
     // Explicit Registry display settings change only this sign texture.
@@ -406,7 +420,7 @@ export function createMapFacadeTextureLayer(renderer){
     const prepared=styled?prepareLogoDisplay(remote,display):null;
     const reverse=!prepared&&signOverride?.reversed?reverseCommonsColors(remote):null;
     const logoSource=prepared?.image??reverse?.image??remote;
-    ctx.drawImage(logoSource,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
+    ctx.drawImage(logoSource,sx,sy,sw,sh,fitted.x,fitted.y,fitted.width,fitted.height);
     if(upload(canvas)){
      resource.commonsCornerColor=prepared?.background??signOverride?.background??reverse?.background??corners.color;
      if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
