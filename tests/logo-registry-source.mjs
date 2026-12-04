@@ -81,6 +81,16 @@ try{
  assert.ok(registryLogoChoice('other.example',false)?.url.endsWith('/horizontal.jpeg'));
  assert.ok(registryLogoForId('registry:other.example:horizontal')?.url.endsWith('/horizontal.jpeg'));
  assert.equal(registryLogoChoice('other.example',false)?.type,'horizontal');
+ const reversedChoice=registryLogoChoice('other.example',false,{
+  horizontal:{reversed:true,background:'#E6BD35'}
+ });
+ assert.equal(reversedChoice.id,'registry:other.example:horizontal:r1-E6BD35',
+  'boolean true selects the reversed texture variant');
+ assert.deepEqual(registryLogoForId(reversedChoice.id)?.display,
+  {reversed:true,background:'#E6BD35'},'texture variant roundtrips boolean display');
+ assert.equal(registryLogoChoice('other.example',false).id,'registry:other.example:horizontal',
+  'boolean false and automatic background preserve the old default texture ID');
+
  assert.equal(registryLogoForId('registry:bad.example:horizontal'),null);
  assert.equal(registryLogoForId('registry:other.example:symbol')?.ratio,1);
  assert.equal(identifyLogoBrand({brand:'鳥貴族'},{type:'node',id:1}).id,'registry:torikizoku.co.jp');
