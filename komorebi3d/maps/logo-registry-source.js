@@ -1,5 +1,5 @@
 // Optional external logo catalog. No dependency on the external application's JavaScript.
-import {loadPublicLogoMappings,resolveLogoMapping,resolveLogoMappingEntry,validLogoDomain} from './logo-mappings.js?v=logo-reversed-bool-20261205';
+import {loadPublicLogoMappings,resolveLogoMapping,resolveLogoMappingEntry,validLogoDomain} from './logo-mappings.js?v=logo-reversed-bool-v2-20261205';
 const BASE='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const VALID_FILE=/^(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp|jpg|jpeg|avif)$/;
 const VALID_EXT=/^(?:svg|png|webp|jpg|jpeg|avif)$/;
