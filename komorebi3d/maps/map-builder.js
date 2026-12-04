@@ -7,7 +7,7 @@ import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/facade-glazing.js';
 import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
 import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=shared-floor-20261126';
 import {matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../objects/buildings/logos/osm-adapter.js?v=logo-mapping-v2-20261204';
-import {registryLogoChoice,getLogoRegistryCatalog} from './logo-registry-source.js?v=logo-mapping-v2-20261204';
+import {registryLogoChoice,registryLogoTargets,getLogoRegistryCatalog} from './logo-registry-source.js?v=logo-display-editor-20261204';
 import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=shared-floor-20261126';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
@@ -81,15 +81,14 @@ export function describeRemoteLogoCandidate(stores,tags,height,inferredLevels,os
   else skipped.push({id,name:names[id]||'',
    reason:matches.every(s=>s.level==null||String(s.level).trim()==='')?'levelタグなし':'描画可能な階なし'});
  }
- const domains=[...new Set((stores||[]).map(s=>s.brand?.registryDomain).filter(Boolean))];
- for(const domain of domains){
-  const registryStores=stores.map(s=>s.brand?.registryDomain===domain
-   ?{...s,brand:{...s.brand,id:'registry:'+domain}}:s);
-  const spans=resolveLogoLevels(registryStores,tags,height,inferredLevels,'registry:'+domain);
+ for(const target of registryLogoTargets(stores)){
+  const eligible=(stores||[]).map(store=>target.stores.includes(store)
+   ?{...store,brand:{...store.brand,id:target.brandId}}:store);
+  const spans=resolveLogoLevels(eligible,tags,height,inferredLevels,target.brandId);
   const ground=spans.find(span=>Math.abs(span.bottom)<1e-8);
   const variants=[...new Set(contiguousLogoGroups(spans).map(group=>{
    const groundOnly=ground&&group.bottom<1e-8&&group.top<=ground.top+1e-8;
-   return registryLogoChoice(domain,!groundOnly)?.id;
+   return registryLogoChoice(target.domain,!groundOnly,target.display)?.id;
   }).filter(Boolean))];
   ids.push(...variants);
  }
