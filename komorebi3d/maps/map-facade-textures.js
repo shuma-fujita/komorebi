@@ -2,8 +2,8 @@
 // Opaque solid wall bands and PNG logo inlays share one facade plane.
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
-import {registryLogoForId,loadRegistryLogoImage} from './logo-registry-source.js?v=logo-display-editor-20261204';
-import {reverseCommonsColors,prepareLogoDisplay} from './logo-color-reverse.js?v=logo-display-shared-20261204';
+import {registryLogoForId,loadRegistryLogoImage} from './logo-registry-source.js?v=logo-reversed-bool-20261205';
+import {reverseCommonsColors,prepareLogoDisplay} from './logo-color-reverse.js?v=logo-reversed-bool-20261205';
 import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=special-sign-overrides-removed-20261204';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
