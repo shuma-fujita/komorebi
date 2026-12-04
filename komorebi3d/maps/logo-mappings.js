@@ -227,6 +227,7 @@ export async function saveLogoMapping(token,item,scope,domain,display=null){
  const bytes=Uint8Array.from(atob(raw.content.replace(/\s/g,'')),ch=>ch.charCodeAt(0));
  const data=parseLogoMappings(JSON.parse(new TextDecoder().decode(bytes)));
  const updated=setLogoMapping(data,item,scope,domain,display);
+ if(JSON.stringify(updated)===JSON.stringify(data))return data;
  const response=await fetch(url,{method:'PUT',headers,body:JSON.stringify({
   message:'common: Update logo mapping ('+scope+' '+key+')',
   sha:raw.sha,branch:'main',content:encodeBase64Unicode(JSON.stringify(updated,null,2)+'\n')
