@@ -314,8 +314,13 @@ console.log('Remote logo visible aspect and UV crop: PASS');
    throw Error('Unexpected P154 fixture request: '+text);
   };
   globalThis.Image=class{
-   constructor(){this.naturalWidth=400;this.naturalHeight=100;}
-   set src(url){this._src=url;queueMicrotask(()=>this.onload?.());}
+   // An unloaded HTMLImageElement has zero natural dimensions. The remote
+   // Wikimedia image receives its dimensions only after src is assigned.
+   constructor(){this.naturalWidth=0;this.naturalHeight=0;}
+   set src(url){
+    this._src=url;this.naturalWidth=400;this.naturalHeight=100;
+    queueMicrotask(()=>this.onload?.());
+   }
    get src(){return this._src;}
   };
   globalThis.document={createElement:()=>({
