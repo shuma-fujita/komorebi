@@ -91,6 +91,11 @@ export function attachLogoMappingEditor(form,item){
   const url=new URL(LOGO_PICKER_URL);
   url.searchParams.set('view','picker');
   url.searchParams.set('editor','1');
+  // Prefill only the currently linked Registry logo; a new logo starts clean.
+  if(draft&&draftDisplay&&Object.keys(draftDisplay).length){
+   url.searchParams.set('linked',draft);
+   url.searchParams.set('display',JSON.stringify(draftDisplay));
+  }
   url.searchParams.set('q',String(item.tags?.brand||item.tags?.name||item.name||'').slice(0,150));
   url.searchParams.set('targetOrigin',location.origin);
   iframe.src=url.href;
