@@ -139,10 +139,10 @@ export function separateLogoLayer(original,painted,backgroundRGB){
  return layer;
 }
 
-export function prepareLogoDisplay(image,{reverse='none',background='auto'}={}){
+export function prepareLogoDisplay(image,{reversed=false,background='auto'}={}){
  const manual=typeof background==='string'&&/^#[0-9a-f]{6}$/i.test(background)
   ?Number.parseInt(background.slice(1),16):null;
- const result=reverse==='full'?reverseCommonsColors(image):null;
+ const result=reversed?reverseCommonsColors(image):null;
  const converted=result?.image??image;
  const inferred=result?.background??null;
  // Keep unchanged images untouched (including SVG vectors) without a manual background.
