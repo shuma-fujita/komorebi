@@ -2,6 +2,7 @@
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
 import {buildMap} from './map-builder.js?v=logo-metadata-v3-20261204';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
+import {matchLogoBuildings} from '../objects/buildings/logos/osm-adapter.js?v=logo-metadata-v3-20261204';
 import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from './map-occupants.js?v=shared-outside-1m-20261119';
 const facilities=['shop','amenity','tourism','office','leisure','healthcare'];
 let revision=0;
@@ -194,8 +195,14 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  // When Registry arrives after Commons, repaint ONLY those Wiki overlays that
  // share its tenant. All other existing logos and their GPU geometry survive.
  const accepted=new Set([...previous,...incoming.keys()]);
- if([...incoming.keys()].some(candidate=>candidate.startsWith('registry:'))){
-  for(const candidate of previous)if(!candidate.startsWith('registry:'))
+ const newlyCovered=new Set([...incoming.keys()].filter(candidate=>candidate.startsWith('registry:'))
+  .map(keyDomain));
+ if(newlyCovered.size){
+  const context=localContext(world.sourceMap,building,origin);
+  const tenants=matchLogoBuildings(context.elements,point=>projected(point,origin),1000).get(building.id)||[];
+  const linkedQids=new Set(tenants.filter(store=>newlyCovered.has(store.brand?.registryDomain))
+   .map(store=>store.brand?.wikidataId).filter(Boolean));
+  for(const candidate of previous)if(linkedQids.has(candidate))
    incoming.set(candidate,overlay(candidate,covered));
  }
  const nextGeometry=new Map();

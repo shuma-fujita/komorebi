@@ -98,7 +98,8 @@ try{
   geometry:[[-12,-10],[12,-10],[12,10],[-12,10],[-12,-10]].map(([x,z])=>coord(x,z))};
  const map={tile,elements:[building,
   {type:'node',id:880091,...coord(-3,0),tags:{name:'Commons店',level:'0','brand:wikidata':'Q123'}},
-  {type:'node',id:880092,...coord(3,0),tags:{name:'鳥貴族',brand:'鳥貴族',level:'3','brand:wikidata':'Q123'}}]};
+  {type:'node',id:880092,...coord(3,0),tags:{name:'鳥貴族',brand:'鳥貴族',level:'3','brand:wikidata':'Q123'}},
+  {type:'node',id:880093,...coord(5,0),tags:{name:'無関係なWiki店舗',level:'5','brand:wikidata':'Q234'}}]};
  const original=buildMap(map,{halfSize:1000});
  const key='way/'+building.id,registry='registry:torikizoku.co.jp:horizontal';
  const geometry=({id,positions,normals,colors})=>({id,positions,normals,colors});
@@ -117,11 +118,16 @@ try{
  for(const order of [['Q123',registry],[registry,'Q123']]){
   const world=makeWorld(),slice=world.buildingSlices.get(key);
   const originalMesh=world.meshes[slice.meshIndex];
+  assert.equal(refreshRemoteLogoBuilding(world,key,['Q234'],geometry),true,'unrelated Wiki tenant');
+  const untouched=world.texturedFaces.find(face=>face.texture==='wikidata:Q234');
+  assert.ok(untouched,'independent Wiki tenant has a facade');
   assert.equal(refreshRemoteLogoBuilding(world,key,[order[0]],geometry),true,'first tenant overlay');
   assert.equal(world.buildingSlices.has(key),true,'original building slice stays untouched');
   assert.equal(world.meshes[slice.meshIndex],originalMesh,'original batched geometry retained by identity');
   assert.equal(refreshRemoteLogoBuilding(world,key,[order[1]],geometry),true,'second tenant overlay');
-  assert.deepEqual([...world.genericReady.get(key)].sort(),[...order].sort(),'both sources remain ready');
+  assert.deepEqual([...world.genericReady.get(key)].sort(),[...order,'Q234'].sort(),'independent sources remain ready');
+  assert.equal(world.texturedFaces.find(face=>face.texture==='wikidata:Q234'),untouched,
+   'Registry override never rebuilds an unrelated tenant facade');
   const wikiFaces=world.texturedFaces.filter(face=>face.texture==='wikidata:Q123');
   const registryFaces=world.texturedFaces.filter(face=>face.texture===registry);
   assert.equal(wikiFaces.length,1,'Wiki tenant retained');
