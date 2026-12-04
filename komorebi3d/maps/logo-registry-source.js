@@ -118,6 +118,25 @@ function normalizedDisplay(input){
   ?input.background.toUpperCase():'auto';
  return {reverse,background};
 }
+// Use the same grouping for initial and late-arriving building candidates.
+// A single domain can have store-specific display settings; never merge those
+// tenants into one texture just because the source SVG is identical.
+export function registryLogoTargets(stores){
+ const groups=new Map();
+ for(const store of stores||[]){
+  const domain=store.brand?.registryDomain;
+  if(!domain)continue;
+  const display=store.brand.registryDisplay||null;
+  const key=domain+'|'+JSON.stringify(display);
+  let group=groups.get(key);
+  if(!group){
+   group={domain,display,brandId:'registry:'+domain+':group:'+groups.size,stores:[]};
+   groups.set(key,group);
+  }
+  group.stores.push(store);
+ }
+ return [...groups.values()];
+}
 export function registryLogoChoice(domain,upper=false,settings=null){
  if(!catalog||!validLogoDomain(domain))return null;
  const logos=catalog.records.get(domain);
