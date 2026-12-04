@@ -154,14 +154,27 @@ export function prepareLogoDisplay(image,{reversed=false,background='auto'}={}){
 }
 
 
-// Vector-only preview path. Unsupported structures return null so callers can
-// retain the existing raster algorithm. Never insert source XML into the page.
-export function reverseSvgColors(text){
+// Vector-only preview path. Unsupported structures return null; SVG previews retain their original vector. Never insert source XML into the page.
+export function reverseSvgColors(text,{reversed=true}={}){
  if(typeof text!=='string'||text.length>5*1024*1024||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))return null;
  const doc=new DOMParser().parseFromString(text,'image/svg+xml'),root=doc.documentElement;
  if(root.localName!=='svg'||root.namespaceURI!=='http://www.w3.org/2000/svg'||doc.querySelector('parsererror'))return null;
  const shapes=new Set(['path','rect','circle','ellipse','polygon','polyline','line','text','tspan']);
- const allowed=new Set(['svg','g','title','desc',...shapes]);
+ const allowed=new Set(['svg','g','title','desc','defs','style',...shapes]);
+ const classes=new Map();
+ for(const style of root.querySelectorAll('style')){
+  const css=style.textContent;
+  const rule=/\.([\w-]+)\s*\{\s*((?:(?:fill|stroke)\s*:\s*[^;{}]+;?\s*)+)\}/g;
+  if(css.replace(rule,'').trim())return null;
+  for(const m of css.matchAll(rule)){
+   const paints=classes.get(m[1])||{};
+   for(const d of m[2].split(';')){
+    const [k,v]=d.split(':');if(v)paints[k.trim()]=v.trim();
+   }
+   classes.set(m[1],paints);
+  }
+  style.remove();
+ }
  const parse=value=>{
   const v=value.trim().toLowerCase();
   if(v==='none')return null;
@@ -182,6 +195,9 @@ export function reverseSvgColors(text){
    for(const a of e.attributes){
     if(!/^(xmlns|viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-opacity|fill-opacity|opacity|transform|preserveAspectRatio|id|font-size|font-family|font-weight|text-anchor|version|class)$/.test(a.name)||/url\s*\(|javascript:|data:/i.test(a.value))return null;
    }
+   for(const name of (e.getAttribute('class')||'').split(/\s+/)){
+    for(const [k,v] of Object.entries(classes.get(name)||{}))e.setAttribute(k,v);
+   }
    if(!shapes.has(e.localName))continue;
    for(const attr of ['fill','stroke']){
     let owner=e;while(owner&&!owner.hasAttribute(attr))owner=owner.parentElement;
@@ -194,11 +210,15 @@ export function reverseSvgColors(text){
  // Initial vector heuristic: count painted shapes, not pixels. A full-viewBox
  // first rectangle is treated as a background only when its geometry matches.
  const vb=(root.getAttribute('viewBox')||'').trim().split(/[ ,]+/).map(Number);
- const first=[...root.children].find(e=>!['title','desc'].includes(e.localName));
+ const first=root.querySelector('path,rect,circle,ellipse,polygon,polyline,line,text');
  const bgEntry=entries.find(x=>x.e===first&&x.attr==='fill');
- const full=first?.localName==='rect'&&bgEntry&&!first.hasAttribute('transform')&&!first.hasAttribute('rx')&&!first.hasAttribute('ry')&&vb.length===4&&
+ const full=first?.localName==='rect'&&bgEntry&&!first.closest('[transform]')&&!first.hasAttribute('rx')&&!first.hasAttribute('ry')&&vb.length===4&&
   ['x','y','width','height'].every((a,i)=>Number(first.getAttribute(a)??(i<2?0:NaN))===vb[i]);
  const bg=full?bgEntry.rgb:[255,255,255];
+ if(!reversed){
+  if(full)first.remove();
+  return {svg:new XMLSerializer().serializeToString(root),background:null};
+ }
  const bins=new Map();
  for(const x of entries){
   if(x===bgEntry&&full||full&&distance(x.rgb,bg)<55)continue;
