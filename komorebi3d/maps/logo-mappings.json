@@ -58,11 +58,11 @@
       ],
       "horizontal": {
         "background": "#E6BD35",
-        "reverse": "none"
+        "reversed": false
       },
       "symbol": {
         "background": "auto",
-        "reverse": "none"
+        "reversed": false
       }
     },
     "Rizap": {
