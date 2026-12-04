@@ -5,8 +5,8 @@ import {paintConvenienceGlazing,entranceLogoSize,paintConvenienceFasciaDividers}
 import {CONVENIENCE_DOOR_WIDTH_M} from './facade-glazing.js';
 import {getFacadeImageAspectRatio} from '../../maps/map-facade-textures.js?v=registry-stream-tree-20261204';
 import {selectLogoWalls,facadeRoadRank} from '../../maps/entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
-// Step 2: opaque color and PNG logo occupy disjoint regions of ONE plane.
-// Keep the existing logo plane (and existing glazing / fascia offsets).
+// All fascia colors and image UV rectangles are disjoint parts of ONE plane.
+// Local PNG, Wiki and Registry use the same wall-panel geometry.
 const WALL_IMAGE_OFFSET_M=.012;
 const WALL_COLOR_OFFSET_M=WALL_IMAGE_OFFSET_M;
 
@@ -127,34 +127,78 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   const c=place(w,u1,y1,WALL_IMAGE_OFFSET_M),d=place(w,u0,y1,WALL_IMAGE_OFFSET_M);
   texturedQuad(surface,a,b,c,d,uv0,uv1,uv2,uv3);
  }
- function solid(w,u0,u1,y0,y1){
+ // Custom fascia colors are real wall panels, not stripes over a white
+ // rectangle. Split the original plane into disjoint background/color/image
+ // rectangles. This is shared by all sources; PNG is only a legacy adapter.
+ const fasciaBands=Array.isArray(sideBands)&&bandHeight>0?sideBands
+  .filter(b=>b&&b.from>=0&&b.to<=1&&b.to>b.from&&Number.isInteger(b.color))
+  .map(b=>({bottom:referenceBottom+bandHeight*b.from,
+   top:referenceBottom+bandHeight*b.to,color:b.color}))
+  .filter(b=>b.bottom>=logoAreaBottom-1e-7&&b.top<=top+1e-7):[];
+ function panel(w,u0,u1,y0,y1,color){
   if(u1<=u0||y1<=y0)return;
   const a=place(w,u0,y0,WALL_COLOR_OFFSET_M),b=place(w,u1,y0,WALL_COLOR_OFFSET_M);
   const c=place(w,u1,y1,WALL_COLOR_OFFSET_M),d=place(w,u0,y1,WALL_COLOR_OFFSET_M);
-  if(useTexture)surface.backgroundPositions.push(...a,...b,...c,...a,...c,...d);
-  else quad(mesh,a,b,c,d,backgroundColor);
+  if(!useTexture){quad(mesh,a,b,c,d,color);return;}
+  let positions=surface.backgroundPositions;
+  if(color!==backgroundColor){
+   let item=surface.colorBands.find(b=>b.color===color);
+   if(!item){item={color,positions:[]};surface.colorBands.push(item);}
+   positions=item.positions;
+  }
+  positions.push(...a,...b,...c,...a,...c,...d);
  }
- function paintBands(wall,left=0,right=0){
-  if(!Array.isArray(sideBands)||!(bandHeight>0))return;
-  for(const band of sideBands){
-   if(!(band.from>=0&&band.to<=1&&band.to>band.from&&Number.isInteger(band.color)))continue;
-   const y0=referenceBottom+bandHeight*band.from;
-   const y1=referenceBottom+bandHeight*band.to;
-   if(y0<logoAreaBottom-1e-7||y1>top+1e-7)continue;
-   const stripe=(u0,u1)=>{
-    if(u1<=u0)return;
-    const depth=WALL_IMAGE_OFFSET_M+.004;
-    const a=place(wall,u0,y0,depth),b=place(wall,u1,y0,depth);
-    const c=place(wall,u1,y1,depth),d=place(wall,u0,y1,depth);
-    // Render branded stripes in the same unlit facade layer as the logo.
-    if(useTexture){
-     let entry=surface.colorBands.find(item=>item.color===band.color);
-     if(!entry){entry={color:band.color,positions:[]};surface.colorBands.push(entry);}
-     entry.positions.push(...a,...b,...c,...a,...c,...d);
-    }else quad(mesh,a,b,c,d,band.color);
-   };
-   if(bandsAcrossLogo)stripe(0,wall.length);
-   else{stripe(0,left);stripe(right,wall.length);}
+ // Split each ordinary panel at the exact fascia band boundaries. No second
+ // stripe mesh, depth offset, or overlapping white polygon is generated.
+ function solid(w,u0,u1,y0,y1,bandLeft=0,bandRight=0){
+  if(u1<=u0||y1<=y0)return;
+  if(!fasciaBands.length){panel(w,u0,u1,y0,y1,backgroundColor);return;}
+  const xs=[u0,u1];
+  if(!bandsAcrossLogo)for(const x of [bandLeft,bandRight])
+   if(x>u0+1e-8&&x<u1-1e-8)xs.push(x);
+  xs.sort((a,b)=>a-b);
+  for(let i=0;i<xs.length-1;i++){
+   const a=xs[i],b=xs[i+1],middle=(a+b)/2;
+   const striped=bandsAcrossLogo||middle<=bandLeft||middle>=bandRight;
+   if(!striped){panel(w,a,b,y0,y1,backgroundColor);continue;}
+   const ys=[y0,y1];
+   for(const stripe of fasciaBands){
+    if(stripe.bottom>y0+1e-8&&stripe.bottom<y1-1e-8)ys.push(stripe.bottom);
+    if(stripe.top>y0+1e-8&&stripe.top<y1-1e-8)ys.push(stripe.top);
+   }
+   ys.sort((a,b)=>a-b);
+   for(let j=0;j<ys.length-1;j++){
+    const lo=ys[j],hi=ys[j+1],ymid=(lo+hi)/2;
+    // Last supplied band wins, matching the previous paint order.
+    let color=backgroundColor;
+    for(const stripe of fasciaBands)
+     if(ymid>=stripe.bottom&&ymid<stripe.top)color=stripe.color;
+    panel(w,a,b,lo,hi,color);
+   }
+  }
+ }
+ function imageInlay(w,u0,u1,y0,y1,uv){
+  if(!bandsAcrossLogo||!fasciaBands.length){
+   face(w,u0,u1,y0,y1,...uv);return;
+  }
+  // A continuous band may intersect the image on upper-floor facades.
+  // Cut the image UV rectangle at the band edge, not draw over the image.
+  const ys=[y0,y1];
+  for(const stripe of fasciaBands){
+   if(stripe.bottom>y0+1e-8&&stripe.bottom<y1-1e-8)ys.push(stripe.bottom);
+   if(stripe.top>y0+1e-8&&stripe.top<y1-1e-8)ys.push(stripe.top);
+  }
+  ys.sort((a,b)=>a-b);
+  const interpolate=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  for(let i=0;i<ys.length-1;i++){
+   const lo=ys[i],hi=ys[i+1],mid=(lo+hi)/2;
+   if(fasciaBands.some(b=>mid>=b.bottom&&mid<b.top)){
+    solid(w,u0,u1,lo,hi);continue;
+   }
+   const low=(lo-y0)/(y1-y0),high=(hi-y0)/(y1-y0);
+   face(w,u0,u1,lo,hi,
+    interpolate(uv[0],uv[3],low),interpolate(uv[1],uv[2],low),
+    interpolate(uv[1],uv[2],high),interpolate(uv[0],uv[3],high));
   }
  }
  for(const wall of walls){
@@ -192,7 +236,6 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   const isLogoWall=facadeLogoWalls.includes(wall);
   if(!isLogoWall){
    solid(wall,0,wall.length,wallBottom,top);
-   paintBands(wall,0,0);
    continue;
   }
   // Preserve original image aspect ratio; square brands retain exact dimensions.
@@ -226,10 +269,10 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   if(useTexture){
    // Four solid bands surround one inlaid PNG rectangle without overlap.
    // The same rectangle is rendered in solid color while its PNG is unavailable.
-   solid(wall,0,left,wallBottom,top);
-   solid(wall,right,wall.length,wallBottom,top);
-   solid(wall,left,right,wallBottom,logoBottom);
-   solid(wall,left,right,Math.max(wallBottom,logoTop),top);
+   solid(wall,0,left,wallBottom,top,bandLeft,bandRight);
+   solid(wall,right,wall.length,wallBottom,top,bandLeft,bandRight);
+   solid(wall,left,right,wallBottom,logoBottom,bandLeft,bandRight);
+   solid(wall,left,right,Math.max(wallBottom,logoTop),top,bandLeft,bandRight);
    // Exterior-visible left/right depends on OSM footprint winding.
 // Positive signed area: edge a->b runs visually right-to-left;
 // negative signed area: edge a->b runs visually left-to-right.
@@ -237,11 +280,9 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
 const uv=outward>0
  ? [[1,0],[0,0],[0,1],[1,1]]
  : [[0,0],[1,0],[1,1],[0,1]];
-face(wall,left,right,logoBottom,logoTop,...uv);
-   paintBands(wall,bandLeft,bandRight);
+imageInlay(wall,left,right,logoBottom,logoTop,uv);
   }else{
-   solid(wall,0,wall.length,wallBottom,top);
-   paintBands(wall,left,right);
+   solid(wall,0,wall.length,wallBottom,top,left,right);
    // Direct non-textured painter fallback. McDonald's supplies its classic
    // arch painter; DAISO keeps the solid pink facade if PNG is unavailable.
    if(typeof drawFallbackLogo==='function'){

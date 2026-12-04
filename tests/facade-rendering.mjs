@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import {chooseFacadeCornerColor as choose} from '../komorebi3d/maps/map-facade-textures.js';
-import {suppressDenseLogoWalls} from '../komorebi3d/objects/buildings/brand-facade.js';
+import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js';
 import {buildMap} from '../komorebi3d/maps/map-builder.js';
 import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js';
 import {paintIsomaruFacade} from '../komorebi3d/objects/buildings/food/isomaru-sign.js';
@@ -131,6 +131,64 @@ assert.deepEqual(south(scene([commonsTenant])),[[0,12]],
   assert.ok(Math.min(a.r,b.r)-Math.max(a.l,b.l)<1e-7||Math.min(a.t,b.t)-Math.max(a.b,b.b)<1e-7,'No positive-area overlap');
  }
 }
+
+ // Custom facades are NOT white backgrounds with overlaid colored stripes.
+ // Every backdrop, colored panel and logo pixel owns a disjoint rectangle at
+ // the SAME depth, for both ordinary and across-logo fascia configurations.
+ {
+  const configs=[
+   {sideBands:[{from:.09,to:.21,color:0xeb0f2a},
+    {from:.36,to:.66,color:0x147350},{from:.77,to:.92,color:0xff6c00}],
+    logoVerticalRange:[.14,.86],logoSidePadding:.6},
+   {sideBands:[{from:0,to:.09,color:0x008cd6},
+    {from:.76,to:1,color:0x00a041}],bandsAcrossLogo:true,
+    logoVerticalRange:[.13,.73]}
+  ];
+  for(const config of configs)for(const mode of ['ground-only','upper-only']){
+   const faces=[];
+   const dims=mode==='ground-only'
+    ?{bottom:0,top:3,groundGlassTop:3}
+    :{bottom:3,top:6};
+   const ok=paintImageFacade(()=>{}, {},polygon,{
+    ...dims,...config,texture:'wikidata:Q259340',backgroundColor:0xffffff,
+    logoAspectRatio:2.5,logoWallIndices:[0,1,2,3],texturedFaces:faces,
+    entranceEdgeIndex:0,backgroundSample:'fixed'
+   });
+   assert.equal(ok,true,'custom fascia builds through shared image facade');
+   assert.equal(faces.length,1);
+   const face=faces[0];
+   assert.ok(face.colorBands.length>0,'color strips are real colored wall panels');
+   const rects=[];
+   for(const [source,data] of [
+    ['background',face.backgroundPositions],['logo',face.positions],
+    ...face.colorBands.map(b=>['panel:'+b.color,b.positions])
+   ]){
+    for(let i=0;i<data.length;i+=18){
+     const p=data.slice(i,i+18);
+     const xs=p.filter((_,j)=>j%3===0),ys=p.filter((_,j)=>j%3===1),
+      zs=p.filter((_,j)=>j%3===2);
+     assert.equal(p.length,18);
+     const fixed=Math.max(...xs)-Math.min(...xs)<1e-6?'x':'z';
+     const plane=fixed==='x'?xs[0]:zs[0];
+     const horizontal=fixed==='x'?zs:xs;
+     // Every wall panel and image must use the same exact inlay depth.
+     const segment=rects.filter(r=>r.axis===fixed&&Math.abs(r.plane-plane)<1e-6);
+     rects.push({source,axis:fixed,plane,
+      left:Math.min(...horizontal),right:Math.max(...horizontal),
+      bottom:Math.min(...ys),top:Math.max(...ys)});
+     for(const r of segment){
+      const last=rects.at(-1);
+      assert.ok(
+       Math.min(last.right,r.right)-Math.max(last.left,r.left)<1e-7||
+       Math.min(last.top,r.top)-Math.max(last.bottom,r.bottom)<1e-7,
+       'custom background, color bands, and image UV must never overlap');
+     }
+    }
+   }
+   assert.ok(rects.some(r=>r.source==='logo'),'image still has its own UV region');
+  }
+ }
+
 const noLogo=[];
 assert.equal(paintHidakayaFacade(()=>{},{},polygon,{bottom:3,top:6,texturedFaces:noLogo,logoWallIndices:[]}),true);
 assert.equal(noLogo[0].positions.length,0);
