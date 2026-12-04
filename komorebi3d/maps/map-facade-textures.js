@@ -4,7 +4,7 @@
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 import {registryLogoForId,loadRegistryLogoImage} from './logo-registry-source.js?v=logo-reversed-bool-20261205';
 import {reverseCommonsColors,prepareLogoDisplay} from './logo-color-reverse.js?v=logo-reversed-bool-20261205';
-import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=special-sign-overrides-removed-20261204';
+import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=logo-reversed-bool-20261205';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 // Optional per-brand sign background; other Commons logos keep automatic sampling.
 const dynamicWikidataIds=new Map(),dynamicRegistryIds=new Map();
@@ -404,7 +404,7 @@ export function createMapFacadeTextureLayer(renderer){
     // Untouched P154, Registry and dedicated facades keep their original path.
     const styled=display&&(display.reversed===true||display.background!=='auto');
     const prepared=styled?prepareLogoDisplay(remote,display):null;
-    const reverse=!prepared&&signOverride?.reverse?reverseCommonsColors(remote):null;
+    const reverse=!prepared&&signOverride?.reversed?reverseCommonsColors(remote):null;
     const logoSource=prepared?.image??reverse?.image??remote;
     ctx.drawImage(logoSource,sx,sy,sw,sh,(width-w)/2,(height-h)/2,w,h);
     if(upload(canvas)){
