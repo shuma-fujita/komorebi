@@ -2,6 +2,19 @@
 import {loadPublicLogoMappings,resolveLogoMapping,validLogoDomain} from './logo-mappings.js?v=logo-name-fallback-20261203';
 const BASE='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const VALID_FILE=/^(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp|jpg|jpeg|avif)$/;
+const VALID_EXT=/^(?:svg|png|webp|jpg|jpeg|avif)$/;
+// Accept current metadata keyed by logo type and legacy array records during rollout.
+// Construct filenames locally, rather than trusting a path from public metadata.
+function metadataLogoEntries(logos){
+ if(Array.isArray(logos))return logos;
+ if(!logos||typeof logos!=='object')return [];
+ return ['horizontal','symbol'].flatMap(type=>{
+  if(!Object.hasOwn(logos,type))return [];
+  const value=logos[type];
+  if(!value||typeof value!=='object'||!VALID_EXT.test(value.ext))return [];
+  return [{type,file:type+'.'+value.ext,width:value.width,height:value.height}];
+ });
+}
 const imagePromises=new Map(),imageErrors=new Map();
 let catalog=null,catalogPending=null;
 const domainList=data=>new Set(Object.values(data.brands).concat(Object.values(data.names),Object.values(data.stores)));
@@ -41,9 +54,10 @@ export function loadLogoRegistryCatalog(){
    const candidates=await Promise.all(rows.map(async row=>{
     try{
      const detail=Array.isArray(row.logos)?row:await readRegistryMetadata(row.domain);
-     if(!detail||detail.domain!==row.domain||detail.folder!==row.domain||
-        (row.id&&row.id!==detail.id)||!Array.isArray(detail.logos))return null;
-     return {domain:row.domain,logos:detail.logos};
+     if(!detail||detail.domain!==row.domain||
+        (detail.folder!==undefined&&detail.folder!==row.domain)||
+        (row.id&&row.id!==detail.id)||!detail.logos)return null;
+     return {domain:row.domain,logos:metadataLogoEntries(detail.logos)};
     }catch(error){
      console.warn('Optional registry metadata unavailable:',row.domain,error?.message||error);
      return null;

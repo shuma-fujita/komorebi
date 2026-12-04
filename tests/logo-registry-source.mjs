@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-index-v2-20261204';
+import {loadLogoRegistryCatalog,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-metadata-v3-20261204';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
 import {describeRemoteLogoCandidate} from '../komorebi3d/maps/map-builder.js';
 import {advanceRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.js';
@@ -8,11 +8,11 @@ import {advanceRemoteLogoCandidates} from '../komorebi3d/maps/remote-logo-queue.
 const mappings={version:1,brands:{鳥貴族:'torikizoku.co.jp',別ブランド:'other.example',AVIF確認:'avif.example'},
  names:{'鳥貴族 松戸店':'torikizoku.co.jp'},stores:{'node/99':'other.example'}};
 const metadata={
- 'torikizoku.co.jp':{id:'torikizoku',domain:'torikizoku.co.jp',folder:'torikizoku.co.jp',logos:[{type:'horizontal',file:'horizontal.svg',width:180,height:90}]},
+ 'torikizoku.co.jp':{id:'torikizoku',domain:'torikizoku.co.jp',logos:{horizontal:{ext:'svg',width:180,height:90}}},
  'other.example':{id:'other',domain:'other.example',folder:'other.example',logos:[
   {type:'horizontal',file:'horizontal.jpeg',width:200,height:100},
   {type:'symbol',file:'symbol.jpg',width:120,height:120}]},
- 'avif.example':{id:'avif',domain:'avif.example',folder:'avif.example',logos:[{type:'horizontal',file:'horizontal.avif',width:192,height:96}]}
+ 'avif.example':{id:'avif',domain:'avif.example',logos:{horizontal:{ext:'avif',width:192,height:96},symbol:{ext:'../unsafe.svg',width:1,height:1}}}
 };
 const brands=Object.entries(metadata).map(([domain,row])=>({id:row.id,brand:domain,domain}))
  .concat([{id:'bad',brand:'bad',domain:'bad.example'}]);
@@ -44,6 +44,8 @@ try{
  assert.equal(registryLogoChoice('other.example',true)?.type,'symbol');
  assert.equal(registryLogoChoice('avif.example',false)?.ratio,2,'AVIF image ratio from index');
  assert.ok(registryLogoChoice('avif.example',false)?.url.endsWith('/horizontal.avif'));
+ assert.equal(registryLogoChoice('avif.example',true)?.type,'horizontal',
+  'unsafe symbol extension is skipped and horizontal remains available');
  assert.ok(registryLogoForId('registry:avif.example:horizontal')?.url.endsWith('/horizontal.avif'));
  assert.ok(registryLogoChoice('other.example',true)?.url.endsWith('/symbol.jpg'));
  assert.ok(registryLogoChoice('other.example',false)?.url.endsWith('/horizontal.jpeg'));
