@@ -3,7 +3,7 @@
 // Texture selection is handled by app-owned Renderer A/B facade layers.
 import {paintConvenienceGlazing,entranceLogoSize,paintConvenienceFasciaDividers} from './facade-glazing.js';
 import {CONVENIENCE_DOOR_WIDTH_M} from './facade-glazing.js';
-import {getFacadeImageAspectRatio} from '../../maps/map-facade-textures.js?v=logo-metadata-v3-20261204';
+import {getFacadeImageAspectRatio} from '../../maps/map-facade-textures.js?v=registry-stream-tree-20261204';
 import {selectLogoWalls,facadeRoadRank} from '../../maps/entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
 // Step 2: opaque color and PNG logo occupy disjoint regions of ONE plane.
 // Keep the existing logo plane (and existing glazing / fascia offsets).
