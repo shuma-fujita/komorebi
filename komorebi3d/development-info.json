@@ -2,5 +2,5 @@
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
   "matsudo": "ファミマ企業QIDを互換描画し、ブランドQIDへの修正警告を店舗一覧・タグ編集に追加。",
-  "common": "Reverse Bottom残存処理を共通関数・Logo Lab・JSON v2設定から撤去。通常Reverseと既存表示は維持。"
+  "common": "ビル編集のiframeからReverse・背景色をJSON v2へ保存し、Registry由来ロゴのA/B看板へ共通表示処理を適用。"
 }
