@@ -52,8 +52,9 @@ function localContext(map,raw,origin){
  }
  return {tile:map.tile,elements};
 }
-function rebuildOne(map,building,origin,enabledGenericLogos=null){
- const result=buildMap(localContext(map,building,origin),{halfSize:1000,enabledGenericLogos});
+function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null){
+ const result=buildMap(localContext(map,building,origin),{
+  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains});
  const id=keyOf(building);
  const texturedFaces=result.texturedFaces.filter(face=>face.ownerKey===id);
  const feature=result.mapFeatures.find(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id)||null;
@@ -130,7 +131,8 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
  for(const id of affected){
   const building=map.elements.find(e=>keyOf(e)===id);
   if(!building)continue;
-  const replacement=rebuildOne(map,building,origin,world.genericReady?.get(id));
+  const readyBefore=[...(world.genericReady?.get(id)||[])];
+  const replacement=rebuildOne(map,building,origin);
   const geometry=replacement.data?.positions.length?createMeshGeometry({
    id:'matsudo:live:'+id+':'+ ++revision,...replacement.data
   }):null;
@@ -142,6 +144,11 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
   // surfaces on its next frame while other buildings keep their identity.
   world.texturedFaces=(world.texturedFaces||[]).filter(face=>face.ownerKey!==id)
    .concat(replacement.texturedFaces||[]);
+  // Saved OSM edits replace the base building, then restore its independent
+  // already-loaded tenant overlays without additional remote requests.
+  for(const key of [...world.liveMeshes.keys()])if(key.startsWith(id+'|logo:'))world.liveMeshes.delete(key);
+  world.genericReady?.delete(id);
+  if(readyBefore.length)refreshRemoteLogoBuilding(world,id,readyBefore,createMeshGeometry);
   const i=world.mapFeatures.findIndex(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id);
   if(replacement.feature){
    if(i>=0)world.mapFeatures[i]=replacement.feature;
@@ -154,24 +161,58 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
  return {applied:true,rebuiltBuildings:affected.size};
 }
 
-// A successful remote logo and both renderer uploads are prerequisites.
-// Reuse the same one-building replacement path as OSM edits, without a tile rebuild.
+// Remote images are applied as tenant-scoped overlays. The batched building
+// stays unchanged, and a later tenant never replaces its neighbors' geometry.
 export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
- if(!world?.sourceMap||(!world.buildingSlices?.has(id)&&!world.liveMeshes?.has(id)))return false;
+ if(!world?.sourceMap||(!world.buildingSlices?.has(id)&&
+   ![...(world.liveMeshes||new Map()).keys()].some(key=>key===id||key.startsWith(id+'|logo:'))))return false;
  const building=world.sourceMap.elements.find(e=>keyOf(e)===id);
- if(!building)return false;
- // An already-updated building may receive another successful logo later.
- // Keep its existing logos while adding only newly ready candidates.
- const enabled=new Set([...(world.genericReady?.get(id)||[]),...ids]);
+ if(!building||!ids?.length)return false;
+ const previous=world.genericReady?.get(id)||new Set();
+ const wanted=[...new Set(ids)].filter(candidate=>!previous.has(candidate));
+ if(!wanted.length)return false;
  const origin=tileCenterWgs84(world.sourceMap.tile);
- const replacement=rebuildOne(world.sourceMap,building,origin,enabled);
- if(!replacement.data?.positions.length||!replacement.texturedFaces.some(face=>ids.some(id=>
-  face.texture===(String(id).startsWith('registry:')?id:'wikidata:'+id))))return false;
- const geometry=createMeshGeometry({id:'matsudo:remote-logo:'+id+':'+ ++revision,...replacement.data});
- if(world.buildingSlices.has(id))removeOriginalTriangles(world,id,createMeshGeometry);
- world.liveMeshes.set(id,geometry);
- world.texturedFaces=world.texturedFaces.filter(face=>face.ownerKey!==id).concat(replacement.texturedFaces);
- world.genericReady.set(id,enabled);
+ const overlay=(candidate,coveredDomains)=>rebuildOne(
+  world.sourceMap,building,origin,null,candidate,coveredDomains);
+ const keyDomain=candidate=>candidate.slice('registry:'.length,candidate.lastIndexOf(':'));
+ const valid=(part,candidate)=>part.texturedFaces.some(face=>
+  face.remoteLogoId===candidate&&face.positions.length);
+ const incoming=new Map();
+ // Validate Registry candidates first, so a failed Registry image never
+ // suppresses a working Commons logo in the same tenant.
+ for(const candidate of wanted.filter(candidate=>candidate.startsWith('registry:'))){
+  const part=overlay(candidate,null);
+  if(valid(part,candidate))incoming.set(candidate,part);
+ }
+ const covered=new Set([...previous,...incoming.keys()].filter(candidate=>candidate.startsWith('registry:'))
+  .map(keyDomain));
+ for(const candidate of wanted.filter(candidate=>!candidate.startsWith('registry:'))){
+  const part=overlay(candidate,covered);
+  if(valid(part,candidate))incoming.set(candidate,part);
+ }
+ if(!incoming.size)return false;
+ // When Registry arrives after Commons, repaint ONLY those Wiki overlays that
+ // share its tenant. All other existing logos and their GPU geometry survive.
+ const accepted=new Set([...previous,...incoming.keys()]);
+ if([...incoming.keys()].some(candidate=>candidate.startsWith('registry:'))){
+  for(const candidate of previous)if(!candidate.startsWith('registry:'))
+   incoming.set(candidate,overlay(candidate,covered));
+ }
+ const nextGeometry=new Map();
+ for(const [candidate,part] of incoming)if(part.data?.positions.length)
+  nextGeometry.set(candidate,createMeshGeometry({
+   id:'matsudo:remote-tenant:'+id+':'+candidate+':'+ ++revision,...part.data
+  }));
+ const replaced=new Set(incoming.keys());
+ world.texturedFaces=(world.texturedFaces||[]).filter(face=>
+  face.ownerKey!==id||!replaced.has(face.remoteLogoId));
+ for(const [candidate,part] of incoming){
+  world.texturedFaces.push(...part.texturedFaces);
+  const key=id+'|logo:'+candidate;
+  if(nextGeometry.has(candidate))world.liveMeshes.set(key,nextGeometry.get(candidate));
+  else world.liveMeshes.delete(key);
+ }
+ world.genericReady.set(id,accepted);
  return true;
 }
 

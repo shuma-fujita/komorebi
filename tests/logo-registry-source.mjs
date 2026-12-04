@@ -65,27 +65,26 @@ try{
  assert.equal(east.registryDomain,'torikizoku.co.jp');
  const eastFloor=describeRemoteLogoCandidate([{brand:east,level:'5',name:'鳥貴族'}],
   {'building:levels':'6'},24,null,'way/72709448',0,0);
- assert.deepEqual(eastFloor.ids,['Q11675129'],'P154 remains primary');
- assert.deepEqual(eastFloor.fallbacks.Q11675129,['registry:torikizoku.co.jp:horizontal'],
-  'name-only sixth-floor POI uses the existing logo after P154 failure');
+ assert.deepEqual(eastFloor.ids,['Q11675129','registry:torikizoku.co.jp:horizontal'],
+  'Wiki and Registry start independently for the same tenant');
+ assert.deepEqual(eastFloor.fallbacks,{},'no P154-failure gate on Registry');
  const qidStore=[{brand:linked,level:'0',name:'鳥貴族'}];
  const ground=describeRemoteLogoCandidate(qidStore,{'building:levels':'3'},12,null,'way/10',0,0);
- assert.deepEqual(ground.ids,['Q123'],'P154 is primary');
- assert.deepEqual(ground.fallbacks.Q123,['registry:torikizoku.co.jp:horizontal']);
+ assert.deepEqual(ground.ids,['Q123','registry:torikizoku.co.jp:horizontal']);
  const upper=describeRemoteLogoCandidate([{...qidStore[0],level:'0;1'}],{'building:levels':'3'},12,null,'way/10',0,0);
- assert.deepEqual(upper.fallbacks.Q123,['registry:torikizoku.co.jp:horizontal'],'only horizontal is still usable on upper levels');
+ assert.deepEqual(upper.ids,['Q123','registry:torikizoku.co.jp:horizontal'],'both independent sources remain eligible');
  const both=identifyLogoBrand({brand:'別ブランド','brand:wikidata':'Q987'},{type:'node',id:1});
  const symbol=describeRemoteLogoCandidate([{brand:both,level:'0;1',name:'別ブランド'}],
   {'building:levels':'3'},12,null,'way/20',0,0);
- assert.deepEqual(symbol.fallbacks.Q987,['registry:other.example:symbol'],'upper group prefers symbol');
+ assert.deepEqual(symbol.ids,['Q987','registry:other.example:symbol'],'upper group prefers symbol, independent of P154');
  const registryOnly=describeRemoteLogoCandidate([{brand:identifyLogoBrand({brand:'別ブランド'},{type:'node',id:2}),level:'0'}],
   {'building:levels':'3'},12,null,'way/30',0,0);
  assert.deepEqual(registryOnly.ids,['registry:other.example:horizontal']);
  const missing=describeRemoteLogoCandidate([{brand:linked,level:null}],{'building:levels':'3'},12,null,'way/40',0,0);
  assert.deepEqual(missing.ids,[],'no valid level: no image request');
  assert.deepEqual(advanceRemoteLogoCandidates(['Q123'],[],ground.fallbacks),['Q123']);
- assert.deepEqual(advanceRemoteLogoCandidates(['Q123'],['Q123'],ground.fallbacks),
-  ['registry:torikizoku.co.jp:horizontal']);
+ assert.deepEqual(advanceRemoteLogoCandidates(ground.ids,['Q123'],ground.fallbacks),
+  ['registry:torikizoku.co.jp:horizontal'],'Wiki failure removes only its own request');
  assert.deepEqual(advanceRemoteLogoCandidates(['registry:torikizoku.co.jp:horizontal'],
   ['registry:torikizoku.co.jp:horizontal'],ground.fallbacks),[],'no retry loop on missing registry');
  assert.equal(await loadLogoRegistryCatalog(),catalog,'catalog cached across consumers');
@@ -99,7 +98,7 @@ try{
   geometry:[[-12,-10],[12,-10],[12,10],[-12,10],[-12,-10]].map(([x,z])=>coord(x,z))};
  const map={tile,elements:[building,
   {type:'node',id:880091,...coord(-3,0),tags:{name:'Commons店',level:'0','brand:wikidata':'Q123'}},
-  {type:'node',id:880092,...coord(3,0),tags:{name:'鳥貴族',brand:'鳥貴族',level:'3'}}]};
+  {type:'node',id:880092,...coord(3,0),tags:{name:'鳥貴族',brand:'鳥貴族',level:'3','brand:wikidata':'Q123'}}]};
  const original=buildMap(map,{halfSize:1000});
  const key='way/'+building.id,registry='registry:torikizoku.co.jp:horizontal';
  const geometry=({id,positions,normals,colors})=>({id,positions,normals,colors});
@@ -116,17 +115,26 @@ try{
   return world;
  };
  for(const order of [['Q123',registry],[registry,'Q123']]){
-  const world=makeWorld();
-  assert.equal(refreshRemoteLogoBuilding(world,key,[order[0]],geometry),true,'first async swap');
-  assert.equal(world.buildingSlices.has(key),false,'original batch slice removed after first swap');
-  assert.equal(refreshRemoteLogoBuilding(world,key,[order[1]],geometry),true,'late async logo must update live mesh');
-  assert.deepEqual([...world.genericReady.get(key)].sort(),[...order].sort(),'both successful logos remain ready');
-  assert.ok(world.texturedFaces.some(face=>face.texture==='wikidata:Q123'),'P154 facade retained');
-  assert.ok(world.texturedFaces.some(face=>face.texture===registry),'Registry facade added');
-  const before=world.liveMeshes.get(key);
+  const world=makeWorld(),slice=world.buildingSlices.get(key);
+  const originalMesh=world.meshes[slice.meshIndex];
+  assert.equal(refreshRemoteLogoBuilding(world,key,[order[0]],geometry),true,'first tenant overlay');
+  assert.equal(world.buildingSlices.has(key),true,'original building slice stays untouched');
+  assert.equal(world.meshes[slice.meshIndex],originalMesh,'original batched geometry retained by identity');
+  assert.equal(refreshRemoteLogoBuilding(world,key,[order[1]],geometry),true,'second tenant overlay');
+  assert.deepEqual([...world.genericReady.get(key)].sort(),[...order].sort(),'both sources remain ready');
+  const wikiFaces=world.texturedFaces.filter(face=>face.texture==='wikidata:Q123');
+  const registryFaces=world.texturedFaces.filter(face=>face.texture===registry);
+  assert.equal(wikiFaces.length,1,'Wiki tenant retained');
+  assert.equal(registryFaces.length,1,'Registry tenant displayed');
+  const maxWikiY=Math.max(...wikiFaces[0].positions.filter((_,i)=>i%3===1));
+  assert.ok(maxWikiY<4.1,'Registry overrides shared level three, not unrelated Wiki ground tenant');
+  assert.ok([...world.liveMeshes.keys()].every(k=>k.startsWith(key+'|logo:')),
+   'only per-tenant overlay meshes are created');
+  const before=world.texturedFaces.slice(),beforeGeometry=new Map(world.liveMeshes);
   assert.equal(refreshRemoteLogoBuilding(world,key,['registry:missing.example:horizontal'],geometry),false,
-   'invalid new logo must not alter a successful building');
-  assert.equal(world.liveMeshes.get(key),before,'failed addition keeps the last valid mesh');
+   'invalid Registry cannot replace a successful tenant');
+  assert.deepEqual(world.texturedFaces,before,'failed source preserves all displayed faces');
+  assert.deepEqual([...world.liveMeshes],[...beforeGeometry],'failed source preserves overlay geometry');
  }
  // A stalled P154 lookup for a different tenant must never block a ready Registry logo.
  const candidates=['Q259340','registry:hokennomadoguchi.com:horizontal','Q6109053'];

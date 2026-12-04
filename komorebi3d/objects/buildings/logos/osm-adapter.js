@@ -46,7 +46,7 @@ export function contiguousLogoGroups(spans){
  }
  return groups;
 }
-export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredLevels,texturedFaces,ownerKey,occupied=[],entranceEdgeIndex=null,blockedWalls=null,logoWallIndices=null,paintedGroups=null,facadeAssessment=null,enabledGenericLogos=null){
+export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredLevels,texturedFaces,ownerKey,occupied=[],entranceEdgeIndex=null,blockedWalls=null,logoWallIndices=null,paintedGroups=null,facadeAssessment=null,enabledGenericLogos=null,remoteOnlyId=null,coveredRegistryDomains=null){
  let count=0;
  const genericIds=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&enabledGenericLogos?.has(id)))];
  const registryDomains=[...new Set((stores||[]).map(s=>s.brand?.registryDomain).filter(Boolean))];
@@ -65,7 +65,7 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
    });
   }
  }));
- const entries=[...LOGO_BRANDS,...genericIds.map(id=>({
+ const entries=[...(remoteOnlyId?[]:LOGO_BRANDS),...genericIds.map(id=>({
   brand:{id:'wikidata:'+id},
   paint:(quad,mesh,polygon,options={})=>{
    const custom=hasCustomWikidataFacade(id)?getCustomFacadeOptions(id):{};
@@ -74,10 +74,14 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
    return paintImageFacade(quad,mesh,polygon,{
     ...options,texture:registerWikidataFacade(id),backgroundColor:0xffffff,...custom});
   }
- })),...registryEntries];
+ })),...registryEntries].filter(entry=>!remoteOnlyId||entry.brand.id===
+  (remoteOnlyId.startsWith('registry:')?remoteOnlyId.slice(0,remoteOnlyId.lastIndexOf(':')):'wikidata:'+remoteOnlyId));
  for(const {brand,paint,stores:entryStores=stores} of entries){
   // Keep the same occupied-floor policy for Commons and Registry candidates.
-  const spans=resolveLogoLevels(entryStores,tags,height,inferredLevels,brand.id);
+  // Registry suppresses the P154 sign only for tenants linked to its domain.
+  const eligible=remoteOnlyId&&!remoteOnlyId.startsWith('registry:')&&coveredRegistryDomains
+   ?(entryStores||[]).filter(store=>!coveredRegistryDomains.has(store.brand?.registryDomain)):entryStores;
+  const spans=resolveLogoLevels(eligible,tags,height,inferredLevels,brand.id);
   for(const group of contiguousLogoGroups(spans)){
    if(occupied.some(other=>group.bottom<other.top-1e-8&&group.top>other.bottom+1e-8))continue;
    const ground=spans.find(span=>Math.abs(span.bottom)<1e-8);

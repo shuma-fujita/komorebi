@@ -68,7 +68,7 @@ function createFeatureWorkQueue(elements,xy,priorityX,priorityZ){
  };
 }
 // A single candidate planner serves the progressive build and late optional catalog arrival.
-// QID is always primary; registry variants are queued only after failed P154 or when no QID exists.
+// Each source starts independently. A successful Registry image overrides only its linked tenant.
 export function describeRemoteLogoCandidate(stores,tags,height,inferredLevels,osmKey,centerX,centerZ){
  const qids=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(Boolean))];
  const ids=[],fallbacks={},skipped=[],names={};
@@ -91,11 +91,7 @@ export function describeRemoteLogoCandidate(stores,tags,height,inferredLevels,os
    const groundOnly=ground&&group.bottom<1e-8&&group.top<=ground.top+1e-8;
    return registryLogoChoice(domain,!groundOnly)?.id;
   }).filter(Boolean))];
-  const linkedQids=[...new Set(stores.filter(s=>s.brand?.registryDomain===domain&&s.brand?.wikidataId)
-   .map(s=>s.brand.wikidataId))].filter(id=>ids.includes(id));
-  if(linkedQids.length){
-   for(const qid of linkedQids)fallbacks[qid]=[...new Set([...(fallbacks[qid]||[]),...variants])];
-  }else ids.push(...variants);
+  ids.push(...variants);
  }
  const unique=[...new Set(ids)];
  return qids.length||unique.length?{osmKey,ids:unique,fallbacks,names,skipped,centerX,centerZ}:null;
@@ -116,7 +112,7 @@ export function collectLateLogoCandidates(map,features,halfSize=1000){
   const xs=b.bounds||[],missing=!Number.isFinite(Number(b.tags?.height))&&!Number.isFinite(Number(b.tags?.['building:levels']));
   const candidate=describeRemoteLogoCandidate(stores,b.tags,b.height,missing?inferred.get(id)||null:null,
    b.osmType+'/'+id,(xs[0]+xs[1])/2,(xs[2]+xs[3])/2);
-  if(candidate&&(candidate.ids.some(id=>id.startsWith('registry:'))||Object.keys(candidate.fallbacks).length))candidates.push(candidate);
+  if(candidate&&candidate.ids.some(id=>id.startsWith('registry:')))candidates.push(candidate);
  }
  return candidates;
 }
@@ -131,7 +127,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,profile=null,enabledGenericLogos=null}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -352,11 +348,24 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    const logoStores=logoBuildings.get(e.id)||[];
    const candidate=describeRemoteLogoCandidate(logoStores,tags,height,inferredLevels,
     e.type+'/'+e.id,(minX+maxX)/2,(minZ+maxZ)/2);
-   if(candidate)genericLogoCandidates.push(candidate);
-   paintLogoBuilding(quad,buildingMesh,p,logoBuildings.get(e.id),tags,height,
-    inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
-   building(buildingMesh,p,height,tint,[],frontEdge,tags,pinkSpans,foodSpans,blockedWalls,paintedGroups,texturedFaces,e.type+'/'+e.id);
-   buildingSlices.push({osmKey:e.type+'/'+e.id,mesh:buildingMesh,start:buildingStart,end:buildingMesh.positions.length});
+   if(!remoteLogoOnly){
+    if(candidate)genericLogoCandidates.push(candidate);
+    paintLogoBuilding(quad,buildingMesh,p,logoStores,tags,height,
+     inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
+    building(buildingMesh,p,height,tint,[],frontEdge,tags,pinkSpans,foodSpans,blockedWalls,paintedGroups,texturedFaces,e.type+'/'+e.id);
+   }else{
+    // Build only the candidate's independent facade. The original building
+    // wall remains untouched; raised glazing/fascia gets a tiny overlay mesh.
+    const occupied=[...otherStoreSpans];
+    paintLogoBuilding(quad,builder(),p,logoStores,tags,height,inferredLevels,[],
+     e.type+'/'+e.id,occupied,frontEdge,blockedWalls,logoWallIndices,[],facadeAssessment);
+    paintLogoBuilding(quad,buildingMesh,p,logoStores,tags,height,inferredLevels,
+     texturedFaces,e.type+'/'+e.id,occupied,frontEdge,blockedWalls,logoWallIndices,[],
+     facadeAssessment,new Set([remoteLogoOnly]),remoteLogoOnly,coveredRegistryDomains);
+    for(const face of texturedFaces)if(face.ownerKey===e.type+'/'+e.id)face.remoteLogoId=remoteLogoOnly;
+   }
+   if(!remoteLogoOnly||buildingMesh.positions.length>buildingStart)
+    buildingSlices.push({osmKey:e.type+'/'+e.id,mesh:buildingMesh,start:buildingStart,end:buildingMesh.positions.length});
    {const feature={type:'building',points:p,height,area,osmType:e.type,osmId:e.id,osmVersion:e.version??null,tags:{...tags},bounds:[minX,maxX,minZ,maxZ]};
     // Keep a non-enumerable source for an isolated editor preview; no change to feature JSON/logging.
     Object.defineProperty(feature,'previewSource',{value:e});
