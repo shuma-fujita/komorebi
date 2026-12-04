@@ -17,7 +17,7 @@
 
 ### 描画・店舗外観・UI
 - WikiとLogo Registryの候補登録を共通キューへ一本化。個別metadata到着時は公開済み建物へ直ちに登録し、未公開の建物は当該バッチ公開時に登録。地図全体の完了待ちを廃止し、既存候補の上書きも防止。A/B・Safari実機未確認。
-- テナント単位リモートロゴオーバーレイ：建物本体メッシュはロゴ成功時に変更せず、Wiki/Registryを独立取得。両方成功時は同一テナントのみRegistryが優先し、無関係なテナントの既存ファサードを再構築しない。ブラウザ実機検証待ち。
+- 2026-12-04 共通壁面除外へ統合：PNG・Wiki・Registryで `paintLogoBuilding` → `imageWallExclusions` を共通利用。非同期ロゴ成功時は対象ビルの通常壁シェルを共通規則で再生成し、重複壁を除去。各テナントのロゴUV/看板メッシュは個別保持。既存PNGは将来Registryへ移行して撤去する入力アダプター。Safari/A・B実機検証待ち。
 - Logo Registryのmetadata.jsonをhorizontal/symbolキーの情報（ext、width、height、source）へ簡素化する移行に対応。旧配列形式と旧indexは引き続き読み込み可能。画像パス安全性・P154優先・非同期ロゴ描画は維持。公開・実機確認待ち。
 - Logo RegistryのAVIF登録・公開・3D描画の形式許可を追加。既存のSVG/PNG/WebP/JPEG・P154優先と非同期描画を維持し、実機確認待ち。
 - Devkit登録のJPG/JPEGロゴを共通P154優先の非同期描画で受け付ける拡張を実装。旧形式の扱いは維持し実機確認待ち。

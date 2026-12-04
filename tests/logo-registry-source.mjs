@@ -173,11 +173,16 @@ try{
   const world=makeWorld(),slice=world.buildingSlices.get(key);
   const originalMesh=world.meshes[slice.meshIndex];
   assert.equal(refreshRemoteLogoBuilding(world,key,['Q234'],geometry),true,'unrelated Wiki tenant');
+  assert.equal(world.buildingSlices.has(key),false,
+   'opaque original wall slice is removed before presenting the remote image');
+  assert.ok(world.liveMeshes.has(key),'only the affected building gets a replacement wall shell');
+  assert.notEqual(world.meshes[slice.meshIndex],originalMesh,
+   'the original uncut wall is no longer rendered behind the logo');
   const untouched=world.texturedFaces.find(face=>face.texture==='wikidata:Q234');
   assert.ok(untouched,'independent Wiki tenant has a facade');
   assert.equal(refreshRemoteLogoBuilding(world,key,[order[0]],geometry),true,'first tenant overlay');
-  assert.equal(world.buildingSlices.has(key),true,'original building slice stays untouched');
-  assert.equal(world.meshes[slice.meshIndex],originalMesh,'original batched geometry retained by identity');
+  const shellAfterFirst=world.liveMeshes.get(key);
+  assert.ok(shellAfterFirst?.positions?.length,'normal walls outside the image still exist');
   assert.equal(refreshRemoteLogoBuilding(world,key,[order[1]],geometry),true,'second tenant overlay');
   assert.deepEqual([...world.genericReady.get(key)].sort(),[...order,'Q234'].sort(),'independent sources remain ready');
   assert.equal(world.texturedFaces.find(face=>face.texture==='wikidata:Q234'),untouched,
@@ -188,8 +193,10 @@ try{
   assert.equal(registryFaces.length,1,'Registry tenant displayed');
   const maxWikiY=Math.max(...wikiFaces[0].positions.filter((_,i)=>i%3===1));
   assert.ok(maxWikiY<4.1,'Registry overrides shared level three, not unrelated Wiki ground tenant');
-  assert.ok([...world.liveMeshes.keys()].every(k=>k.startsWith(key+'|logo:')),
-   'only per-tenant overlay meshes are created');
+  assert.ok([...world.liveMeshes.keys()].every(k=>k===key||k.startsWith(key+'|logo:')),
+   'only the affected wall shell and independent tenant overlays are created');
+  assert.notEqual(world.liveMeshes.get(key),shellAfterFirst,
+   'new logo recomputes only the common wall shell, preserving existing tenant faces');
   const before=world.texturedFaces.slice(),beforeGeometry=new Map(world.liveMeshes);
   assert.equal(refreshRemoteLogoBuilding(world,key,['registry:missing.example:horizontal'],geometry),false,
    'invalid Registry cannot replace a successful tenant');

@@ -81,6 +81,24 @@ assert.equal(commonsMap.texturedFaces.length,1,'Enabled generic QID creates one 
 assert.equal(commonsMap.texturedFaces[0].texture,'wikidata:Q90102');
 assert.deepEqual(south(commonsMap),[[0,3],[6,12]],
  'Generic Commons facade replaces only its occupied floor');
+const sharedShell=buildMap({elements:[main,commonsTenant]},{
+ latitude:lat,longitude:lon,halfSize:200,wallShellReadyLogos:new Set(['Q90102'])
+});
+assert.deepEqual(south(sharedShell),south(commonsMap),
+ 'Deferred Wiki uses the same ordinary-wall exclusions as immediate image mapping');
+assert.equal(sharedShell.texturedFaces.length,0,
+ 'Deferred shell generates walls only; remote UV faces stay in their own tenant layer');
+const bothTenants=[commonsTenant,tenant(90103,'日高屋','0')];
+const commonMixed=buildMap({elements:[main,...bothTenants]},{
+ latitude:lat,longitude:lon,halfSize:200,enabledGenericLogos:new Set(['Q90102'])
+});
+const shellMixed=buildMap({elements:[main,...bothTenants]},{
+ latitude:lat,longitude:lon,halfSize:200,wallShellReadyLogos:new Set(['Q90102'])
+});
+assert.deepEqual(south(shellMixed),south(commonMixed),
+ 'Legacy PNG and deferred Commons share one image-wall exclusion policy');
+assert.equal(shellMixed.texturedFaces.filter(face=>face.texture==='hidakaya').length,1,
+ 'Legacy PNG is a removable source adapter, not a separate wall geometry implementation');
 assert.ok(south(scene([tenant(90102,'日高屋','0')])).some(([lo,hi])=>lo===3&&hi===12),'Ground storefront preserves upper walls');
 assert.ok(south(scene([tenant(90102,'日高屋','0;1')])).some(([lo,hi])=>lo===6&&hi===12),'Ground-plus-upper storefront preserves unoccupied upper walls');
 const neighbor=way(90104,[[0,-2],[24,-2],[24,-.3],[0,-.3]]);

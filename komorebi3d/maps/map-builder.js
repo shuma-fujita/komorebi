@@ -144,7 +144,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -365,14 +365,9 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    const logoStores=logoBuildings.get(e.id)||[];
    const candidate=describeRemoteLogoCandidate(logoStores,tags,height,inferredLevels,
     e.type+'/'+e.id,(minX+maxX)/2,(minZ+maxZ)/2);
-   if(!remoteLogoOnly){
-    if(candidate)genericLogoCandidates.push(candidate);
-    paintLogoBuilding(quad,buildingMesh,p,logoStores,tags,height,
-     inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,enabledGenericLogos);
-    building(buildingMesh,p,height,tint,[],frontEdge,tags,pinkSpans,foodSpans,blockedWalls,paintedGroups,texturedFaces,e.type+'/'+e.id);
-   }else{
-    // Build only the candidate's independent facade. The original building
-    // wall remains untouched; raised glazing/fascia gets a tiny overlay mesh.
+   if(remoteLogoOnly){
+    // The image/glazing of just this tenant is kept as an independent mesh.
+    // Opaque wall exclusions are handled by the same painter in the shell.
     const occupied=[...otherStoreSpans];
     paintLogoBuilding(quad,builder(),p,logoStores,tags,height,inferredLevels,[],
      e.type+'/'+e.id,occupied,frontEdge,blockedWalls,logoWallIndices,[],facadeAssessment);
@@ -380,6 +375,35 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
      texturedFaces,e.type+'/'+e.id,occupied,frontEdge,blockedWalls,logoWallIndices,[],
      facadeAssessment,new Set([remoteLogoOnly]),remoteLogoOnly,coveredRegistryDomains);
     for(const face of texturedFaces)if(face.ownerKey===e.type+'/'+e.id)face.remoteLogoId=remoteLogoOnly;
+   }else{
+    if(candidate&&!wallShellReadyLogos)genericLogoCandidates.push(candidate);
+    // Local PNGs are a temporary source adapter. They always use the same
+    // image painter and wall-occlusion contract as external images.
+    paintLogoBuilding(quad,buildingMesh,p,logoStores,tags,height,
+     inferredLevels,texturedFaces,e.type+'/'+e.id,otherStoreSpans,frontEdge,
+     blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,
+     wallShellReadyLogos?null:enabledGenericLogos);
+    if(wallShellReadyLogos){
+     // The initial batch was published with ordinary walls. When a remote
+     // image succeeds, recompute ONLY its building's opaque wall shell.
+     // Derive the occupied wall intervals with the original shared painter;
+     // discard remote glazing here because its independent tenant overlay
+     // already owns that geometry and its UV faces.
+     const occupied=[...otherStoreSpans];
+     const covered=new Set([...wallShellReadyLogos]
+      .filter(id=>id.startsWith('registry:'))
+      .map(id=>id.slice('registry:'.length,id.lastIndexOf(':'))));
+     const remoteIds=[...wallShellReadyLogos].sort((a,b)=>
+      Number(b.startsWith('registry:'))-Number(a.startsWith('registry:')));
+     for(const id of remoteIds)paintLogoBuilding(quad,builder(),p,logoStores,
+      tags,height,inferredLevels,[],e.type+'/'+e.id,occupied,frontEdge,
+      blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,
+      new Set([id]),id,covered);
+    }
+    // One common wall-generation rule for local PNG and remote Wiki/Registry:
+    // occupied image regions are CUT OUT of the normal wall, never overlaid.
+    building(buildingMesh,p,height,tint,[],frontEdge,tags,pinkSpans,foodSpans,
+     blockedWalls,paintedGroups,texturedFaces,e.type+'/'+e.id);
    }
    if(!remoteLogoOnly||buildingMesh.positions.length>buildingStart)
     buildingSlices.push({osmKey:e.type+'/'+e.id,mesh:buildingMesh,start:buildingStart,end:buildingMesh.positions.length});

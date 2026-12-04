@@ -1,6 +1,6 @@
 // Scene-only update for successfully saved production OSM tags.
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
-import {buildMap} from './map-builder.js?v=logo-publish-unified-20261204';
+import {buildMap} from './map-builder.js?v=wall-inlay-unified-20261204';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {matchLogoBuildings} from '../objects/buildings/logos/osm-adapter.js?v=registry-stream-tree-20261204';
 import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from './map-occupants.js?v=shared-outside-1m-20261119';
@@ -53,9 +53,9 @@ function localContext(map,raw,origin){
  }
  return {tile:map.tile,elements};
 }
-function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null){
+function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null){
  const result=buildMap(localContext(map,building,origin),{
-  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains});
+  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos});
  const id=keyOf(building);
  const texturedFaces=result.texturedFaces.filter(face=>face.ownerKey===id);
  const feature=result.mapFeatures.find(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id)||null;
@@ -162,8 +162,10 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
  return {applied:true,rebuiltBuildings:affected.size};
 }
 
-// Remote images are applied as tenant-scoped overlays. The batched building
-// stays unchanged, and a later tenant never replaces its neighbors' geometry.
+// Remote image UV faces and glazing stay tenant-scoped. The shared opaque
+// wall must be cut out under successful image facades (as local PNGs already
+// do), otherwise Safari depth precision causes Z-fighting. Rebuild only the
+// affected building's wall shell, without touching other tenants' UV faces.
 export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  if(!world?.sourceMap||(!world.buildingSlices?.has(id)&&
    ![...(world.liveMeshes||new Map()).keys()].some(key=>key===id||key.startsWith(id+'|logo:'))))return false;
@@ -210,7 +212,19 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
   nextGeometry.set(candidate,createMeshGeometry({
    id:'matsudo:remote-tenant:'+id+':'+candidate+':'+ ++revision,...part.data
   }));
+ // Stage the wall-shell replacement BEFORE modifying the live scene.
+ // The same paintLogoBuilding() / imageWallExclusions() path is used for
+ // PNG, Wiki and Registry, including ground-floor glass backing.
+ const shell=rebuildOne(world.sourceMap,building,origin,null,null,null,accepted);
+ const shellGeometry=shell.data?.positions.length?createMeshGeometry({
+  id:'matsudo:facade-wall:'+id+':'+ ++revision,...shell.data
+ }):null;
  const replaced=new Set(incoming.keys());
+ // Remove the original building slice only after all replacement geometry
+ // has been built successfully. The scene keeps ordinary walls on failure.
+ removeOriginalTriangles(world,id,createMeshGeometry);
+ if(shellGeometry)world.liveMeshes.set(id,shellGeometry);
+ else world.liveMeshes.delete(id);
  world.texturedFaces=(world.texturedFaces||[]).filter(face=>
   face.ownerKey!==id||!replaced.has(face.remoteLogoId));
  for(const [candidate,part] of incoming){
