@@ -55,7 +55,15 @@
       "domain": "yakitori-center.jp",
       "match": [
         "name"
-      ]
+      ],
+      "horizontal": {
+        "background": "#E6BD35",
+        "reverse": "none"
+      },
+      "symbol": {
+        "background": "auto",
+        "reverse": "none"
+      }
     },
     "Rizap": {
       "domain": "rizap.jp",
