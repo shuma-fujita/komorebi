@@ -193,6 +193,20 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "安安": {
+      "domain": "anan.fuji-tatsu.co.jp",
+      "match": [
+        "name"
+      ],
+      "horizontal": {
+        "background": "#FFFFFF",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {}
