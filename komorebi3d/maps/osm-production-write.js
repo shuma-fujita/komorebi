@@ -51,7 +51,8 @@ export async function sendOsmProductionTags(review,source=''){
    onUpdateStart:id=>{updateChangeset=id;},
    onCloseError:error=>{closeWarning=String(error.message||error);}
   });
-  return {...result,type:osm.type,id:osm.id,version:result.newVersion,changes,tags:submittedTags,closeWarning};
+  return {...result,type:osm.type,id:osm.id,version:result.newVersion,changes,
+  baseTags:copyTags(current.tags),tags:submittedTags,closeWarning};
  }catch(error){
   const status=error.status;
   if(status===401){forgetOsmProductionToken();throw failure('auth_required','本番OSMの認証が切れました。再認証してください。',{status});}

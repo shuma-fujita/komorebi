@@ -40,6 +40,14 @@ function normalizeTags(tags){
  }
  return result;
 }
+// Only a baseline and its diff are needed to reconstruct the edited tags.
+export function applyOsmTagChanges(baseTags,changes){
+ const tags={...(baseTags||{})};
+ for(const [name,value] of Object.entries(changes||{})){
+  if(value===null)delete tags[name];else tags[name]=value;
+ }
+ return tags;
+}
 function normalizeVersion(version){
  if(version===null)return null;
  if(!Number.isSafeInteger(version)||version<1)throw Error('本番OSMの確定バージョンが不正です。');
@@ -51,10 +59,8 @@ function normalizeRecord(value){
  osmTagChangeStorageKey(type,id);
  const osmVersion=normalizeVersion(value.osmVersion);
  const changes=normalizeChanges(value.changes);
- const tags=normalizeTags(value.tags);
  const baseTags=normalizeTags(value.baseTags);
- if(osmVersion!==null&&(tags!==null||baseTags!==null))throw Error('本番確定記録にテスト用タグ一覧は保存できません。');
- return {type,id,osmVersion,changes,tags,baseTags};
+ return {type,id,osmVersion,changes,baseTags};
 }
 function readKey(key,onWarning){
  try{
@@ -102,9 +108,11 @@ export function saveStoredOsmTagChange(value,{onWarning}={}){
  if(incoming.osmVersion!==null&&previous?.osmVersion!==null&&previous?.osmVersion!==undefined&&
   incoming.osmVersion<previous.osmVersion)
   throw Error('新しい差分より古いOSM versionは登録できません。');
+ const previousConfirmed=previous?.osmVersion!==null&&previous?.osmVersion!==undefined;
  const record=normalizeRecord(incoming.osmVersion!==null?{
   ...incoming,
-  changes:{...(previous?.osmVersion!==null&&previous?.osmVersion!==undefined?previous.changes:{}),...incoming.changes}
+  changes:{...(previousConfirmed?previous.changes:{}),...incoming.changes},
+  baseTags:previousConfirmed&&previous.baseTags!==null?previous.baseTags:incoming.baseTags
  }:incoming);
  const payload=JSON.stringify(record);
  try{
@@ -132,8 +140,10 @@ export function releaseStoredOsmTagChange(type,id){
 export function recordConfirmedOsmTagChanges(value,{onWarning}={}){
  const version=Number(value?.version);
  if(!Number.isSafeInteger(version)||version<1)throw Error('OSM versionが不正です。');
+ if(!value?.baseTags||typeof value.baseTags!=='object'||Array.isArray(value.baseTags))
+  throw Error('本番OSM送信前のタグ一覧がありません。');
  const result=saveStoredOsmTagChange({type:value.type,id:value.id,osmVersion:version,
-  changes:value.changes,tags:null,baseTags:null},{onWarning});
+  changes:value.changes,baseTags:value.baseTags},{onWarning});
  // Keep the existing post-API-success callback contract; the on-disk record
  // contains only osmVersion, while the scene patcher expects entry.version.
  return {...result,entry:{...result.entry,version:result.entry.osmVersion}};
@@ -186,17 +196,8 @@ export function applySavedOsmTagChangesToMap(map,{source,onWarning}={}){
   const mapVersion=Number(element.version);
   if(entry.osmVersion!==null&&Number.isSafeInteger(mapVersion)&&mapVersion>=entry.osmVersion)continue;
   originals.set(key,{...(element.tags||{})});
-  let tags={...(element.tags||{})};
-  if(entry.osmVersion!==null)for(const [tag,val] of Object.entries(entry.changes)){
-   if(val===null)delete tags[tag];else tags[tag]=val;
-  }
-  if(entry.osmVersion===null){
-   if(entry.tags!==null)tags={...entry.tags};
-   else for(const [tag,val] of Object.entries(entry.changes)){
-    if(val===null)delete tags[tag];else tags[tag]=val;
-   }
-  }else element.version=entry.osmVersion;
-  element.tags=tags;
+  element.tags=applyOsmTagChanges(element.tags,entry.changes);
+  if(entry.osmVersion!==null)element.version=entry.osmVersion;
   count++;
  }
  return count;

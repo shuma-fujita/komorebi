@@ -15,7 +15,7 @@ const {getSavedOsmTagChange,getAllSavedOsmTagChanges,saveStoredOsmTagChange,
  =await import('../komorebi3d/maps/osm-pending-changes.js');
 const base={'building:levels':'4'},next={'building:levels':'5'};
 const draft=(id)=>({type:'way',id:String(id),osmVersion:null,
- changes:next,tags:next,baseTags:base});
+ changes:next,baseTags:base});
 const map=(id,version,tags)=>({elements:[{type:'way',id:String(id),version,tags:{...tags}}]});
 
 saveStoredOsmTagChange(draft(1));
@@ -39,9 +39,12 @@ assert.equal(reconcilePendingOsmTagChanges(map(1,100,{...next}),{source:'new'}),
 assert.equal(reconcilePendingOsmTagChanges(map(1,100,{...next,shop:'yes'}),{source:'new'}),1);
 assert.equal(data.size,0);
 
-const sent=recordConfirmedOsmTagChanges({type:'way',id:'2',version:17,changes:next});
+const sent=recordConfirmedOsmTagChanges({type:'way',id:'2',version:17,changes:next,baseTags:base});
 assert.equal(sent.entry.version,17,'The downstream 3D patcher still receives version');
 assert.equal(getSavedOsmTagChange('way',2).osmVersion,17);
+assert.deepEqual(Object.keys(JSON.parse(data.get(osmTagChangeStorageKey('way','2')))),
+ ['type','id','osmVersion','changes','baseTags'],'New records have only the five canonical fields');
+assert.deepEqual(getSavedOsmTagChange('way',2).baseTags,base);
 assert.throws(()=>saveStoredOsmTagChange(draft(2)),/本番送信済み/);
 assert.equal(reconcilePendingOsmTagChanges(map(2,16,base),{source:'new'}),0);
 assert.equal(data.size,1);
@@ -53,7 +56,7 @@ assert.equal(applySavedOsmTagChangesToMap(map(2,17,base),{source:'new'}),0,'Do n
 assert.equal(reconcilePendingOsmTagChanges(map(2,17,base),{source:'new'}),1);
 assert.equal(data.size,0);
 assert.equal(getSavedOsmTagChange('way',2),null);
-recordConfirmedOsmTagChanges({type:'way',id:'2',version:17,changes:next});
+recordConfirmedOsmTagChanges({type:'way',id:'2',version:17,changes:next,baseTags:base});
 assert.equal(reconcilePendingOsmTagChanges(map(2,18,base),{source:'new'}),1);
 assert.equal(data.size,0,'Later OSM versions supersede local edits');
 
@@ -87,6 +90,59 @@ assert.equal(removed.key,oldReview+'way/3');
 assert.equal(data.size,1,'Only the selected legacy key is deleted');
 deleteLocalStorageKey(oldProduction+'way/4',data.get(oldProduction+'way/4'));
 assert.equal(data.size,0);
+
+// Legacy v2 payloads are not rewritten: obsolete tags are ignored even if contradictory.
+const legacyV2Key=osmTagChangeStorageKey('way','7');
+const legacyV2Value=JSON.stringify({type:'way',id:'7',osmVersion:null,
+ changes:{'building:levels':'6'},tags:{'building:levels':'99',name:'wrong'},
+ baseTags:{'building:levels':'4',name:'以前の名前'}});
+data.set(legacyV2Key,legacyV2Value);
+assert.equal('tags' in getSavedOsmTagChange('way','7'),false);
+const legacyV2Map=map('7',12,{'building:levels':'4',name:'以前の名前'});
+assert.equal(applySavedOsmTagChangesToMap(legacyV2Map,{source:'new'}),1);
+assert.equal(legacyV2Map.elements[0].tags['building:levels'],'6');
+assert.equal(legacyV2Map.elements[0].tags.name,'以前の名前');
+assert.equal(data.get(legacyV2Key),legacyV2Value,'Never migrate the old stored JSON');
+releaseStoredOsmTagChange('way','7');
+
+// Legacy production v2 had no baseline. Its version and changes still work.
+const oldConfirmedKey=osmTagChangeStorageKey('way','8');
+const oldConfirmedValue=JSON.stringify({type:'way',id:'8',osmVersion:19,
+ changes:{'building:levels':'5'},tags:null,baseTags:null});
+data.set(oldConfirmedKey,oldConfirmedValue);
+assert.equal(getSavedOsmTagChange('way','8').baseTags,null);
+const oldConfirmedMap=map('8',18,base);
+assert.equal(applySavedOsmTagChangesToMap(oldConfirmedMap,{source:'new'}),1);
+assert.equal(oldConfirmedMap.elements[0].tags['building:levels'],'5');
+assert.equal(reconcilePendingOsmTagChanges(map('8',19,next),{source:'new'}),1);
+assert.equal(data.has(oldConfirmedKey),false);
+
+// Repeated production writes preserve the first baseline and combine the diffs.
+recordConfirmedOsmTagChanges({type:'way',id:'9',version:21,
+ changes:{name:'新店舗'},baseTags:{name:'旧店舗',level:'0'}});
+recordConfirmedOsmTagChanges({type:'way',id:'9',version:22,
+ changes:{level:'1'},baseTags:{name:'新店舗',level:'0'}});
+const repeated=getSavedOsmTagChange('way','9');
+assert.deepEqual({...repeated.baseTags},{name:'旧店舗',level:'0'});
+assert.deepEqual({...repeated.changes},{name:'新店舗',level:'1'});
+releaseStoredOsmTagChange('way','9');
+
+// Repeated local reviews also retain the original baseline, without storing tags.
+const {saveOsmReviewStorageCheck}=await import('../komorebi3d/maps/osm-review-storage-check.js');
+const localReview=(level,previousLevel)=>({osm:{type:'way',id:'10'},
+ originalTags:{name:'やよい軒',level:previousLevel},
+ tags:level===null?{name:'やよい軒'}:{name:'やよい軒',level},
+ changes:{level}});
+saveOsmReviewStorageCheck(localReview('1','0'));
+saveOsmReviewStorageCheck(localReview('2','1'));
+let localRecord=JSON.parse(data.get(osmTagChangeStorageKey('way','10')));
+assert.deepEqual(Object.keys(localRecord),['type','id','osmVersion','changes','baseTags']);
+assert.deepEqual(localRecord.baseTags,{name:'やよい軒',level:'0'});
+assert.deepEqual(localRecord.changes,{level:'2'});
+saveOsmReviewStorageCheck(localReview(null,'2'));
+localRecord=JSON.parse(data.get(osmTagChangeStorageKey('way','10')));
+assert.deepEqual(localRecord.changes,{level:null});
+releaseStoredOsmTagChange('way','10');
 
 // Removing a canonical key through the manager invokes the same release API.
 saveStoredOsmTagChange(draft(6));

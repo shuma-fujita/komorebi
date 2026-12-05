@@ -16,9 +16,11 @@ const parsed=spawnSync(process.execPath,['--check','--input-type=module'],{input
 assert.equal(parsed.status,0,parsed.stderr);
 const {storedOsmName}=await import('../komorebi3d/local-storage-panel.js');
 const sampleKey='komorebi3d:osm-tag-changes:v2:node/10294624701';
-assert.equal(storedOsmName(sampleKey,JSON.stringify({tags:{name:'日高屋'},changes:{level:'0'}})),'日高屋');
-assert.equal(storedOsmName(sampleKey,JSON.stringify({changes:{name:'吉野家'}})),'吉野家');
-assert.equal(storedOsmName(sampleKey,JSON.stringify({tags:{'name:ja':'とんかつとん一'}})),'とんかつとん一');
+assert.equal(storedOsmName(sampleKey,JSON.stringify({baseTags:{name:'日高屋'},changes:{level:'0'}})),'日高屋');
+assert.equal(storedOsmName(sampleKey,JSON.stringify({changes:{name:'吉野家'},baseTags:{name:'旧店名'}})),'吉野家');
+assert.equal(storedOsmName(sampleKey,JSON.stringify({baseTags:{'name:ja':'とんかつとん一'}})),'とんかつとん一');
+assert.equal(storedOsmName(sampleKey,JSON.stringify({tags:{name:'旧名'},changes:{level:'0'},baseTags:{name:'やよい軒'}})),'やよい軒');
+assert.equal(storedOsmName(sampleKey,JSON.stringify({tags:{name:'旧名'},changes:{level:'0'}})),'');
 assert.equal(storedOsmName(sampleKey,JSON.stringify({changes:{level:'0'}})),'');
 assert.equal(storedOsmName('unrelated-key',JSON.stringify({tags:{name:'日高屋'}})),'');
 assert.equal(storedOsmName(sampleKey,'invalid-json'),'');

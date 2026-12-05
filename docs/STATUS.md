@@ -59,6 +59,7 @@
 | タグ差分 | osm-pending-changes.js。komorebi3d:osm-tag-changes:v2:<type>/<id>、1要素1キー。osmVersion:nullは未送信、正整数は本番保存成功記録 |
 
 ### OSM編集・保存
+- 2026-12-06：今後のlocalStorage保存記録は動作確認・本番確定とも `{type,id,osmVersion,changes,baseTags}` に統一（changesを先、tagsの保存・参照を撤去）。同一要素の本番連続編集は最初のbaseTagsと累積changesを保持。既存v2データは移行・削除せず、旧動作確認はchangesから反映、旧本番のbaseTags:nullも継続処理。店舗名はchanges→baseTagsのみ参照。Geofabrik自動開放、TEST/PROD分離、本番実送信禁止は従来どおり。Actions・Pages・Safari実機は実施状況を分けて確認する。
 - 編集時versionで競合判定（HTTP 409）。確認差分のみ適用し未変更タグを保持。自動再送信なし、エラー通知と手動再送信。送信中は操作制御。
 - 成功時のみ確定記録。新Geofabrikへ一度だけ重畳し、本番記録はversion以上、手動保存は変更タグ一致で自動開放。手動保存・開放ボタンは維持。
 - TEST API内部はnull差分による削除対応済みだが、削除UIは未実装。

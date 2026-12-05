@@ -3,7 +3,7 @@
 // osmVersion=null is an unsent local review; this module does not send to OSM.
 import {osmTagChangeStorageKey,getSavedOsmTagChange,getAllSavedOsmTagChanges,
  saveStoredOsmTagChange,releaseStoredOsmTagChange,applySavedOsmTagChangesToMap}
- from './osm-pending-changes.js?v=auto-release-20261126';
+ from './osm-pending-changes.js?v=osm-base-changes-20261206';
 const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
 const reviewKey=review=>osmTagChangeStorageKey(review?.osm?.type,review?.osm?.id);
 function testPayload(review){
@@ -16,15 +16,13 @@ function testPayload(review){
   throw Error('本番OSM送信済みの反映待ちデータがあるため、動作確認で上書きできません。');
  const baseTags=previous?.baseTags||review.originalTags||null;
  const tags=review.tags;
- let changes={...current};
- if(baseTags&&tags){
-  changes={};
-  for(const tag of new Set([...Object.keys(baseTags),...Object.keys(tags)]))
-   if(baseTags[tag]!==tags[tag])changes[tag]=own(tags,tag)?tags[tag]:null;
- }
+ if(!baseTags||!tags)throw Error('編集前後のタグ一覧がありません。');
+ const changes={};
+ for(const tag of new Set([...Object.keys(baseTags),...Object.keys(tags)]))
+  if(baseTags[tag]!==tags[tag])changes[tag]=own(tags,tag)?tags[tag]:null;
  if(!Object.keys(changes).length)throw Error('保存する変更がありません。');
  return {key,record:{type:review.osm.type,id:String(review.osm.id),
-  osmVersion:null,changes,tags,baseTags}};
+  osmVersion:null,changes,baseTags}};
 }
 export function getOsmReviewStorageCheck(type,id){
  return getSavedOsmTagChange(type,id);

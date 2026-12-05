@@ -44,7 +44,7 @@ function renderFauxGame(state){
 // The game mock is a simple black-green A/B placeholder; no OSM editor overlays.
 
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js?v=storage-four-slots-20261122';
-import {mountLocalStorageManager} from './local-storage-panel.js?v=auto-release-20261126';
+import {mountLocalStorageManager} from './local-storage-panel.js?v=osm-base-changes-20261206';
 // Initialize the hidden optional panel before the layout parks it.
 mountLocalStorageManager(document,{readOnly:true});
 // Mock-only optional panel. Keep generated mock.html and live dev.html untouched.

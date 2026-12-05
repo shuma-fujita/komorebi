@@ -1,6 +1,6 @@
 // Same-origin localStorage inventory for the fifth Komorebi panel.
 // No migration, bulk deletion, OSM API calls, or silent key removal.
-import {releaseStoredOsmTagChange} from './maps/osm-pending-changes.js?v=auto-release-20261126';
+import {releaseStoredOsmTagChange} from './maps/osm-pending-changes.js?v=osm-base-changes-20261206';
 const PREFIX='komorebi3d:osm-tag-changes:v2:';
 const RE_SHARED=/^(node|way|relation)\/([1-9]\d*)$/;
 const sensitiveKey=key=>/(?:token|oauth|secret|password|passwd|credential|auth|session|bearer|jwt|cookie|api[_:-]?key|private[_:-]?key)/i.test(key);
@@ -14,14 +14,14 @@ export function keyDescription(key){
  if(key.startsWith('komorebi3d:osm-review-storage-check:v1:'))return '旧形式：動作確認のタグ変更記録（自動移行なし）';
  return 'サイト内の保存データ（用途はキー名・内容で確認）';
 }
-// Display only OSM names already present in the saved record; never guess
-// a business name from its ID or query a remote API.
+// Use only the saved diff and baseline to display an OSM name; no remote lookup.
+// Obsolete full-tag snapshots are deliberately ignored.
 export function storedOsmName(key,value){
  if(!key.startsWith(PREFIX)||typeof value!=='string'||sensitiveKey(key)||sensitiveValue(value))return '';
  try{
   const record=JSON.parse(value);
   if(!record||typeof record!=='object'||Array.isArray(record))return '';
-  const candidates=[record.tags,record.changes,record.baseTags];
+  const candidates=[record.changes,record.baseTags];
   for(const tags of candidates){
    if(!tags||typeof tags!=='object'||Array.isArray(tags))continue;
    for(const field of ['name','name:ja']){
