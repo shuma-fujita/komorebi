@@ -17,9 +17,9 @@
   "counts": {
     "node": 1343,
     "way": 6348,
-    "relations_not_locatable": 5910,
+    "relations_not_locatable": 5909,
     "relation": 1
   },
-  "json_bytes": 2797382,
-  "elapsed_seconds": 1239.32
+  "json_bytes": 2797395,
+  "elapsed_seconds": 1412.63
 }
