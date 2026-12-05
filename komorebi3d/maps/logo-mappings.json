@@ -106,6 +106,20 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "メガネドラッグ": {
+      "domain": "meganedrug.com",
+      "match": [
+        "name"
+      ],
+      "horizontal": {
+        "background": "#FFF100",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {}
