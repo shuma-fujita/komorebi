@@ -189,6 +189,21 @@ function visibleSvgPrimary(image,colors){
  }catch{return null} // e.g. a tainted image in a sandboxed iframe
 }
 
+// Protect secondary dark neutral SVG strokes and lettering when the reversed
+// background would hide them. Keep colorful accents and readable black unchanged.
+export function svgSecondaryContrastReplacement(paint,background){
+ if(Math.max(...paint)>112||Math.max(...paint)-Math.min(...paint)>18)return null;
+ const luminance=rgb=>rgb.reduce((sum,v,i)=>{
+  const c=v/255,linear=c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;
+  return sum+linear*[0.2126,0.7152,0.0722][i];
+ },0);
+ const contrast=(a,b)=>{
+  const x=luminance(a),y=luminance(b);
+  return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
+ };
+ return contrast(paint,background)<4.5&&contrast([255,255,255],background)>=4.5?'#ffffff':null;
+}
+
 // Vector-only preview path. Unsupported structures return null; SVG previews retain their original vector. Never insert source XML into the page.
 export function reverseSvgColors(text,{reversed=true,background=null,transparentReplacement=null,image=null}={}){
  if(typeof text!=='string'||text.length>5*1024*1024||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))return null;
@@ -273,6 +288,10 @@ export function reverseSvgColors(text,{reversed=true,background=null,transparent
   const same=distance(x.rgb,primary)<85||(l>=12&&pl>=12&&c.reduce((s,v,i)=>s+v*pc[i],0)/(l*pl)>0.88);
   if(same)x.e.setAttribute(x.attr,bg?hex(bg):'none');
   else if(full&&distance(x.rgb,bgEntry.rgb)<55)x.e.setAttribute(x.attr,hex(primary));
+  else{
+   const readable=svgSecondaryContrastReplacement(x.rgb,primary);
+   if(readable)x.e.setAttribute(x.attr,readable);
+  }
  }
  if(full)first.remove();
  if(!bg){

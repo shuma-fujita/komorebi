@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {reverseCommonsColors,dominantSvgPaintByArea} from '../komorebi3d/maps/logo-color-reverse.js';
+import {reverseCommonsColors,dominantSvgPaintByArea,svgSecondaryContrastReplacement} from '../komorebi3d/maps/logo-color-reverse.js';
 import {WIKIDATA_SIGN_OVERRIDES} from '../komorebi3d/objects/buildings/logos/wikidata-sign-config.js';
 
 function sample(width,height,paint){
@@ -67,3 +67,14 @@ const transparent=coverageImage(30,10,(x,y)=>x<20?[...red,0]:[...navy,255]);
 assert.deepEqual(dominantSvgPaintByArea(transparent,30,10,[red,navy]),navy);
 assert.equal(dominantSvgPaintByArea(new Uint8ClampedArray(4),1,1,[navy]),null);
 console.log('SVG visual paint area scoring: PASS');
+
+// General readability contract: change only dark neutral secondary colors
+// that lose contrast against a reversed background. Colored accents stay put.
+assert.equal(svgSecondaryContrastReplacement([0,0,0],[16,1,105]),'#ffffff');
+assert.equal(svgSecondaryContrastReplacement([80,80,80],[16,1,105]),'#ffffff');
+assert.equal(svgSecondaryContrastReplacement([0,0,0],[230,189,53]),null);
+assert.equal(svgSecondaryContrastReplacement([0,0,0],[255,255,255]),null);
+assert.equal(svgSecondaryContrastReplacement([255,0,1],[16,1,105]),null);
+assert.equal(svgSecondaryContrastReplacement([185,185,185],[16,1,105]),null);
+assert.equal(svgSecondaryContrastReplacement([0,0,0],[140,140,140]),null);
+console.log('SVG secondary contrast safety: PASS');
