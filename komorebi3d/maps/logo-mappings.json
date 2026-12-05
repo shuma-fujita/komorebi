@@ -178,6 +178,21 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "おかしのまちおか": {
+      "domain": "machioka.co.jp",
+      "match": [
+        "brand",
+        "name"
+      ],
+      "horizontal": {
+        "background": "#FF1D25",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {}
