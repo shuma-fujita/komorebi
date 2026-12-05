@@ -2765,7 +2765,8 @@ async function setWorld(name,{oauthPose=null}={}){
   npcManager.setPopulation(1);npcManager.maxDrawn=65;npcManager.maxDrawDistance=70;
   matsudoNpcStressSelected=false;
   
-  miniMapVisible=false;gameView?.setMapVisible(false);setRenderMode('B');
+  // An OAuth comeback must not overwrite the user's saved display preference.
+  miniMapVisible=false;gameView?.setMapVisible(false);setRenderMode('B',{persist:!restorePose});
   if(restorePose){
    flightAltitude=oauthPose.altitude;
    cameraRig.state.yaw=oauthPose.cameraYaw;
