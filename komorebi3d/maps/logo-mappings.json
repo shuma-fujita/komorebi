@@ -164,6 +164,20 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "カラオケ歌広場": {
+      "domain": "utahiro.com",
+      "match": [
+        "name"
+      ],
+      "horizontal": {
+        "background": "#E83820",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {}
