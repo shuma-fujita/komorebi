@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {reverseCommonsColors} from '../komorebi3d/maps/logo-color-reverse.js';
+import {reverseCommonsColors,dominantSvgPaintByArea} from '../komorebi3d/maps/logo-color-reverse.js';
 import {WIKIDATA_SIGN_OVERRIDES} from '../komorebi3d/objects/buildings/logos/wikidata-sign-config.js';
 
 function sample(width,height,paint){
@@ -50,3 +50,20 @@ for(const options of Object.values(WIKIDATA_SIGN_OVERRIDES)){
   assert.equal(typeof options.reversed,'boolean','P154 reverse flags are booleans');
 }
 console.log('Shared P154 normal reverse pixel rules: PASS');
+
+// SVG paint coverage: color with most visible pixels wins over path count;
+// small/ambiguous differences preserve the existing SVG decision.
+function coverageImage(width,height,paint){
+ const data=new Uint8ClampedArray(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)data.set(paint(x,y),(y*width+x)*4);
+ return data;
+}
+const navy=[16,1,105],black=[0,0,0],red=[255,0,1];
+const sampleSvg=coverageImage(40,20,(x,y)=>x<24?[...navy,255]:x<35?[...black,255]:[...red,255]);
+assert.deepEqual(dominantSvgPaintByArea(sampleSvg,40,20,[black,navy,red]),navy);
+const nearlyTied=coverageImage(24,8,(x,y)=>x<13?[...navy,255]:[...black,255]);
+assert.equal(dominantSvgPaintByArea(nearlyTied,24,8,[black,navy]),null);
+const transparent=coverageImage(30,10,(x,y)=>x<20?[...red,0]:[...navy,255]);
+assert.deepEqual(dominantSvgPaintByArea(transparent,30,10,[red,navy]),navy);
+assert.equal(dominantSvgPaintByArea(new Uint8ClampedArray(4),1,1,[navy]),null);
+console.log('SVG visual paint area scoring: PASS');

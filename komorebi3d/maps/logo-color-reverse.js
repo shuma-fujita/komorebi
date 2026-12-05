@@ -154,8 +154,43 @@ export function prepareLogoDisplay(image,{reversed=false,background='auto'}={}){
 }
 
 
+
+// Count the visible coverage of SVG paint colors, not the number of SVG paths.
+// An inconclusive or inaccessible canvas leaves the previous vector rule intact.
+export function dominantSvgPaintByArea(pixels,width,height,colors,{minimumRatio=1.5}={}){
+ if(!pixels||!width||!height||!Array.isArray(colors)||!colors.length)return null;
+ const counts=colors.map(()=>0);
+ const stride=Math.max(1,Math.floor(Math.max(width,height)/512));
+ for(let y=0;y<height;y+=stride)for(let x=0;x<width;x+=stride){
+  const i=(y*width+x)*4;
+  if(pixels[i+3]<224)continue;
+  let best=-1,nearest=Infinity;
+  for(let j=0;j<colors.length;j++){
+   const color=colors[j],d=Math.hypot(pixels[i]-color[0],pixels[i+1]-color[1],pixels[i+2]-color[2]);
+   if(d<nearest){nearest=d;best=j}
+  }
+  if(nearest<=48)counts[best]++;
+ }
+ const ordered=counts.map((count,index)=>({count,index})).sort((a,b)=>b.count-a.count);
+ if(!ordered[0]?.count||ordered.length>1&&ordered[0].count<ordered[1].count*minimumRatio)return null;
+ return colors[ordered[0].index];
+}
+function visibleSvgPrimary(image,colors){
+ if(!image?.naturalWidth||!image?.naturalHeight||!colors.length)return null;
+ try{
+  // Downsample only for scoring. The returned logo remains SVG vector data.
+  const scale=Math.min(1,512/Math.max(image.naturalWidth,image.naturalHeight));
+  const width=Math.max(1,Math.round(image.naturalWidth*scale));
+  const height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+  ctx.drawImage(image,0,0,width,height);
+  return dominantSvgPaintByArea(ctx.getImageData(0,0,width,height).data,width,height,colors);
+ }catch{return null} // e.g. a tainted image in a sandboxed iframe
+}
+
 // Vector-only preview path. Unsupported structures return null; SVG previews retain their original vector. Never insert source XML into the page.
-export function reverseSvgColors(text,{reversed=true,background=null,transparentReplacement=null}={}){
+export function reverseSvgColors(text,{reversed=true,background=null,transparentReplacement=null,image=null}={}){
  if(typeof text!=='string'||text.length>5*1024*1024||/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))return null;
  const doc=new DOMParser().parseFromString(text,'image/svg+xml'),root=doc.documentElement;
  if(root.localName!=='svg'||root.namespaceURI!=='http://www.w3.org/2000/svg'||doc.querySelector('parsererror'))return null;
@@ -227,7 +262,8 @@ export function reverseSvgColors(text,{reversed=true,background=null,transparent
   if(x===bgEntry&&full||full&&distance(x.rgb,bgEntry.rgb)<55)continue;
   const k=hex(x.rgb);const b=bins.get(k)||{rgb:x.rgb,count:0};b.count++;bins.set(k,b);
  }
- const primary=[...bins.values()].sort((a,b)=>b.count-a.count)[0]?.rgb;
+ const previousPrimary=[...bins.values()].sort((a,b)=>b.count-a.count)[0]?.rgb;
+ const primary=visibleSvgPrimary(image,[...bins.values()].map(x=>x.rgb))||previousPrimary;
  if(!primary)return null;
  const chroma=p=>{const mean=p.reduce((a,b)=>a+b,0)/3;return p.map(v=>v-mean)};
  const pc=chroma(primary),pl=Math.hypot(...pc);
@@ -279,7 +315,7 @@ export function reverseSvgColors(text,{reversed=true,background=null,transparent
   try{
    const response=await fetch(url,{credentials:'omit',signal:controller.signal});
    if(!response.ok)throw Error('SVG HTTP '+response.status);
-   const result=reverseSvgColors(await response.text(),{reversed:settings.reversed,background:manual,transparentReplacement});
+   const result=reverseSvgColors(await response.text(),{reversed:settings.reversed,background:manual,transparentReplacement,image});
    if(!result)throw Error('Unsupported SVG structure');
    const vector=new Image();
    vector.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(result.svg);
