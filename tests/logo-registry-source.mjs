@@ -6,6 +6,7 @@ import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komor
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from '../komorebi3d/maps/remote-logo-queue.js';
 import {buildMap} from '../komorebi3d/maps/map-builder.js?v=p154-aspect-20261205';
 import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js?v=p154-aspect-20261205';
+import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos} from '../komorebi3d/maps/building-editor-preview.js?v=editor-remote-preview-20261206';
 import {tileCenterWgs84} from '../komorebi3d/maps/tile-grid.js';
 
 const mappings={version:2,logos:{
@@ -140,6 +141,64 @@ try{
   {type:'node',id:880094,...coord(0,1),tags:{name:'日高屋',level:'2'}}]};
  const original=buildMap(map,{halfSize:1000});
  const key='way/'+building.id,registry='registry:torikizoku.co.jp:horizontal';
+ // Editor previews use the real map-builder candidate planner and the same
+ // per-building remote replacement, never a separate P154/Registry painter.
+ const editorWay={type:'way',id:881001,version:1,
+  tags:{building:'yes','building:levels':'4'},geometry:building.geometry};
+ const editorShop={type:'node',id:881002,...coord(-3,0),
+  tags:{shop:'convenience',name:'鳥貴族',brand:'鳥貴族','brand:wikidata':'Q123'}};
+ const distantShop={type:'node',id:881003,...coord(120,0),
+  tags:{shop:'convenience',name:'Unrelated','brand:wikidata':'Q999',level:'0'}};
+ const editorMap=buildMap({tile,elements:[editorWay,editorShop,distantShop]},{halfSize:1000});
+ const editorFeature=editorMap.mapFeatures.find(f=>f.type==='building'&&f.osmId===editorWay.id);
+ const editorShops=editorMap.labels.filter(l=>l.kind==='poi');
+ const makeGeometry=({id,positions,normals,colors})=>({id,positions,normals,colors});
+ const previewBefore=createBuildingEditorPreview(editorFeature,editorShops,makeGeometry);
+ assert.ok(previewBefore?.geometry.length,'Editor constructs a real building mesh');
+ assert.deepEqual(previewBefore.logoCandidates,[],
+  'Without level, no unrelated or unusable remote images are requested');
+ const previewDraft=createBuildingEditorPreview(editorFeature,editorShops,makeGeometry,{
+  osmType:'node',osmId:editorShop.id,tags:{...editorShop.tags,level:'0'}
+ });
+ assert.ok(previewDraft.logoCandidates.includes('Q123'),
+  'level draft activates the same Commons candidate planner');
+ assert.ok(previewDraft.logoCandidates.includes(registry),
+  'level draft activates the same Registry candidate planner');
+ assert.equal(previewDraft.logoCandidates.includes('Q999'),false,
+  'Outside, unrelated shop is never a preview logo candidate');
+ assert.equal(applyBuildingEditorPreviewLogos(previewDraft,['Q999'],makeGeometry),false,
+  'An unrelated ready image cannot modify this building');
+ assert.equal(previewDraft.buildingSlices.has('way/'+editorWay.id),true,
+  'Before upload, the original opaque building still owns its wall');
+ assert.equal(applyBuildingEditorPreviewLogos(previewDraft,['Q123',registry],makeGeometry),true);
+ assert.equal(previewDraft.buildingSlices.has('way/'+editorWay.id),false,
+  'Ready logos remove the original wall, not overlay a second coplanar mesh');
+ assert.ok(previewDraft.liveMeshes.has('way/'+editorWay.id));
+ assert.ok(previewDraft.texturedFaces.some(f=>f.texture===registry),
+  'Registry uses the same shared remote facade geometry as normal map');
+ assert.equal(applyBuildingEditorPreviewLogos(previewDraft,['Q123',registry],makeGeometry),false,
+  'Once-ready imagery is not repeatedly patched every frame');
+ assert.equal(editorShop.tags.level,undefined,'The real OSM node stays unchanged');
+ assert.deepEqual(previewBefore.logoCandidates,[],'The left pre-edit preview stays unchanged');
+ assert.equal(createLateLogoCandidateIndex(previewDraft.sourceMap,1000)
+  .candidates(previewDraft.mapFeatures,'other.example').length,0,
+  'Unrelated Registry publication does not invalidate this preview');
+ assert.equal(createLateLogoCandidateIndex(previewDraft.sourceMap,1000)
+  .candidates(previewDraft.mapFeatures,'torikizoku.co.jp').length,1,
+  'Late Registry publication can target the edited building alone');
+ const renamed=createBuildingEditorPreview(editorFeature,editorShops,makeGeometry,{
+  osmType:'node',osmId:editorShop.id,
+  tags:{...editorShop.tags,brand:'Other',name:'Different','brand:wikidata':'Q456',level:'0'}
+ });
+ assert.ok(renamed.logoCandidates.includes('Q456'),'Brand QID draft reselects a new P154');
+ assert.equal(renamed.logoCandidates.includes(registry),false,
+  'Changed brand must stop using its prior Registry linkage');
+ assert.equal(applyBuildingEditorPreviewLogos(renamed,['Q123',registry],makeGeometry),false,
+  'Stale async completion never alters the newest edited preview');
+ assert.equal(applyBuildingEditorPreviewLogos(renamed,['Q456'],makeGeometry),true);
+ assert.ok(renamed.texturedFaces.some(f=>f.texture==='wikidata:Q456'),
+  'P154-only candidate shares the same building overlay path');
+ console.log('Editor scoped P154/Registry preview and stale-candidate protection: PASS');
  // A new Registry entry can arrive before a building batch. It must use the
  // same queue as Wiki, without waiting for the map's final ready flag.
  const indexed=createLateLogoCandidateIndex(map,1000);

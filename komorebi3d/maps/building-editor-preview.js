@@ -2,6 +2,7 @@
 // Reuses the same map geometry builder, without moving the helicopter or changing
 // the original map meshes. No animation dependencies.
 import {buildMap} from './map-builder.js?v=roof-facade-color-20261206';
+import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=editor-remote-preview-20261206';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {BUILDING_PREVIEW_RATIO,buildingPreviewCenterY} from './building-editor-layout.js?v=ratio-centered-20261121';
 let previewRevision=0;
@@ -68,22 +69,51 @@ export function createBuildingEditorPreview(feature,shops,createMeshGeometry,dra
  const map={tile,elements:[building,...tenantNodes]};
  const result=buildMap(map,{halfSize:Math.max(1000,Math.abs(minX)+30,Math.abs(maxX)+30,Math.abs(minZ)+30,Math.abs(maxZ)+30),
   priorityX:(minX+maxX)/2,priorityZ:(minZ+maxZ)/2});
- const geometry=[];
+ // Keep a miniature, independent map world so the regular remote-logo
+ // replacement path can cut out the old wall/roof rather than overlay it.
+ // No map-global meshes, queues or OSM source elements are mutated.
+ const ownerKey=feature.osmType+'/'+feature.osmId;
+ const meshes=[],buildingSlices=new Map();
  const revision=++previewRevision;
- for(const mesh of result.meshes){
-  if(!mesh.positions?.length)continue;
-  // Exclude the full-map grassy floor: this preview contains only building geometry.
-  let raised=false;
-  for(let i=1;i<mesh.positions.length;i+=3)if(mesh.positions[i]>.15){raised=true;break;}
-  if(!raised)continue;
-  geometry.push(createMeshGeometry({
-   id:'matsudo:editor-building:'+feature.osmType+':'+feature.osmId+':'+revision+':'+geometry.length,
-   positions:mesh.positions,normals:mesh.normals,colors:mesh.colors
-  }));
+ for(const batch of result.displayBatches){
+  const indices=new Map();
+  for(let i=0;i<batch.meshes.length;i++){
+   const mesh=batch.meshes[i];
+   if(!mesh.positions?.length)continue;
+   // Exclude the grassy ground, exactly as the old editor preview did.
+   let raised=false;
+   for(let j=1;j<mesh.positions.length;j+=3)if(mesh.positions[j]>.15){raised=true;break;}
+   if(!raised)continue;
+   indices.set(i,meshes.length);
+   meshes.push(createMeshGeometry({
+    id:'matsudo:editor-building:'+ownerKey+':'+revision+':'+meshes.length,
+    positions:mesh.positions,normals:mesh.normals,colors:mesh.colors
+   }));
+  }
+  for(const slice of batch.buildingSlices||[])if(slice.osmKey===ownerKey&&indices.has(slice.meshIndex))
+   buildingSlices.set(ownerKey,{meshIndex:indices.get(slice.meshIndex),start:slice.start,end:slice.end});
  }
- if(!geometry.length)return null;
- return {geometry,texturedFaces:result.texturedFaces,centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2,
+ if(!meshes.length)return null;
+ const logoCandidates=[...new Set(result.displayBatches.flatMap(batch=>
+  (batch.genericLogoCandidates||[]).filter(candidate=>candidate.osmKey===ownerKey)
+   .flatMap(candidate=>candidate.ids||[])))];
+ return {geometry:meshes,meshes,liveMeshes:new Map(),buildingSlices,sourceMap:map,
+  genericReady:new Map(),ownerKey,logoCandidates,mapFeatures:result.mapFeatures,
+  texturedFaces:result.texturedFaces,centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2,
   width:Math.max(3,maxX-minX),depth:Math.max(3,maxZ-minZ),height:Math.max(3,previewHeight)};
+}
+
+// Apply ONLY logos eligible for this isolated building. The identical
+// refreshRemoteLogoBuilding path handles Commons and Registry precedence,
+// opaque wall removal, glazing and top-floor roof ownership for both A and B.
+export function applyBuildingEditorPreviewLogos(preview,ids,createMeshGeometry){
+ if(!preview?.sourceMap||!preview.ownerKey||!Array.isArray(ids)||!ids.length)return false;
+ const eligible=new Set(preview.logoCandidates||[]);
+ const accepted=ids.filter(id=>eligible.has(id));
+ if(!accepted.length||!refreshRemoteLogoBuilding(preview,preview.ownerKey,accepted,createMeshGeometry))
+  return false;
+ preview.geometry=preview.meshes.filter(Boolean).concat([...preview.liveMeshes.values()]);
+ return true;
 }
 
 // The 3D canvas remains full height under the editor sheet.

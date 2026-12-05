@@ -176,7 +176,8 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  const previous=world.genericReady?.get(id)||new Set();
  const wanted=[...new Set(ids)].filter(candidate=>!previous.has(candidate));
  if(!wanted.length)return false;
- const origin=tileCenterWgs84(world.sourceMap.tile);
+ const origin=world.sourceMap.tile?tileCenterWgs84(world.sourceMap.tile):
+  {latitude:35.78444,longitude:139.90061};
  const overlay=(candidate,coveredDomains)=>rebuildOne(
   world.sourceMap,building,origin,null,candidate,coveredDomains);
  const keyDomain=candidate=>candidate.slice('registry:'.length,candidate.lastIndexOf(':'));
