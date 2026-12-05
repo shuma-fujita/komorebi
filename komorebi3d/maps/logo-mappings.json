@@ -92,6 +92,20 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "L’Occitane": {
+      "domain": "jp.loccitane.com",
+      "match": [
+        "name"
+      ],
+      "horizontal": {
+        "background": "#FFCB01",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {}
