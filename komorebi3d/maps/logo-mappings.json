@@ -215,7 +215,7 @@
       ],
       "horizontal": {
         "background": "#FFFFFF",
-        "reversed": false
+        "reversed": true
       },
       "symbol": {
         "background": "auto",
