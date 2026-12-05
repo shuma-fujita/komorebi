@@ -44,7 +44,7 @@ assert.equal(sent.entry.version,17,'The downstream 3D patcher still receives ver
 assert.equal(getSavedOsmTagChange('way',2).osmVersion,17);
 assert.deepEqual(Object.keys(JSON.parse(data.get(osmTagChangeStorageKey('way','2')))),
  ['type','id','osmVersion','changes','baseTags'],'New records have only the five canonical fields');
-assert.deepEqual(getSavedOsmTagChange('way',2).baseTags,base);
+assert.deepEqual({...getSavedOsmTagChange('way',2).baseTags},base);
 assert.throws(()=>saveStoredOsmTagChange(draft(2)),/本番送信済み/);
 assert.equal(reconcilePendingOsmTagChanges(map(2,16,base),{source:'new'}),0);
 assert.equal(data.size,1);
