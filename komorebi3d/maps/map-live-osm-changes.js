@@ -67,9 +67,11 @@ function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=
   if(!m)continue;
   return {data:{positions:m.positions.slice(slice.start,slice.end),
    normals:m.normals.slice(slice.start,slice.end),
-   colors:m.colors.slice(slice.start,slice.end)},feature,label,texturedFaces};
+   colors:m.colors.slice(slice.start,slice.end)},feature,label,texturedFaces,
+   roofRemoteOwner:result.roofRemoteOwners?.get(id)??null};
  }
- return {data:null,feature,label,texturedFaces};
+ return {data:null,feature,label,texturedFaces,
+  roofRemoteOwner:result.roofRemoteOwners?.get(id)??null};
 }
 function removeOriginalTriangles(world,key,createMeshGeometry){
  const span=world.buildingSlices.get(key);
@@ -233,6 +235,15 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
   if(nextGeometry.has(candidate))world.liveMeshes.set(key,nextGeometry.get(candidate));
   else world.liveMeshes.delete(key);
  }
+ // Only the chosen top-floor facade owns the new cap. Changing face identity
+ // forces A and B to recreate GPU buffers if remote ownership changes.
+ world.texturedFaces=world.texturedFaces.map(face=>{
+  if(face.ownerKey!==id||!face.remoteLogoId)return face;
+  const owned=face.remoteLogoId===shell.roofRemoteOwner&&
+   Array.isArray(face.roofCandidatePositions)&&face.roofCandidatePositions.length>0;
+  if(Boolean(face.roofPositions?.length)===owned)return face;
+  return {...face,roofPositions:owned?face.roofCandidatePositions:[]};
+ });
  world.genericReady.set(id,accepted);
  return true;
 }

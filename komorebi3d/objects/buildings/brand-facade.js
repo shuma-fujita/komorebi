@@ -114,7 +114,8 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
    (bandReference.length-LOGO_WALL_MARGIN_M)/logoAspectRatio)):0;
  const referenceBottom=withGroundGlass?logoAreaBottom:(logoAreaBottom+referenceTop-referenceHeight)/2;
  const bandHeight=withGroundGlass?groundGlassTop-logoAreaBottom:referenceHeight;
- const surface={texture,ownerKey,backgroundColor,backgroundUV,backgroundSample,logoAspectRatio,backgroundPositions:[],positions:[],uvs:[],colorBands:[]};
+ const surface={texture,ownerKey,bottom,top,backgroundColor,backgroundUV,backgroundSample,logoAspectRatio,
+  backgroundPositions:[],positions:[],uvs:[],colorBands:[]};
  // Background color is geometry, never an image-covered wall.
  const place=(wall,u,y,offset)=>{
   const {a,dx,dz,length}=wall;

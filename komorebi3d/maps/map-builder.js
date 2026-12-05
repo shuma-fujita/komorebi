@@ -184,6 +184,9 @@ function top(m,p,h,t){
  }
  if(idx.length===3){const a=p[idx[0]],b=p[idx[1]],c=p[idx[2]];if(ccw)tri(m,[a[0],h,a[1]],[c[0],h,c[1]],[b[0],h,b[1]],t);else tri(m,[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],t);}
 }
+// Reuse the building's original cap triangulation for a facade-owned roof.
+// Its original cap is OMITTED when the facade receives these triangles.
+function roofPositions(p,h){const mesh=builder();top(mesh,p,h,0xffffff);return mesh.positions;}
 // Step 1: remove the original opaque wall only where the accepted image
 // facade generates its own solid background. The shared image painter skips
 // edges <= 0.1m, leaves blocked ground floors unpainted, and reserves the
@@ -195,7 +198,7 @@ function imageWallExclusions(groups,length,blocked){
   return {bottom:ground?(blocked?groundGlassTop:bottom+(groundGlassTop-bottom)*.8):bottom,top};
  }).filter(span=>span.top>span.bottom+1e-8).sort((a,b)=>a.bottom-b.bottom);
 }
-function building(m,p,h,t,spans,front,tags,pinkSpans=[],foodSpans=[],blockedWalls=new Set(),paintedGroups=[],texturedFaces=null,ownerKey=null){
+function building(m,p,h,t,spans,front,tags,pinkSpans=[],foodSpans=[],blockedWalls=new Set(),paintedGroups=[],texturedFaces=null,ownerKey=null,roofTint=t){
  const n=p.length,area=signedArea(p),outward=area>0?1:-1;
  const edges=p.map((a,i)=>{
   const b=p[(i+1)%n],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1;
@@ -213,7 +216,7 @@ function building(m,p,h,t,spans,front,tags,pinkSpans=[],foodSpans=[],blockedWall
    imageWallExclusions(paintedGroups,e.len,blocked),texturedFaces,ownerKey);
   paintLoveHotelWall(quad,m,e.a,e.b,pinkSpans,LOVE_HOTEL_COLOR,outward);
  }
- top(m,p,h,t);
+ if(roofTint!==null)top(m,p,h,roofTint);
  return front;
 }
 function strip(m,points,width,t,y=.045){
@@ -229,6 +232,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
  let buildingSlices=[]; // Per-building spans inside existing grouped batch meshes.
  let genericLogoCandidates=[]; // Defer only unknown-QID signage; normal walls remain.
  let texturedFaces=[]; // UV-mapped facade surfaces live outside the fixed Engine mesh contract.
+ const roofRemoteOwners=new Map(); // The one accepted remote facade owning a replaced cap.
  const floor=builder(),labels=[],mapFeatures=[],poiLabels=[];
  const facilityKeys=['shop','amenity','tourism','office','leisure','healthcare'];
  // Step 1: prioritize complete OSM features nearest the helicopter.
@@ -373,7 +377,13 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
     paintLogoBuilding(quad,buildingMesh,p,logoStores,tags,height,inferredLevels,
      texturedFaces,e.type+'/'+e.id,occupied,frontEdge,blockedWalls,logoWallIndices,[],
      facadeAssessment,new Set([remoteLogoOnly]),remoteLogoOnly,coveredRegistryDomains);
-    for(const face of texturedFaces)if(face.ownerKey===e.type+'/'+e.id)face.remoteLogoId=remoteLogoOnly;
+    for(const face of texturedFaces)if(face.ownerKey===e.type+'/'+e.id){
+     face.remoteLogoId=remoteLogoOnly;
+     if(Math.abs(face.top-height)<1e-6){
+      face.roofCandidatePositions=roofPositions(p,height);
+      face.roofPositions=face.roofCandidatePositions;
+     }
+    }
    }else{
     if(candidate&&!wallShellReadyLogos)genericLogoCandidates.push(candidate);
     // Local PNGs are a temporary source adapter. They always use the same
@@ -394,15 +404,28 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
       .map(id=>id.slice('registry:'.length,id.lastIndexOf(':'))));
      const remoteIds=[...wallShellReadyLogos].sort((a,b)=>
       Number(b.startsWith('registry:'))-Number(a.startsWith('registry:')));
-     for(const id of remoteIds)paintLogoBuilding(quad,builder(),p,logoStores,
-      tags,height,inferredLevels,[],e.type+'/'+e.id,occupied,frontEdge,
-      blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,
-      new Set([id]),id,covered);
+     for(const id of remoteIds){
+      const start=paintedGroups.length;
+      paintLogoBuilding(quad,builder(),p,logoStores,
+       tags,height,inferredLevels,[],e.type+'/'+e.id,occupied,frontEdge,
+       blockedWalls,logoWallIndices,paintedGroups,facadeAssessment,
+       new Set([id]),id,covered);
+      for(let k=start;k<paintedGroups.length;k++)paintedGroups[k].remoteLogoId=id;
+     }
     }
     // One common wall-generation rule for local PNG and remote Wiki/Registry:
     // occupied image regions are CUT OUT of the normal wall, never overlaid.
+    const ownerKey=e.type+'/'+e.id;
+    const localRoofFace=texturedFaces.find(face=>face.ownerKey===ownerKey&&Math.abs(face.top-height)<1e-6);
+    const remoteRoofGroup=paintedGroups.find(group=>group.remoteLogoId&&Math.abs(group.top-height)<1e-6);
+    if(localRoofFace){
+     localRoofFace.roofCandidatePositions=roofPositions(p,height);
+     localRoofFace.roofPositions=localRoofFace.roofCandidatePositions;
+    }else if(remoteRoofGroup)roofRemoteOwners.set(ownerKey,remoteRoofGroup.remoteLogoId);
+    const roofTint=localRoofFace||remoteRoofGroup?null:
+     pinkSpans.some(span=>Math.abs(span.top-height)<1e-6)?LOVE_HOTEL_COLOR:tint;
     building(buildingMesh,p,height,tint,[],frontEdge,tags,pinkSpans,foodSpans,
-     blockedWalls,paintedGroups,texturedFaces,e.type+'/'+e.id);
+     blockedWalls,paintedGroups,texturedFaces,ownerKey,roofTint);
    }
    if(!remoteLogoOnly||buildingMesh.positions.length>buildingStart)
     buildingSlices.push({osmKey:e.type+'/'+e.id,mesh:buildingMesh,start:buildingStart,end:buildingMesh.positions.length});
@@ -473,7 +496,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
  if(profile){profile.record('final-batches',performance.now()-finalClock);finalClock=performance.now();}
  const meshes=displayBatches.flatMap(batch=>batch.meshes);
  if(profile)profile.record('final-meshes',performance.now()-finalClock);
- return {meshes,displayBatches,labels,mapFeatures,
+ return {meshes,displayBatches,labels,mapFeatures,roofRemoteOwners,
   texturedFaces:displayBatches.flatMap(batch=>batch.texturedFaces||[]),
   counts:{buildings:buildingCount,roads:roadCount,rails:railCount}};
 }

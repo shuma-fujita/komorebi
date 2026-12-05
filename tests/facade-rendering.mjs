@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspectRatio} from '../komorebi3d/maps/map-facade-textures.js?v=p154-aspect-20261205';
-import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=p154-aspect-20261205';
-import {buildMap} from '../komorebi3d/maps/map-builder.js?v=p154-aspect-20261205';
-import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=p154-aspect-20261205';
+import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspectRatio} from '../komorebi3d/maps/map-facade-textures.js?v=roof-facade-color-20261206';
+import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=roof-facade-color-20261206';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=roof-facade-color-20261206';
+import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=roof-facade-color-20261206';
 import {paintIsomaruFacade} from '../komorebi3d/objects/buildings/food/isomaru-sign.js';
 import {paintKaikatsuFacade} from '../komorebi3d/objects/buildings/leisure/kaikatsu-sign.js';
 import {paintHidakayaFacade} from '../komorebi3d/objects/buildings/food/hidakaya-sign.js';
@@ -73,6 +73,32 @@ function originalIntervals(result,building,axis,plane){
 }
 const south=result=>originalIntervals(result,main,2,0);
 assert.deepEqual(south(scene()),[[0,12]],'Unbranded original wall remains intact');
+// A successful top-floor facade REPLACES the original cap triangles. Lower
+// floors and unpainted buildings must retain them at the unchanged height.
+function roofTriangleCount(result){
+ let count=0;
+ for(const batch of result.displayBatches){
+  for(const slice of batch.buildingSlices||[]){
+   if(slice.osmKey!=='way/'+main.id)continue;
+   const p=batch.meshes[slice.meshIndex].positions;
+   for(let i=slice.start;i<slice.end;i+=9)
+    if([1,4,7].every(j=>Math.abs(p[i+j]-12)<1e-6))count++;
+  }
+ }
+ return count;
+}
+assert.ok(roofTriangleCount(scene())>0,'No-brand building keeps its existing roof');
+assert.ok(roofTriangleCount(scene([tenant(90102,'日高屋','0')]))>0,
+ 'Lower-floor facade must never replace the top cap');
+const localTop=scene([tenant(90102,'日高屋','3')]);
+assert.equal(roofTriangleCount(localTop),0,'Top facade removes the original cap');
+const localRoofFace=localTop.texturedFaces.find(face=>face.texture==='hidakaya');
+assert.ok(localRoofFace?.roofPositions?.length>0,'Top facade supplies the roof triangles');
+assert.equal(localRoofFace.roofPositions.length%9,0);
+assert.ok(localRoofFace.roofPositions.every((v,i)=>i%3!==1||Math.abs(v-12)<1e-6),
+ 'Replacement uses the identical rooftop plane, with no depth offset');
+assert.equal(scene([tenant(90102,'日高屋','0')]).texturedFaces[0].roofPositions,undefined,
+ 'A ground-floor sign does not create rooftop geometry');
 // Representative Commons QID; six identical brand-specific cases are unnecessary.
 const commonsTenant=tenant(90102,'KFC','1');
 const commonsMap=buildMap({elements:[main,commonsTenant]},
@@ -81,6 +107,18 @@ assert.equal(commonsMap.texturedFaces.length,1,'Enabled generic QID creates one 
 assert.equal(commonsMap.texturedFaces[0].texture,'wikidata:Q90102');
 assert.deepEqual(south(commonsMap),[[0,3],[6,12]],
  'Generic Commons facade replaces only its occupied floor');
+// Loaded remote facades own the same cap only after the original shell cuts it.
+const remoteTopTenant=tenant(90120,'Example','3');
+const remoteTopOverlay=buildMap({elements:[main,remoteTopTenant]},{
+ latitude:lat,longitude:lon,halfSize:200,remoteLogoOnly:'Q90120'
+});
+assert.ok(remoteTopOverlay.texturedFaces[0]?.roofCandidatePositions?.length>0,
+ 'Remote top-floor facade owns a replacement cap');
+const remoteTopShell=buildMap({elements:[main,remoteTopTenant]},{
+ latitude:lat,longitude:lon,halfSize:200,wallShellReadyLogos:new Set(['Q90120'])
+});
+assert.equal(roofTriangleCount(remoteTopShell),0,'Loaded remote facade removes the original cap');
+assert.equal(remoteTopShell.roofRemoteOwners.get('way/'+main.id),'Q90120');
 const sharedShell=buildMap({elements:[main,commonsTenant]},{
  latitude:lat,longitude:lon,halfSize:200,wallShellReadyLogos:new Set(['Q90102'])
 });
@@ -201,8 +239,8 @@ const images=[];let samples=0;const sampleCoordinates=[];
 globalThis.Image=class {constructor(){images.push(this);this.naturalWidth=16;this.naturalHeight=16;}};
 globalThis.document={createElement:()=>({getContext:()=>({clearRect(){},drawImage(_image,x,y){sampleCoordinates.push([x,y]);},getImageData(){samples++;return {data:[18,52,86,255]};}})})};
 try{
- const face=hida.face;
- const counts=[face.backgroundPositions.length/3,face.positions.length/3];
+ const face={...hida.face,roofPositions:localRoofFace.roofPositions};
+ const counts=[face.backgroundPositions.length/3,face.positions.length/3,face.roofPositions.length/3];
  const draws=[];let useImage=0;
  const gl=new Proxy({drawingBufferWidth:200,drawingBufferHeight:100,
   getShaderParameter:()=>true,getProgramParameter:()=>true,
@@ -215,10 +253,11 @@ try{
  const layerA=createMapFacadeTextureLayer({gl});
  const imageA=images.find(i=>i.src?.includes('hidakaya.png'));
  layerA.render([face],camera);
- assert.deepEqual(draws.splice(0),counts.map(n=>[n,0]),'A: loading fills both disjoint rectangles in solid color');
+ assert.deepEqual(draws.splice(0),counts.map(n=>[n,0]),'A: loading fills wall, sign and roof in solid color');
  imageA.onload();
  layerA.render([face],camera);
- assert.deepEqual(draws.splice(0),[[counts[0],0],[counts[1],1]],'A: ready textures only logo rectangle');
+ assert.deepEqual(draws.splice(0),[[counts[0],0],[counts[1],1],[counts[2],0]],
+  'A: after image load, the rooftop stays solid and uses sampled wall color');
  layerA.render([face],camera);draws.length=0;
  assert.equal(samples,1,'Solid RGB sample is cached across frames');
  const cornerFace={...face,texture:'doutor',backgroundUV:[.04,.04],backgroundColor:0};
@@ -247,10 +286,11 @@ try{
  }});
  const imageB=images.filter(i=>i.src?.includes('hidakaya.png')).at(-1);
  layerB.render([face],camera);
- assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: loading fills wall and logo in solid color');
+ assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: loading fills wall, sign and roof in solid color');
  imageB.onload();
  layerB.render([face],camera);
- assert.deepEqual(frames.pop(),[[counts[0],false],[counts[1],true]],'B: ready textures only logo rectangle');
+ assert.deepEqual(frames.pop(),[[counts[0],false],[counts[1],true],[counts[2],false]],
+  'B: roof uses the same solid material as sampled facade background');
  const noLogoFace=noLogo[0];
  layerB.render([noLogoFace],camera);
  assert.deepEqual(frames.pop(),[[noLogoFace.backgroundPositions.length/3,false]],'B: no-logo wall is rendered, not hidden');
@@ -259,7 +299,7 @@ try{
  const warn=console.warn;
  try{console.warn=()=>{};failedImage.onerror();}finally{console.warn=warn;}
  layerB.render([failedFace],camera);
- assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: image error leaves both solid wall regions visible');
+ assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: image error preserves solid walls and roof');
  layerB.dispose();
 }finally{
  if(originalImage===undefined)delete globalThis.Image;else globalThis.Image=originalImage;
