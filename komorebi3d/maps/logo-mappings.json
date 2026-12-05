@@ -128,8 +128,8 @@
         "name"
       ],
       "horizontal": {
-        "background": "auto",
-        "reversed": false
+        "background": "#FFFFFF",
+        "reversed": true
       },
       "symbol": {
         "background": "auto",
