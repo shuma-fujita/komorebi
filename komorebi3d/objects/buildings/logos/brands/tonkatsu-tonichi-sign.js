@@ -1,5 +1,5 @@
 // User-provided vertical yellow sign. Reuse shared UV facade and glazing.
-import {paintImageFacade} from '../facade.js?v=shared-facade-priority-v1-20261128';
+import {paintImageFacade} from '../facade.js?v=roof-facade-color-20261206';
 export const TONKATSU_TONICHI_BG=0xfbf062;
 export const TONKATSU_TONICHI_ASPECT=192/224;
 export function paintTonkatsuTonichiFacade(quad,mesh,polygon,options={}){

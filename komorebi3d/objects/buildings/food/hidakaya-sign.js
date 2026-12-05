@@ -1,5 +1,5 @@
 // Shared image facade; keep all non-logo walls white.
-import {paintImageFacade} from '../brand-facade.js?v=shared-facade-priority-v1-20261128';
+import {paintImageFacade} from '../brand-facade.js?v=roof-facade-color-20261206';
 export const HIDAKAYA_BG=0xffffff;
 export const HIDAKAYA_ASPECT=588/128;
 export function paintHidakayaFacade(quad,mesh,polygon,options={}){

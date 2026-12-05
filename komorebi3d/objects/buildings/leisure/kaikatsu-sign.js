@@ -1,5 +1,5 @@
 // Orange facade matching the supplied white-on-orange Kaikatsu CLUB artwork.
-import {paintImageFacade} from '../brand-facade.js?v=shared-facade-priority-v1-20261128';
+import {paintImageFacade} from '../brand-facade.js?v=roof-facade-color-20261206';
 export const KAIKATSU_BG=0xec661b;
 export function paintKaikatsuFacade(quad,mesh,polygon,options={}){
  return paintImageFacade(quad,mesh,polygon,{

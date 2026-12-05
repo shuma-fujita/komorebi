@@ -1,5 +1,5 @@
 // The white Hoshino Coffee mark on its coffee-brown facade, using common UV rules.
-import {paintImageFacade} from '../facade.js?v=shared-facade-priority-v1-20261128';
+import {paintImageFacade} from '../facade.js?v=roof-facade-color-20261206';
 export const HOSHINO_BG=0x522f19;
 export const HOSHINO_ASPECT=288/192;
 export function paintHoshinoFacade(quad,mesh,polygon,options={}){

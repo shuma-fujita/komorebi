@@ -3,7 +3,7 @@
 // Texture selection is handled by app-owned Renderer A/B facade layers.
 import {paintConvenienceGlazing,entranceLogoSize,paintConvenienceFasciaDividers} from './facade-glazing.js';
 import {CONVENIENCE_DOOR_WIDTH_M} from './facade-glazing.js';
-import {getFacadeImageAspectRatio} from '../../maps/map-facade-textures.js?v=p154-aspect-20261205';
+import {getFacadeImageAspectRatio} from '../../maps/map-facade-textures.js?v=roof-facade-color-20261206';
 import {selectLogoWalls,facadeRoadRank} from '../../maps/entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
 // All fascia colors and image UV rectangles are disjoint parts of ONE plane.
 // Local PNG, Wiki and Registry use the same wall-panel geometry.

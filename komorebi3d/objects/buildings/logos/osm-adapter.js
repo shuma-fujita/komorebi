@@ -1,6 +1,6 @@
 // Unified brand-logo pipeline. OSM category is *not* the brand identity.
 // A named POI may be a restaurant, pub, shop, office, leisure facility, etc.
-import {LOGO_BRANDS} from './brands/index.js?v=q-facades-20261201';
+import {LOGO_BRANDS} from './brands/index.js?v=roof-facade-color-20261206';
 import {getCustomFacadeOptions,hasCustomWikidataFacade} from './wikidata-sign-config.js?v=logo-reversed-bool-v2-20261205';
 import {matchLogoFootprints} from './matching.js?v=logos-unified-name-v2-20261129';
 import {resolveLogoLevels} from './levels.js?v=shared-floor-20261126';
