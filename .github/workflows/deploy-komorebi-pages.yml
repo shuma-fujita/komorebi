@@ -33,6 +33,7 @@ jobs:
           node tests/storefronts.mjs
           node tests/osm-element-page-url.mjs
           node tests/osm-changeset-tags.mjs
+          node tests/osm-login-resume.mjs
           node tests/osm-tag-changes-v2.mjs
           node tests/storage-safety.mjs
           node tests/map-dynamic-priority.mjs

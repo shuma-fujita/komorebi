@@ -5,7 +5,7 @@ import {prepareOsmTagWrite,writeReviewedOsmTags} from './osm-tag-writer.js?v=ser
 import {createOsmApi} from './osm-api.js?v=step4-20261126';
 export {buildOsmChangeComment};
 import {OSM_TEST,OSM_PRODUCTION} from './osm-environments.js?v=step3-20261126';
-import {createOsmOAuth} from './osm-oauth.js?v=step3-20261126';
+import {createOsmOAuth} from './osm-oauth.js?v=oauth-resume-20261206';
 export const OSM_TEST_ORIGIN=OSM_TEST.origin;
 const testApi=createOsmApi(OSM_TEST);
 const productionReadApi=createOsmApi(OSM_PRODUCTION);

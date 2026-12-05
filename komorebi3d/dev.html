@@ -792,7 +792,10 @@ import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-
 import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=roof-facade-color-20261206";
 import {loadWikidataLogo} from "./maps/wikidata-logo.js?v=commons-edge-v1-20261128";
 import {matsudoCameraNear,MATSUDO_FAR_M} from "./maps/matsudo-camera-depth.js?v=adaptive-near-v2-20261124";
-import {createMapLabels} from "./maps/map-labels.js?v=osm-base-changes-20261206";
+import {createMapLabels,oauthLoginResume} from "./maps/map-labels.js?v=oauth-resume-20261206";
+import {saveOsmLoginResume} from "./maps/osm-login-resume.js?v=oauth-resume-20261206";
+// The label module consumes the OAuth callback before either async login completes.
+let oauthReturnState=oauthLoginResume;
 import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos,buildingEditorCamera} from "./maps/building-editor-preview.js?v=editor-remote-preview-20261206";
 window.__komorebiModuleStarted=true;
 (function(){var d=document.getElementById("launch-diagnostic");if(d)d.textContent="診断：JavaScript実行OK / WebGL="+(function(){try{return !!document.createElement("canvas").getContext("webgl")}catch(e){return false}})()+" / Three.js読み込みを確認中";window.addEventListener("error",function(e){if(d)d.textContent="診断：JavaScriptエラー："+e.message});window.addEventListener("unhandledrejection",function(e){if(d)d.textContent="診断：読み込みエラー："+String(e.reason)});})();
@@ -1860,6 +1863,31 @@ const hamsterLiteGeometry=createMeshGeometry({
 
 let renderFrameId=0;
 const SAVED_WORLD_KEY='komorebi3d-last-world-dev';
+// The OAuth round-trip uses sessionStorage only. Never persist unfinished
+// tag rows or the camera as a normal game save.
+function captureOsmLoginRedirect({environment,state,editor}){
+ const snapshot=core.getState();
+ saveOsmLoginResume({environment,state,editor,game:{
+  world:activeWorld,x:snapshot.x,z:snapshot.z,angle:snapshot.angle,
+  altitude:flightAltitude,cameraYaw:cameraRig.state.yaw,cameraPitch:cameraRig.state.pitch,
+  zoom:engineInputAdapter?.zoomFactor??1,
+  editorPreviewView:{...editorPreviewView},
+  renderMode:modeBeforeOsmEditor??renderMode,
+  screens:screenConfigs
+ }});
+}
+function tryRestoreOsmEditor(source){
+ const data=oauthReturnState;
+ if(!data||data.editor?.mapSource!==source||data.game?.world!==activeWorld)return;
+ const screen=data.editor.screen;
+ if(!['A','B'].includes(screen)||screenConfigs[screen].map!==source)return;
+ const layer=matsudoLabels[screen];
+ if(!layer?.restoreEditor?.(data.editor))return;
+ setEditorPreviewGesture(data.game.editorPreviewView||{});
+ if(['A','B','compare'].includes(data.game.renderMode))modeBeforeOsmEditor=data.game.renderMode;
+ oauthReturnState=null; // Single-use, never reopen on a later map refresh.
+ publishRuntimeStatus('status','OSMログイン前の位置・編集画面・未保存タグを復元しました');
+}
 let activeWorld='forest',matsudoLabels={A:null,B:null},warpInProgress=false,worldGeneration=0;
 let labelDebugVisible=false;
 function setLabelDebugVisible(visible){
@@ -2368,7 +2396,7 @@ async function loadMatsudoMapInBackground(){
     // fallbacks remain available while image dimensions load in parallel.
     if(!isCurrentMatsudoMapRequest(token,controller))return;
     if(activeWorld==='free'&&!freeOpeningApplied){
-     freeOpeningApplied=setUenoOpeningView(map);
+     freeOpeningApplied=oauthReturnState?.game?.world==='free'||setUenoOpeningView(map);
      onLog(freeOpeningApplied?'初期視点: 上野駅ビル上空200m / アメ横方面':'初期視点: 対象建物が見つからず既定位置を使用');
     }
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
@@ -2612,6 +2640,7 @@ async function loadMatsudoMapInBackground(){
      matsudoLabels[screen]?.reconcileLabels(next.labels);
      matsudoLabels[screen]?.setBuildingFeatures(next.mapFeatures);
     }
+    tryRestoreOsmEditor(source);
     profile.record('screen-reconcile',performance.now()-reconcileStart);
     onLog('計測: '+name+' / '+profile.format('preparation'));
     onLog('計測: '+name+' / '+profile.format('feature'));
@@ -2678,6 +2707,7 @@ function applyMatsudoScreenLabels(screen){
  const data=matsudoMaps[screenConfigs[screen].map];
  if(data&&gameView?.surface){
   matsudoLabels[screen]=createMapLabels(gameView.surface,{screen,mapSource:screenConfigs[screen].map,onEditorStateChange:setOsmEditorOpen,onEditorPreviewGesture:setEditorPreviewGesture,onEditorDraftChange:setEditorDraftChange,onReviewStorageChange,onConfirmedOsmTagSave:onConfirmedProductionOsmSaved,
+   onOsmLoginRedirect:captureOsmLoginRedirect,
    getProductionBaseTags:item=>{
     if(screenConfigs[screen].map!=='new')return null;
     const saved=getOsmReviewStorageCheck(item.osmType,String(item.osmId));
@@ -2692,10 +2722,11 @@ function applyMatsudoScreenLabels(screen){
   // screen/map loading). Inherit the current editing state immediately;
   // otherwise tags from another building can appear over the preview.
   matsudoLabels[screen].setPreviewActive(activeOsmEditors>0);
+  if(data.ready)tryRestoreOsmEditor(screenConfigs[screen].map);
  }
 }
 // Only world-specific geometry changes; the common Engine input/camera are reused.
-async function setWorld(name){
+async function setWorld(name,{oauthPose=null}={}){
  if(!['forest','matsudo','free'].includes(name))return false;
  if(warpInProgress)return false;
  warpInProgress=true;
@@ -2716,8 +2747,14 @@ async function setWorld(name){
   groundSystem=new GroundBounds({centerX:0,centerZ:0,
    width:name!=='forest'?2000:100,depth:name!=='forest'?2000:100});
   collisionSystem=new CollisionWorld2D({obstacles:name==='forest'?GAME_COLLISION_OBSTACLES:[],characterRadius:.30,maxStep:.12});
+  const restorePose=oauthPose?.world===name&&
+   [oauthPose.x,oauthPose.z,oauthPose.angle,oauthPose.altitude,
+    oauthPose.cameraYaw,oauthPose.cameraPitch,oauthPose.zoom].every(Number.isFinite)&&
+   Math.abs(oauthPose.x)<995&&Math.abs(oauthPose.z)<995&&
+   oauthPose.altitude>=0&&oauthPose.altitude<=500&&oauthPose.zoom>.2&&oauthPose.zoom<6;
   core=new CharacterMotionCore2D({ground:groundSystem,collision:collisionSystem,
-   initialState:name==='forest'?{x:0,z:4.5,angle:.55,spin:0}:{x:-42,z:28,angle:-Math.PI/2,spin:0},
+   initialState:restorePose?{x:oauthPose.x,z:oauthPose.z,angle:oauthPose.angle,spin:0}:
+    name==='forest'?{x:0,z:4.5,angle:.55,spin:0}:{x:-42,z:28,angle:-Math.PI/2,spin:0},
    tapRadians:.14,spinRadiansPerFrame:.025,moveUnitsPerFrame:.095,deadzone:.06});
   activeWorld=name;
   freeOpeningView=null;
@@ -2729,10 +2766,31 @@ async function setWorld(name){
   matsudoNpcStressSelected=false;
   
   miniMapVisible=false;gameView?.setMapVisible(false);setRenderMode('B');
+  if(restorePose){
+   flightAltitude=oauthPose.altitude;
+   cameraRig.state.yaw=oauthPose.cameraYaw;
+   cameraRig.state.pitch=clamp(oauthPose.cameraPitch,-70*Math.PI/180,80*Math.PI/180);
+   cameraRig.targetY=flightAltitude+1.65;
+   if(engineInputAdapter)engineInputAdapter.zoomFactor=oauthPose.zoom;
+   // We have already disposed the previous world. Reuse the desired screen
+   // settings directly; setScreenConfig() would start extra map fetches here.
+   if(oauthPose.screens)for(const side of ['A','B']){
+    const selected=oauthPose.screens[side]||{};
+    screenConfigs={...screenConfigs,[side]:{
+     map:['old','new'].includes(selected.map)?selected.map:screenConfigs[side].map,
+     engine:['A','B'].includes(selected.engine)?selected.engine:screenConfigs[side].engine
+    }};
+   }
+   refreshMapFilenameIndicators();
+   // Bring up BOTH label layers so the original A/B editor side exists even
+   // when the pre-edit display preference was a single screen.
+   if(oauthReturnState?.editor)setRenderMode('compare',{persist:false});
+   else if(['A','B','compare'].includes(oauthPose.renderMode))
+    setRenderMode(oauthPose.renderMode);
+  }
   if(name!=='forest'){
    // Start facing west across town and allow flight before the map is ready.
-   cameraRig.state.pitch=0;
-   cameraRig.state.yaw=Math.PI/2;
+   if(!restorePose){cameraRig.state.pitch=0;cameraRig.state.yaw=Math.PI/2;}
    publishRuntimeStatus('status','🏙️ 松戸：地図読み込み中（飛行できます）');
     publishRuntimeStatus('map-source-status','🗺️ 松戸2km A/B地図 読み込み待ち');
    publishRuntimeStatus('label-status','🏙️ 屋上名：地図読み込み中');
@@ -2963,7 +3021,10 @@ requestAnimationFrame(frame);
 // Startup has completed: restore the last world, or remain in the Forest.
 let savedWorld='forest';
 try{if(['matsudo','free'].includes(localStorage.getItem(SAVED_WORLD_KEY)))savedWorld=localStorage.getItem(SAVED_WORLD_KEY)}catch(_){/* storage unavailable */}
-if(savedWorld!=='forest')setWorld(savedWorld).catch(()=>setWorld('forest').catch(()=>{}));
+if(oauthReturnState?.game&&['matsudo','free'].includes(oauthReturnState.game.world))
+ savedWorld=oauthReturnState.game.world;
+if(savedWorld!=='forest')setWorld(savedWorld,{oauthPose:oauthReturnState?.game})
+ .catch(()=>setWorld('forest').catch(()=>{}));
 function pauseProductInput(){inputManager.pause();core.rotate({direction:0,phase:'hold'});last=0;}
 function resumeProductInput(){if(!activeOsmEditors)inputManager.resume();last=0;}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseProductInput();else resumeProductInput();});

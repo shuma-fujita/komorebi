@@ -20,7 +20,7 @@ export function createOsmOAuth(environment,{loadClientId,configError,loginRequir
   const msg=scopedStorageGet(ERROR_KEY)||'';scopedStorageRemove(ERROR_KEY);return msg;
  }
  function readToken(){const token=scopedStorageGet(TOKEN_KEY);if(!token)throw Error(loginRequiredError);return token;}
- async function startLogin(){
+ async function startLogin(onRedirect=null){
   // OAuth configuration is deliberately loaded only when login is requested.
   // A missing/stale configuration must never prevent the 3D game from booting.
   let id='';
@@ -36,6 +36,9 @@ export function createOsmOAuth(environment,{loadClientId,configError,loginRequir
   const url=new URL(environment.origin+'/oauth2/authorize');
   for(const [key,value] of Object.entries({response_type:'code',client_id:id,redirect_uri:redirectUri(),scope:'write_api',state,code_challenge:challenge,code_challenge_method:'S256'}))
    url.searchParams.set(key,value);
+  // Capture the editor/game state only once authorization is ready to begin.
+  // Recovery is best-effort and must never interfere with PKCE or token handling.
+  try{onRedirect?.({state});}catch(error){console.warn('OSMログイン一時退避失敗',error);}
   location.assign(url.href);
  }
  async function finishLogin(){

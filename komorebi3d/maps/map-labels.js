@@ -1,7 +1,7 @@
 import {levelFormatWarning,syncLevelTagRowWarning} from './osm-level-warning.js?v=level-warning-text-v1-20261125';
 import {familyMartBrandQidWarning,syncBrandQidTagRowWarning} from './osm-brand-qid-warning.js?v=familymart-qid-20261201';
 // Project building and ground-level POI labels using shared A/B viewport camera information.
-import {OSM_TEST_ORIGIN,hasOsmTestToken,forgetOsmTestToken,consumeOsmTestAuthError,startOsmTestLogin,finishOsmTestLogin,getOsmTestElement,sendOsmTestTags,loadOsmCopySource,createOsmTestCopy} from './osm-test-api.js?v=server-result-20261126';
+import {OSM_TEST_ORIGIN,hasOsmTestToken,forgetOsmTestToken,consumeOsmTestAuthError,startOsmTestLogin,finishOsmTestLogin,getOsmTestElement,sendOsmTestTags,loadOsmCopySource,createOsmTestCopy} from './osm-test-api.js?v=oauth-resume-20261206';
 import {getOsmTestLink,saveOsmTestLink} from './osm-test-links.js?v=osm-test-links-20261120';
 import {osmElementPageUrl} from './osm-element-page-url.js?v=element-link-20261122';
 import {attachSheetMotion} from './sheet-motion.js?v=tag-focus-scroll-only-20261121';
@@ -11,12 +11,15 @@ import {guardSheetScroll} from './sheet-scroll-guard.js?v=ios-scroll-containment
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=copy-auth-error-under-action-20261121';
 import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from './osm-pending-changes.js?v=osm-base-changes-20261206';
+import {consumeOsmLoginResume} from './osm-login-resume.js?v=oauth-resume-20261206';
+// Consume before finishOsm*Login() can remove error/cancel callback parameters.
+export const oauthLoginResume=consumeOsmLoginResume(location.search);
 import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} from './osm-pending-tag-visual.js?v=level-warning-style-v2-20261124';
 import {loadOsmTagOrder,orderOsmTagEntries} from './osm-tag-order.js?v=priority-display-20261121';
 import {hasOsmTagChanges,buildOsmTagReview} from './osm-tag-review.js?v=tags-internal-20261126';
 import {prependOsmReviewStorageCheck} from './osm-review-storage-check.js?v=osm-base-changes-20261206';
-import {hasOsmProductionToken,forgetOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=step4-20261126';
-import {sendOsmProductionTags} from './osm-production-write.js?v=osm-base-changes-20261206';
+import {hasOsmProductionToken,forgetOsmProductionToken,consumeOsmProductionAuthError,startOsmProductionLogin,finishOsmProductionLogin} from './osm-production-auth.js?v=oauth-resume-20261206';
+import {sendOsmProductionTags} from './osm-production-write.js?v=oauth-resume-20261206';
 const osmTestOAuthReturn=finishOsmTestLogin();
 // Matching state makes each callback belong to exactly one environment.
 const osmProductionOAuthReturn=finishOsmProductionLogin();
@@ -24,7 +27,7 @@ import {pickFocusedBuilding,pickBuildingAtScreen} from './map-focus.js?v=tap-unl
 import {shopsInFocusedBuilding} from './map-occupants.js?v=shared-outside-1m-20261119';
 import {attachLogoMappingEditor} from './logo-mapping-editor.js?v=logo-reversed-bool-v2-20261205';
 
-export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null}={}){
+export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateChange=null,onEditorPreviewGesture=null,onEditorDraftChange=null,onReviewStorageChange=null,onConfirmedOsmTagSave=null,getProductionBaseTags=null,onOsmLoginRedirect=null}={}){
  const layer=document.createElement('div');
  layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3';
  host.appendChild(layer);
@@ -141,7 +144,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   editor.remove();editor=null;
   onEditorStateChange?.(false);
  }
- function openEditor(item){
+ function openEditor(item,restore=null){
   if(!item.osmType||!item.osmId)return;
   closeEditor();
   let baseTags={...(getProductionBaseTags?.(item)??item.originalTags??item.tags??{})};
@@ -277,7 +280,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   });
   copyAuth.addEventListener('click',async()=>{
    clearCopyActionError();
-   try{await startOsmTestLogin();}catch(e){copyStatus.textContent='認証開始エラー: '+e.message;}
+   try{await startOsmTestLogin(redirectSnapshot('test'));}catch(e){copyStatus.textContent='認証開始エラー: '+e.message;}
   });
   copyConsent.addEventListener('change',refreshCopyButtons);
   copyExecute.addEventListener('click',async()=>{
@@ -390,7 +393,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   };
   productionLogin.addEventListener('click',async()=>{
    productionLogin.disabled=true;
-   try{await startOsmProductionLogin();}
+   try{await startOsmProductionLogin(redirectSnapshot('production'));}
    catch(e){productionAuthStatus.textContent='認証開始エラー: '+e.message;productionLogin.disabled=false;}
   });
   productionLogout.addEventListener('click',()=>{forgetOsmProductionToken();syncProductionAuth();});
@@ -523,7 +526,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    logout.disabled=busy;
   };
   oauth.addEventListener('click',async()=>{
-   try{await startOsmTestLogin();}catch(e){testStatus.textContent='認証開始エラー: '+e.message;}
+   try{await startOsmTestLogin(redirectSnapshot('test'));}catch(e){testStatus.textContent='認証開始エラー: '+e.message;}
   });
   logout.addEventListener('click',()=>{forgetOsmTestToken();testStatus.textContent='テスト用認証を解除しました。';syncTestControls();});
   async function loadTest(){
@@ -577,7 +580,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const confirm=makeButton('変更内容を確認',true),back=makeButton('編集に戻る');
   confirm.className='komo-action';back.className='komo-action komo-action-secondary';
   confirm.hidden=true;
-  let activeSource='production',testTags=null,testVersion=null,testDraft=null,productionDraft=initial,testReady=false,sourceRequest=0;
+  let activeSource='production',testTags=null,testVersion=null,testDraft=restore?.testDraft??null,
+   productionDraft=restore?.productionDraft??initial,testReady=false,sourceRequest=0;
   // Only an in-memory cache scoped to this editor. Fetched tags never enter localStorage.
   let testPrefetchPromise=null,testPrefetchResult=null;
   function preloadTestOsm(){
@@ -632,6 +636,21 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    osmPageLink.textContent=activeSource==='test'
     ?'テストOSMのページを見る ↗':'本番OSMのページを見る ↗';
   };
+  const captureRows=()=>[...rows.children].map(row=>({
+   key:row.children[0]?.value??'',value:row.children[1]?.value??''
+  }));
+  // The callback fires only after OAuth has created its PKCE state and is
+  // about to leave this tab. It never stores credentials or writes OSM.
+  function redirectSnapshot(environment){
+   return ({state})=>onOsmLoginRedirect?.({environment,state,editor:{
+    kind:item.kind,osmType:item.osmType,osmId:String(item.osmId),
+    ownerKey:item.kind==='building'?item.osmType+':'+item.osmId:displayedSelection().key,
+    screen,mapSource,activeSource,view:review.hidden?'edit':'review',
+    rows:captureRows(),productionDraft:activeSource==='production'?captureDraft():productionDraft,
+    testDraft:activeSource==='test'&&testReady?captureDraft():testDraft,
+    scrollTop:form.scrollTop,copyPaneOpen:!copyPane.hidden
+   }});
+  }
   const captureDraft=()=>{
    const values={};
    for(const row of rows.children){
@@ -809,11 +828,33 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   mask.append(previewTouch,form);host.appendChild(mask);editor=mask;
   editorKeyboardLayout=attachEditorKeyboardLayout({host,mask,sheet:form});
   editorScrollGuard=guardSheetScroll(mask,form,handle);
-  const selectedKey=item.kind==='building'?item.osmType+':'+item.osmId:displayedSelection().key;
+  const selectedKey=item.kind==='building'?item.osmType+':'+item.osmId:(restore?.ownerKey??displayedSelection().key);
   const selectedFeature=buildings.find(b=>b.osmType+':'+b.osmId===selectedKey)||null;
   onEditorStateChange?.(true,{building:selectedFeature,shops:selectedFeature?shopsForFocus(selectedKey):[],screen});
   if(selectedFeature)editorPreviewGestures?.startAutoRotate();
-  setSource('production');
+  if(restore){
+   // Apply the original row list as-is, including incomplete new tag names
+   // and empty values. Never auto-confirm or send the restored draft.
+   void (async()=>{
+    const source=restore.activeSource==='test'?'test':'production';
+    await setSource(source);
+    if(editor!==mask)return;
+    const canEdit=source==='production'||testReady;
+    if(Array.isArray(restore.rows)&&restore.rows.length<=200){
+     rows.replaceChildren();
+     for(const row of restore.rows){
+      if(typeof row?.key!=='string'||typeof row?.value!=='string')continue;
+      addRow(row.key,row.value,canEdit);
+     }
+     updateConfirm();
+     if(canEdit)emitPreviewDraft();
+    }
+    if(!canEdit)error.textContent='テストOSMの読み込みに失敗しました。入力済みタグは読み取り専用で表示しています。送信せず、読み込みを確認してください。';
+    if(restore.copyPaneOpen&&copyPane.hidden)copyButton.click();
+    if(restore.view==='review'&&canEdit)confirm.click();
+    if(Number.isFinite(restore.scrollTop))form.scrollTop=restore.scrollTop;
+   })().catch(error=>console.warn('OAuth編集画面復元失敗',error));
+  }else setSource('production');
   // Prepare the test view in the background; do not change the visible source.
   if(linkedTestTarget)preloadTestOsm();
  }
@@ -1211,5 +1252,26 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   return false;
  }
  function clearTappedBuilding(){tappedBuilding=null;}
- return {setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,dispose(){closeEditor();layer.remove();entries=[];}};
+ // Restore by original OSM identity, independent of lazy label DOM/visibility.
+ // The containing building is provided explicitly so a POI can be opened
+ // without the player having to re-tap the tag or change camera position.
+ function restoreEditor(snapshot){
+  if(editor||!snapshot||!['node','way','relation'].includes(snapshot.osmType)||
+   !/^[1-9]\d*$/.test(String(snapshot.osmId)))return false;
+  const id=String(snapshot.osmId);
+  let item=null;
+  if(snapshot.kind==='building'){
+   const feature=buildings.find(b=>b.osmType===snapshot.osmType&&String(b.osmId)===id);
+   if(feature)item={kind:'building',osmType:feature.osmType,osmId:feature.osmId,
+    osmVersion:feature.osmVersion,tags:feature.tags||{},name:'建物（'+id+'）'};
+  }else if(snapshot.kind==='poi'){
+   const owned=typeof snapshot.ownerKey==='string'?shopsForFocus(snapshot.ownerKey):[];
+   item=owned.find(p=>p.osmType===snapshot.osmType&&String(p.osmId)===id)||
+    entries.find(p=>p.kind==='poi'&&p.osmType===snapshot.osmType&&String(p.osmId)===id);
+  }
+  if(!item)return false;
+  openEditor(item,snapshot);
+  return Boolean(editor);
+ }
+ return {restoreEditor,setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,dispose(){closeEditor();layer.remove();entries=[];}};
 }
