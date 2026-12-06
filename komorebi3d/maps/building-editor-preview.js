@@ -3,7 +3,7 @@ import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from
 // Reuses the same map geometry builder, without moving the helicopter or changing
 // the original map meshes. No animation dependencies.
 import {buildMap} from './map-builder.js?v=remove-rakuten-20261206';
-import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=storey-height-20261206';
+import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=remove-rakuten-20261206';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {BUILDING_PREVIEW_RATIO,buildingPreviewCenterY} from './building-editor-layout.js?v=ratio-centered-20261121';
 let previewRevision=0;

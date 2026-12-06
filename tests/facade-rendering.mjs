@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspectRatio} from '../komorebi3d/maps/map-facade-textures.js?v=roof-facade-color-20261206';
+import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspectRatio} from '../komorebi3d/maps/map-facade-textures.js?v=remove-rakuten-20261206';
 import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=roof-facade-color-20261206';
-import {buildMap} from '../komorebi3d/maps/map-builder.js?v=roof-facade-color-20261206';
-import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=roof-facade-color-20261206';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-rakuten-20261206';
+import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=remove-rakuten-20261206';
 import {paintIsomaruFacade} from '../komorebi3d/objects/buildings/food/isomaru-sign.js';
 import {paintKaikatsuFacade} from '../komorebi3d/objects/buildings/leisure/kaikatsu-sign.js';
 import {paintHidakayaFacade} from '../komorebi3d/objects/buildings/food/hidakaya-sign.js';

@@ -7,7 +7,7 @@ import {resolveLogoLevels} from './levels.js?v=storey-height-20261206';
 import {paintImageFacade} from './facade.js?v=roof-facade-color-20261206';
 import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=remove-rakuten-20261206';
 import {resolveMappedLogoDomain,resolveMappedLogoDisplay,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
-import {imageFacadeMode} from '../brand-facade.js?v=remove-rakuten-20261206';
+import {imageFacadeMode} from '../brand-facade.js?v=roof-facade-color-20261206';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
  .replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');

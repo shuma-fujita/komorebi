@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {buildMap} from '../komorebi3d/maps/map-builder.js';
-import {identifyLogoBrand,matchLogoBuildings,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js';
-import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-rakuten-20261206';
+import {identifyLogoBrand,matchLogoBuildings,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-rakuten-20261206';
+import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js?v=remove-rakuten-20261206';
 import {matchFoodBuildings} from '../komorebi3d/objects/buildings/food/osm-adapter.js';
 import {applySavedOsmTagChangesToMap} from '../komorebi3d/maps/osm-pending-changes.js';
-import {patchLiveGeofabrikMap} from '../komorebi3d/maps/map-live-osm-changes.js';
+import {patchLiveGeofabrikMap} from '../komorebi3d/maps/map-live-osm-changes.js?v=remove-rakuten-20261206';
 const lat=35.78444,lon=139.90061,sx=111320*Math.cos(lat*Math.PI/180);
 const coord=(x,z)=>({lat:lat-z/111320,lon:lon+x/sx});
 const project=p=>[(p.lon-lon)*sx,-(p.lat-lat)*111320];

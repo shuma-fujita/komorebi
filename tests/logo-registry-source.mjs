@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
-import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=p154-aspect-20261205';
-import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js?v=p154-aspect-20261205';
+import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-rakuten-20261206';
+import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js?v=remove-rakuten-20261206';
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from '../komorebi3d/maps/remote-logo-queue.js';
-import {buildMap} from '../komorebi3d/maps/map-builder.js?v=p154-aspect-20261205';
-import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js?v=p154-aspect-20261205';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-rakuten-20261206';
+import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js?v=remove-rakuten-20261206';
 import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos} from '../komorebi3d/maps/building-editor-preview.js?v=editor-remote-preview-20261206';
 import {tileCenterWgs84} from '../komorebi3d/maps/tile-grid.js';
 
