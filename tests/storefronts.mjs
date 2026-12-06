@@ -87,6 +87,8 @@ console.log('Industry-independent logos: category independence, generic Wikidata
 
 // An unrelated business with a similar name must not inherit another logo.
 assert.equal(identifyLogoBrand({name:'楽天銀行'}),null);
+assert.equal(hasLocalFacadePng('rakutenMobile'),false);
+assert.equal(identifyLogoBrand({name:'楽天モバイル'}),null,'Removed local logo must not match by name alone');
 // Representative two-tenant saved overlay and live geometry update.
 {
 const lat=35.78444,lon=139.90061,scale=111320*Math.cos(lat*Math.PI/180);
