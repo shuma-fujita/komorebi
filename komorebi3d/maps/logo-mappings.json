@@ -221,6 +221,20 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "みずほ銀行": {
+      "domain": "mizuhobank.co.jp",
+      "match": [
+        "name"
+      ],
+      "horizontal": {
+        "background": "auto",
+        "reversed": true
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {}
