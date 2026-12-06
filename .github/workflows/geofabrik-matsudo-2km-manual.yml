@@ -48,6 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile komorebi3d/maps/export-geofabrik-matsudo-2km.py
+          python komorebi3d/maps/tests/test_export_geofabrik_terrain.py
           python - <<'PY'
           import importlib.util
           from pathlib import Path

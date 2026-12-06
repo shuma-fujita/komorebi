@@ -12,13 +12,16 @@ from collections import Counter
 from datetime import datetime, timezone
 import importlib.util
 import json
-import os
 from pathlib import Path
 import shutil
 import tempfile
 import time
 
 import osmium
+from shapely import wkb
+from shapely.geometry import box
+from shapely.ops import transform
+from shapely.errors import GEOSException
 
 ROOT = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("komorebi_tile_split", ROOT / "split-map-tiles.py")
@@ -34,12 +37,67 @@ def tags_of(obj):
     return {t.k: t.v for t in obj.tags}
 
 
-def relevant_way(tags):
+# Narrow allowlist: data collection only; the game decides how to render it.
+NATURAL_SURFACES = frozenset(("water", "grassland", "wood", "sand", "beach"))
+LANDUSE_SURFACES = frozenset(("grass", "forest", "farmland"))
+WATERWAYS = frozenset(("river", "stream", "canal", "ditch", "drain", "riverbank"))
+
+def terrain_area(tags):
+    return (tags.get("natural") in NATURAL_SURFACES
+            or tags.get("landuse") in LANDUSE_SURFACES
+            or tags.get("waterway") == "riverbank"
+            or tags.get("man_made") == "bridge")
+
+def terrain_way(tags):
+    return (terrain_area(tags) or tags.get("waterway") in WATERWAYS
+            or tags.get("bridge", "no") not in ("", "no"))
+
+def legacy_way(tags):
     return any(k in tags for k in ("building", "highway", "railway", *FACILITY_KEYS))
 
+def relevant_way(tags):
+    return legacy_way(tags) or terrain_way(tags)
 
-def export(pbf: Path, destination: Path):
-    if not pbf.is_file() or pbf.stat().st_size < 100_000_000:
+def terrain_relation(tags):
+    return tags.get("type") == "multipolygon" and terrain_area(tags)
+
+def way_tiles(element):
+    # Legacy grid remains canonical. For new closed area types absent from
+    # its area-key list, mark only a temporary placement copy as polygonal.
+    tags = element["tags"]
+    geometry = element["geometry"]
+    if (terrain_area(tags) and tags.get("area") != "no"
+            and len(geometry) >= 4 and geometry[0] == geometry[-1]):
+        return tile_grid.assigned_tiles({**element, "tags": {**tags, "area": "yes"}})
+    return tile_grid.assigned_tiles(element)
+
+def polygon_shape(area, factory):
+    return wkb.loads(factory.create_multipolygon(area), hex=True)
+
+def intersects_tile(shape):
+    projected = transform(tile_grid.TRANSFORM.transform, shape)
+    half = tile_grid.TILE_M / 2
+    east, north = tile_grid.E0, tile_grid.N0
+    return projected.intersects(box(east-half, north-half, east+half, north+half))
+
+def polygon_records(shape):
+    # Full assembled rings, including holes; no clipping or simplification.
+    def ring(coords):
+        return [{"lat": lat, "lon": lon} for lon, lat in coords]
+    return [{"outer": ring(poly.exterior.coords),
+             "inners": [ring(inner.coords) for inner in poly.interiors]}
+            for poly in shape.geoms]
+
+def relation_record(r, tags):
+    return {"type": "relation", "id": r.id, "version": r.version,
+            "tags": tags, "members": [
+                {"type": {"n": "node", "w": "way", "r": "relation"}.get(m.type, m.type),
+                 "ref": m.ref, "role": m.role} for m in r.members
+            ]}
+
+
+def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minimum_counts=(10, 10, 1)):
+    if not pbf.is_file() or pbf.stat().st_size < minimum_pbf_bytes:
         raise ValueError("Kanto PBF is missing or unexpectedly small")
     if destination.exists():
         raise FileExistsError(f"Output already exists (not overwriting): {destination}")
@@ -51,8 +109,14 @@ def export(pbf: Path, destination: Path):
     filename = f"tile_0_0_{stamp}.json"
     tile_path = stage / filename
     selected_nodes = set()
-    selected_ways = set()
+    legacy_selected_ways = set()
+    area_relations = {}
+    selected_areas = {}
+    assembled_areas = set()
+    factory = osmium.geom.WKBFactory()
     counts = Counter()
+    baseline_bytes = 0
+    baseline_elements = 0
     started = time.monotonic()
     try:
         with tile_path.open("w", encoding="utf-8") as dest:
@@ -69,13 +133,20 @@ def export(pbf: Path, destination: Path):
             dest.write(',"elements":[')
             first = True
 
-            def emit(element):
-                nonlocal first
+            baseline_bytes = len((json.dumps(header, ensure_ascii=False, separators=(",", ":"))[:-1] + ',"elements":[]}\n').encode("utf-8"))
+
+            def emit(element, legacy_record=None):
+                nonlocal first, baseline_bytes, baseline_elements
+                record = json.dumps(element, ensure_ascii=False, separators=(",", ":"))
                 if not first:
                     dest.write(",")
-                dest.write(json.dumps(element, ensure_ascii=False, separators=(",", ":")))
+                dest.write(record)
                 first = False
                 counts[element["type"]] += 1
+                if legacy_record is not None:
+                    old = json.dumps(legacy_record, ensure_ascii=False, separators=(",", ":"))
+                    baseline_bytes += len(old.encode("utf-8")) + bool(baseline_elements)
+                    baseline_elements += 1
 
             class ExportHandler(osmium.SimpleHandler):
                 def node(self, n):
@@ -88,7 +159,7 @@ def export(pbf: Path, destination: Path):
                     }
                     if TILE in tile_grid.assigned_tiles(element):
                         selected_nodes.add(n.id)
-                        emit(element)
+                        emit(element, element)
 
                 def way(self, w):
                     tags = tags_of(w)
@@ -105,30 +176,54 @@ def export(pbf: Path, destination: Path):
                         "type": "way", "id": w.id, "version": w.version,
                         "tags": tags, "geometry": geometry,
                     }
-                    if TILE in tile_grid.assigned_tiles(element):
-                        selected_ways.add(w.id)
-                        emit(element)
+                    old_hit = legacy_way(tags) and TILE in tile_grid.assigned_tiles(element)
+                    if old_hit or (terrain_way(tags) and TILE in way_tiles(element)):
+                        if old_hit:
+                            legacy_selected_ways.add(w.id)
+                        emit(element, element if old_hit else None)
 
                 def relation(self, r):
                     tags = tags_of(r)
-                    if not any(tags.get(k) for k in FACILITY_KEYS):
+                    facility = any(tags.get(k) for k in FACILITY_KEYS)
+                    terrain = terrain_relation(tags)
+                    if not facility and not terrain:
                         return
-                    if not any((m.type == "n" and m.ref in selected_nodes)
-                               or (m.type == "w" and m.ref in selected_ways)
-                               for m in r.members):
+                    record = relation_record(r, tags)
+                    old_hit = facility and any(
+                        (m.type == "n" and m.ref in selected_nodes)
+                        or (m.type == "w" and m.ref in legacy_selected_ways)
+                        for m in r.members)
+                    if terrain:
+                        # Area callbacks may precede or follow the relation callback.
+                        area_relations[r.id] = (record, old_hit)
+                    elif old_hit:
+                        emit(record, record)
+                    elif facility:
                         counts["relations_not_locatable"] += 1
+
+                def area(self, a):
+                    if a.from_way() or not terrain_area(tags_of(a)):
                         return
-                    emit({
-                        "type": "relation", "id": r.id, "version": r.version,
-                        "tags": tags,
-                        "members": [
-                            {"type": {"n": "node", "w": "way", "r": "relation"}.get(m.type, m.type),
-                             "ref": m.ref, "role": m.role}
-                            for m in r.members
-                        ],
-                    })
+                    try:
+                        shape = polygon_shape(a, factory)
+                        if not shape.is_valid:
+                            counts["terrain_invalid_areas"] += 1
+                            return
+                        assembled_areas.add(a.orig_id())
+                        if intersects_tile(shape):
+                            selected_areas[a.orig_id()] = polygon_records(shape)
+                    except (RuntimeError, ValueError, GEOSException):
+                        counts["terrain_area_errors"] += 1
 
             ExportHandler().apply_file(str(pbf), locations=True)
+            for rid, (record, old_hit) in area_relations.items():
+                polygons = selected_areas.get(rid)
+                if polygons:
+                    emit({**record, "polygons": polygons}, record if old_hit else None)
+                    counts["terrain_multipolygons"] += 1
+                elif old_hit:
+                    emit(record, record)
+            counts["terrain_unassembled_relations"] = len(set(area_relations) - assembled_areas)
             dest.write("]}\n")
 
         # Strict validation before publishing an artifact. The currently
@@ -147,11 +242,13 @@ def export(pbf: Path, destination: Path):
         roads = sum(e["type"] == "way" and bool(e["tags"].get("highway"))
                     and len(e.get("geometry", [])) >= 2 for e in elements)
         facilities = sum(any(e["tags"].get(k) for k in FACILITY_KEYS) for e in elements)
-        if buildings < 10 or roads < 10 or facilities < 1:
+        if buildings < minimum_counts[0] or roads < minimum_counts[1] or facilities < minimum_counts[2]:
             raise ValueError(f"Insufficient Matsudo map data: buildings={buildings}, "
                              f"roads={roads}, facilities={facilities}")
         for e in elements:
-            if e["type"] in ("node", "way") and TILE not in tile_grid.assigned_tiles(e):
+            if e["type"] == "node" and TILE not in tile_grid.assigned_tiles(e) or (
+                    e["type"] == "way" and TILE not in way_tiles(e)
+                    and TILE not in tile_grid.assigned_tiles(e)):
                 raise ValueError(f"Element outside tile: {e['type']}/{e['id']}")
         size = tile_path.stat().st_size
         if size >= MAX_BYTES:
@@ -169,6 +266,12 @@ def export(pbf: Path, destination: Path):
             "elements": len(elements), "buildings": buildings, "roads": roads,
             "facilities": facilities, "counts": dict(counts),
             "json_bytes": size,
+            "legacy_filter_elements": baseline_elements,
+            "legacy_filter_json_bytes": baseline_bytes,
+            "added_elements": len(elements) - baseline_elements,
+            "added_json_bytes": size - baseline_bytes,
+            "terrain_ways": sum(e["type"] == "way" and terrain_way(e["tags"]) for e in elements),
+            "terrain_relations": sum(e["type"] == "relation" and bool(e.get("polygons")) for e in elements),
             "elapsed_seconds": round(time.monotonic() - started, 2),
         }
         (stage / "validation-report.json").write_text(
