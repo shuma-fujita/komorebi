@@ -4,13 +4,11 @@ import {kaikatsu} from '../../leisure/kaikatsu.js?v=kaikatsu-name-v1-20261122';
 import {bamiyan} from '../../food/bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from '../../food/isomaru.js?v=isomaru-wide-v1-20261122';
 import {hoshino} from './hoshino.js?v=hoshino-coffee-logo-v1-20261123';
-import {hidakaya} from '../../food/hidakaya.js?v=food-image-logo-v1-20261123';
 import {tonkatsuTonichi} from './tonkatsu-tonichi.js?v=tonkatsu-tonichi-v1-20261123';
 import {paintKaikatsuFacade} from '../../leisure/kaikatsu-sign.js?v=roof-facade-color-20261206';
 import {paintBamiyanFacade} from '../../food/bamiyan-sign.js?v=roof-facade-color-20261206';
 import {paintIsomaruFacade} from '../../food/isomaru-sign.js?v=roof-facade-color-20261206';
 import {paintHoshinoFacade} from './hoshino-sign.js?v=roof-facade-color-20261206';
-import {paintHidakayaFacade} from '../../food/hidakaya-sign.js?v=roof-facade-color-20261206';
 import {paintTonkatsuTonichiFacade} from './tonkatsu-tonichi-sign.js?v=roof-facade-color-20261206';
 import {welcia} from './welcia.js?v=welcia-png-v1-20261124';
 import {paintWelciaFacade} from './welcia-sign.js?v=roof-facade-color-20261206';
@@ -27,7 +25,6 @@ export const LOGO_BRANDS=Object.freeze([
  {brand:bamiyan,paint:paintBamiyanFacade},
  {brand:isomaru,paint:paintIsomaruFacade},
  {brand:hoshino,paint:paintHoshinoFacade},
- {brand:hidakaya,paint:paintHidakayaFacade},
  {brand:tonkatsuTonichi,paint:paintTonkatsuTonichiFacade},
  {brand:doutor,paint:paintDoutorFacade},
  {brand:daikokuya,paint:paintDaikokuyaFacade},

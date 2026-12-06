@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspectRatio} from '../komorebi3d/maps/map-facade-textures.js?v=remove-manekineko-20261206';
+import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspectRatio} from '../komorebi3d/maps/map-facade-textures.js?v=remove-hidakaya-20261206';
 import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=roof-facade-color-20261206';
-import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-manekineko-20261206';
-import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=remove-manekineko-20261206';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-hidakaya-20261206';
+import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=remove-hidakaya-20261206';
 import {paintIsomaruFacade} from '../komorebi3d/objects/buildings/food/isomaru-sign.js';
 import {paintKaikatsuFacade} from '../komorebi3d/objects/buildings/leisure/kaikatsu-sign.js';
-import {paintHidakayaFacade} from '../komorebi3d/objects/buildings/food/hidakaya-sign.js';
+// Test-only image fixture: exercise explicit UV sampling independently of brand adapters.
+const paintSampleFacade=(quad,mesh,polygon,options={})=>paintImageFacade(quad,mesh,polygon,{
+ ...options,texture:'isomaru',backgroundColor:0xffffff,logoAspectRatio:4,backgroundUV:[.94,.5]
+});
 
 {
 const black=[0,0,0,255],white=[255,255,255,255],orange=[255,109,0,255],clear=[0,0,0,0];
@@ -35,7 +38,7 @@ for(const painter of [paintIsomaruFacade,paintKaikatsuFacade]){
   assert.equal(face.uvs.length,face.positions.length/3*2);
  }
 }
-const hida=draw(paintHidakayaFacade,{bottom:0,top:3,groundGlassTop:3});
+const sample=draw(paintSampleFacade,{bottom:0,top:3,groundGlassTop:3});
 // Step 1: verify actual map meshes, not just painter metadata. At every
 // tested height, the original footprint plane is either retained or removed
 // exactly where an accepted opaque brand background replaces it.
@@ -88,16 +91,16 @@ function roofTriangleCount(result){
  return count;
 }
 assert.ok(roofTriangleCount(scene())>0,'No-brand building keeps its existing roof');
-assert.ok(roofTriangleCount(scene([tenant(90102,'日高屋','0')]))>0,
+assert.ok(roofTriangleCount(scene([tenant(90102,'磯丸水産','0')]))>0,
  'Lower-floor facade must never replace the top cap');
-const localTop=scene([tenant(90102,'日高屋','3')]);
+const localTop=scene([tenant(90102,'磯丸水産','3')]);
 assert.equal(roofTriangleCount(localTop),0,'Top facade removes the original cap');
-const localRoofFace=localTop.texturedFaces.find(face=>face.texture==='hidakaya');
+const localRoofFace=localTop.texturedFaces.find(face=>face.texture==='isomaru');
 assert.ok(localRoofFace?.roofPositions?.length>0,'Top facade supplies the roof triangles');
 assert.equal(localRoofFace.roofPositions.length%9,0);
 assert.ok(localRoofFace.roofPositions.every((v,i)=>i%3!==1||Math.abs(v-12)<1e-6),
  'Replacement uses the identical rooftop plane, with no depth offset');
-assert.equal(scene([tenant(90102,'日高屋','0')]).texturedFaces[0].roofPositions,undefined,
+assert.equal(scene([tenant(90102,'磯丸水産','0')]).texturedFaces[0].roofPositions,undefined,
  'A ground-floor sign does not create rooftop geometry');
 // Representative Commons QID; six identical brand-specific cases are unnecessary.
 const commonsTenant=tenant(90102,'KFC','1');
@@ -126,7 +129,7 @@ assert.deepEqual(south(sharedShell),south(commonsMap),
  'Deferred Wiki uses the same ordinary-wall exclusions as immediate image mapping');
 assert.equal(sharedShell.texturedFaces.length,0,
  'Deferred shell generates walls only; remote UV faces stay in their own tenant layer');
-const bothTenants=[commonsTenant,tenant(90103,'日高屋','0')];
+const bothTenants=[commonsTenant,tenant(90103,'磯丸水産','0')];
 const commonMixed=buildMap({elements:[main,...bothTenants]},{
  latitude:lat,longitude:lon,halfSize:200,enabledGenericLogos:new Set(['Q90102'])
 });
@@ -135,14 +138,14 @@ const shellMixed=buildMap({elements:[main,...bothTenants]},{
 });
 assert.deepEqual(south(shellMixed),south(commonMixed),
  'Legacy PNG and deferred Commons share one image-wall exclusion policy');
-assert.equal(shellMixed.texturedFaces.filter(face=>face.texture==='hidakaya').length,1,
+assert.equal(shellMixed.texturedFaces.filter(face=>face.texture==='isomaru').length,1,
  'Legacy PNG is a removable source adapter, not a separate wall geometry implementation');
-assert.ok(south(scene([tenant(90102,'日高屋','0')])).some(([lo,hi])=>lo===3&&hi===12),'Ground storefront preserves upper walls');
-assert.ok(south(scene([tenant(90102,'日高屋','0;1')])).some(([lo,hi])=>lo===6&&hi===12),'Ground-plus-upper storefront preserves unoccupied upper walls');
+assert.ok(south(scene([tenant(90102,'磯丸水産','0')])).some(([lo,hi])=>lo===3&&hi===12),'Ground storefront preserves upper walls');
+assert.ok(south(scene([tenant(90102,'磯丸水産','0;1')])).some(([lo,hi])=>lo===6&&hi===12),'Ground-plus-upper storefront preserves unoccupied upper walls');
 const neighbor=way(90104,[[0,-2],[24,-2],[24,-.3],[0,-.3]]);
-assert.deepEqual(south(scene([tenant(90102,'日高屋','0')],[neighbor])),[[0,12]],
+assert.deepEqual(south(scene([tenant(90102,'磯丸水産','0')],[neighbor])),[[0,12]],
  'Blocked ground facade retains its entire original wall');
-assert.deepEqual(south(scene([tenant(90102,'日高屋','0;1')],[neighbor])),[[0,3],[6,12]],
+assert.deepEqual(south(scene([tenant(90102,'磯丸水産','0;1')],[neighbor])),[[0,3],[6,12]],
  'Blocked ground wall is retained while the painted upper wall is replaced');
 assert.deepEqual(south(scene([commonsTenant])),[[0,12]],
  'Unresolved Commons QID preserves the original wall');
@@ -151,7 +154,7 @@ assert.deepEqual(south(scene([commonsTenant])),[[0,12]],
 // The three brand painters delegate to the same shared inlay geometry.
 // One representative is enough for non-overlap; vertical cases above cover the others.
 {
- const {face,quads}=draw(paintHidakayaFacade,{bottom:3,top:6});
+ const {face,quads}=draw(paintSampleFacade,{bottom:3,top:6});
  assert.equal(quads.length,0);
  const rects=[];
  for(const [kind,data] of [['solid',face.backgroundPositions],['logo',face.positions]])
@@ -228,7 +231,7 @@ assert.deepEqual(south(scene([commonsTenant])),[[0,12]],
  }
 
 const noLogo=[];
-assert.equal(paintHidakayaFacade(()=>{},{},polygon,{bottom:3,top:6,texturedFaces:noLogo,logoWallIndices:[]}),true);
+assert.equal(paintSampleFacade(()=>{},{},polygon,{bottom:3,top:6,texturedFaces:noLogo,logoWallIndices:[]}),true);
 assert.equal(noLogo[0].positions.length,0);
 assert.ok(noLogo[0].backgroundPositions.length>0,'Logo-free facade remains a solid wall');
 // Backend contract with simulated upload/error events. The same two
@@ -239,7 +242,7 @@ const images=[];let samples=0;const sampleCoordinates=[];
 globalThis.Image=class {constructor(){images.push(this);this.naturalWidth=16;this.naturalHeight=16;}};
 globalThis.document={createElement:()=>({getContext:()=>({clearRect(){},drawImage(_image,x,y){sampleCoordinates.push([x,y]);},getImageData(){samples++;return {data:[18,52,86,255]};}})})};
 try{
- const face={...hida.face,roofPositions:localRoofFace.roofPositions};
+ const face={...sample.face,roofPositions:localRoofFace.roofPositions};
  const counts=[face.backgroundPositions.length/3,face.positions.length/3,face.roofPositions.length/3];
  const draws=[];let useImage=0;
  const gl=new Proxy({drawingBufferWidth:200,drawingBufferHeight:100,
@@ -251,7 +254,7 @@ try{
   typeof key==='string'&&key===key.toUpperCase()?key:
   typeof key==='string'&&key.startsWith('create')?()=>({}):()=>{}});
  const layerA=createMapFacadeTextureLayer({gl});
- const imageA=images.find(i=>i.src?.includes('hidakaya.png'));
+ const imageA=images.find(i=>i.src?.includes('isomaru.png'));
  layerA.render([face],camera);
  assert.deepEqual(draws.splice(0),counts.map(n=>[n,0]),'A: loading fills wall, sign and roof in solid color');
  imageA.onload();
@@ -284,7 +287,7 @@ try{
  const layerB=createMapFacadeTextureLayer({THREE,scene:{fog:null},camera:{},renderer:{
   autoClear:true,render(scene){frames.push(scene.children.map(m=>[m.geometry.attributes.position.count,!!m.material.map]));}
  }});
- const imageB=images.filter(i=>i.src?.includes('hidakaya.png')).at(-1);
+ const imageB=images.filter(i=>i.src?.includes('isomaru.png')).at(-1);
  layerB.render([face],camera);
  assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: loading fills wall, sign and roof in solid color');
  imageB.onload();

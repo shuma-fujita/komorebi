@@ -7,7 +7,7 @@ import {LOVE_HOTEL_COLOR} from '../objects/buildings/love-hotel/const.js?v=love-
 import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/facade-glazing.js';
 import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=entrance-road-priority-20261206';
 import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=storey-height-20261206';
-import {matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../objects/buildings/logos/osm-adapter.js?v=remove-manekineko-20261206';
+import {matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
 import {registryLogoChoice,registryLogoTargets,getLogoRegistryCatalog} from './logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
 import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=storey-height-20261206';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
@@ -361,7 +361,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    const facadeAssessment=assessFacadeWalls(p,roadSegments,nearbyBuildings,blockedWalls);
    const frontEdge=selectEntranceWall(p,roadSegments,nearbyBuildings,CONVENIENCE_DOOR_WIDTH_M,blockedWalls,facadeAssessment);
    const logoWallIndices=selectLogoWalls(p,roadSegments,nearbyBuildings,blockedWalls,facadeAssessment);
-   // Same POI / building association as Yoshinoya and Hidakaya. The tagged
+   // Shared POI / building association. The tagged
    // zero-based 'level' owns placement; no station/building/floor IDs here.
    // Only actual rendered storefront spans can reserve a floor against a PNG logo.
    const otherStoreSpans=[...foodSpans];

@@ -4,7 +4,7 @@ import {resolveImageBrandPaint} from '../store-levels.js?v=storey-height-2026120
 import {resolveStorePaint} from '../store-levels.js?v=storey-height-20261206';
 import {bamiyan} from './bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from './isomaru.js?v=isomaru-wide-v1-20261122';
-// Hidakaya and Yoshinoya now belong to the category-independent image-logo pass.
+// Other image-logo brands use the category-independent logo pass.
 const brands=[bamiyan,isomaru];
 const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u2010-\u2015\u2212\uff0d-]/g,'');
 function identifyFood(tags){

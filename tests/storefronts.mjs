@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-manekineko-20261206';
-import {identifyLogoBrand,matchLogoBuildings,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-manekineko-20261206';
-import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js?v=remove-manekineko-20261206';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-hidakaya-20261206';
+import {identifyLogoBrand,matchLogoBuildings,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
+import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js?v=remove-hidakaya-20261206';
 import {matchFoodBuildings} from '../komorebi3d/objects/buildings/food/osm-adapter.js';
 import {applySavedOsmTagChangesToMap} from '../komorebi3d/maps/osm-pending-changes.js';
-import {patchLiveGeofabrikMap} from '../komorebi3d/maps/map-live-osm-changes.js?v=remove-manekineko-20261206';
+import {patchLiveGeofabrikMap} from '../komorebi3d/maps/map-live-osm-changes.js?v=remove-hidakaya-20261206';
 const lat=35.78444,lon=139.90061,sx=111320*Math.cos(lat*Math.PI/180);
 const coord=(x,z)=>({lat:lat-z/111320,lon:lon+x/sx});
 const project=p=>[(p.lon-lon)*sx,-(p.lat-lat)*111320];
@@ -89,6 +89,9 @@ console.log('Industry-independent logos: category independence, generic Wikidata
 assert.equal(identifyLogoBrand({name:'楽天銀行'}),null);
 assert.equal(hasLocalFacadePng('rakutenMobile'),false);
 assert.equal(hasLocalFacadePng('manekineko'),false);
+assert.equal(hasLocalFacadePng('hidakaya'),false);
+assert.equal(identifyLogoBrand({name:'日高屋'}),null);
+assert.equal(identifyLogoBrand({name:'日高屋','brand:wikidata':'Q11326050'})?.id,'wikidata:Q11326050');
 assert.equal(identifyLogoBrand({brand:'カラオケ まねきねこ'}),null,'Removed local logo must not match by brand alone');
 for(const qid of ['Q11294889','Q88326334'])assert.equal(identifyLogoBrand({brand:'カラオケ まねきねこ','brand:wikidata':qid})?.id,'wikidata:'+qid);
 assert.equal(identifyLogoBrand({name:'楽天モバイル'}),null,'Removed local logo must not match by name alone');

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
-import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-manekineko-20261206';
-import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js?v=remove-manekineko-20261206';
+import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
+import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js?v=remove-hidakaya-20261206';
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from '../komorebi3d/maps/remote-logo-queue.js';
-import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-manekineko-20261206';
-import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js?v=remove-manekineko-20261206';
-import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos} from '../komorebi3d/maps/building-editor-preview.js?v=remove-manekineko-20261206';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-hidakaya-20261206';
+import {refreshRemoteLogoBuilding} from '../komorebi3d/maps/map-live-osm-changes.js?v=remove-hidakaya-20261206';
+import {createBuildingEditorPreview,applyBuildingEditorPreviewLogos} from '../komorebi3d/maps/building-editor-preview.js?v=remove-hidakaya-20261206';
 import {tileCenterWgs84} from '../komorebi3d/maps/tile-grid.js';
 
 const mappings={version:2,logos:{
@@ -138,7 +138,7 @@ try{
   {type:'node',id:880091,...coord(-3,0),tags:{name:'Commons店',level:'0','brand:wikidata':'Q123'}},
   {type:'node',id:880092,...coord(3,0),tags:{name:'鳥貴族',brand:'鳥貴族',level:'3','brand:wikidata':'Q123'}},
   {type:'node',id:880093,...coord(5,0),tags:{name:'無関係なWiki店舗',level:'5','brand:wikidata':'Q234'}},
-  {type:'node',id:880094,...coord(0,1),tags:{name:'日高屋',level:'2'}}]};
+  {type:'node',id:880094,...coord(0,1),tags:{name:'磯丸水産',level:'2'}}]};
  const original=buildMap(map,{halfSize:1000});
  const key='way/'+building.id,registry='registry:torikizoku.co.jp:horizontal';
  // Editor previews use the real map-builder candidate planner and the same
@@ -246,7 +246,7 @@ try{
  for(const order of [['Q123',registry],[registry,'Q123']]){
   const world=makeWorld(),slice=world.buildingSlices.get(key);
   const originalMesh=world.meshes[slice.meshIndex];
-  const untouchedPng=world.texturedFaces.find(face=>face.texture==='hidakaya');
+  const untouchedPng=world.texturedFaces.find(face=>face.texture==='isomaru');
   assert.ok(untouchedPng,'legacy PNG adapter shares the initial wall inlay');
   assert.equal(refreshRemoteLogoBuilding(world,key,['Q234'],geometry),true,'unrelated Wiki tenant');
   assert.equal(world.buildingSlices.has(key),false,
@@ -263,7 +263,7 @@ try{
   assert.deepEqual([...world.genericReady.get(key)].sort(),[...order,'Q234'].sort(),'independent sources remain ready');
   assert.equal(world.texturedFaces.find(face=>face.texture==='wikidata:Q234'),untouched,
    'Registry override never rebuilds an unrelated tenant facade');
-  assert.equal(world.texturedFaces.find(face=>face.texture==='hidakaya'),untouchedPng,
+  assert.equal(world.texturedFaces.find(face=>face.texture==='isomaru'),untouchedPng,
    'Registry and Wiki arrival never replaces an unrelated local PNG face');
   const wikiFaces=world.texturedFaces.filter(face=>face.texture==='wikidata:Q123');
   const registryFaces=world.texturedFaces.filter(face=>face.texture===registry);
