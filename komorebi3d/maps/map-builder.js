@@ -5,7 +5,7 @@ import {matchLoveHotelBuildings,resolveLoveHotelColor,resolveLoveHotelFloorSpans
 import {paintLoveHotelWall} from '../objects/buildings/love-hotel/common.js?v=brothel-floor5-20261119';
 import {LOVE_HOTEL_COLOR} from '../objects/buildings/love-hotel/const.js?v=love-hotel-pink-20261119';
 import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/facade-glazing.js';
-import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
+import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=entrance-road-priority-20261206';
 import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=storey-height-20261206';
 import {matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../objects/buildings/logos/osm-adapter.js?v=storey-height-20261206';
 import {registryLogoChoice,registryLogoTargets,getLogoRegistryCatalog} from './logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
@@ -138,7 +138,7 @@ export function collectLateLogoCandidates(map,features,halfSize=1000){
 function roadStyle(highway){
  const pedestrian=['footway','pedestrian','path','steps','cycleway','corridor','living_street'].includes(highway);
  const width=pedestrian?(highway==='pedestrian'?6:2.2):['primary','secondary','tertiary','trunk'].includes(highway)?10:['service','residential','unclassified'].includes(highway)?5.5:3.2;
- return {pedestrian,width};
+ return {pedestrian,width,highway};
 }
 // Convert verified OSM map data into renderer-independent meshes and roof labels.
 // Defaults preserve the original Matsudo 500m test snapshot.

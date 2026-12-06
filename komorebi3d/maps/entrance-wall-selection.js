@@ -58,10 +58,18 @@ function roadFacing(edge,roads,priorityFootprints=null){
    const gap=Math.max(0,Math.hypot(forward,Math.max(0,lateral-edge.len/2))-halfWidth);
    if(gap<=(style.pedestrian?WALL_CONTACT_M:MAX_WALK_CHAIN_GAP_M)&&
     !crossesFootprint(edge.mid,p,priorityFootprints))
-    hits.push({point:p,forward,halfWidth,gap,pedestrian:style.pedestrian});
+    hits.push({point:p,forward,halfWidth,gap,pedestrian:style.pedestrian,highway:style.highway});
   }
  }
- if(closest&&priorityFootprints)closest.priority=vehicleRoadPriority(hits);
+ if(closest&&priorityFootprints){
+  closest.priority=vehicleRoadPriority(hits);
+  // Entrance-only overrides: a nearby pedestrian street or major road.
+  // Hits already satisfy the outward-facing and obstruction checks.
+  if(hits.some(hit=>hit.highway==='pedestrian'&&hit.gap<=WALL_CONTACT_M))
+   closest.entrancePriority=5;
+  else if(hits.some(hit=>['primary','secondary','tertiary','trunk'].includes(hit.highway)&&hit.gap<=4.5))
+   closest.entrancePriority=4;
+ }
  return closest;
 }
 // An ordered run is contiguous along the building outline, not spatially
@@ -132,7 +140,7 @@ export function eligibleFacadeWalls(polygon,roads=[],otherBuildings=[],minWidth=
  }).filter(edge=>edge.len>=minWidth-1e-7&&!edge.blocked);
 }
 
-// Door-specific ranking: direct vehicle road > connected walking strip >
+// Base ranking: direct vehicle road > connected walking strip >
 // original road-facing candidates > accessible walls. Ties retain the
 // longest contiguous run and middle-edge selection.
 // Common road score: direct vehicle > connected sidewalk > visible road > other.
@@ -145,8 +153,9 @@ export function assessFacadeWalls(polygon,roads=[],otherBuildings=[],blockedWall
 export function selectEntranceWall(polygon,roads=[],otherBuildings=[],doorWidth=4,blockedWalls=null,assessment=null){
  const structure=assessment??assessFacadeWalls(polygon,roads,otherBuildings,blockedWalls);
  const candidates=structure.filter(edge=>edge.len>=doorWidth-1e-7);
- const priority=candidates.reduce((best,edge)=>Math.max(best,facadeRoadRank(edge)),0);
- const best=candidates.filter(edge=>facadeRoadRank(edge)===priority);
+ const rank=edge=>edge.road?.entrancePriority??facadeRoadRank(edge);
+ const priority=candidates.reduce((best,edge)=>Math.max(best,rank(edge)),0);
+ const best=candidates.filter(edge=>rank(edge)===priority);
  // A visible lower-ranked middle wall can bridge two equally preferred
  // ends of one continuous frontage, but cannot extend it at either end.
  const keep=new Set(best.map(edge=>edge.i));

@@ -301,3 +301,21 @@ const cornerOutline=[[0,0],[10,0],[15,5],[15,15],[0,15]];
 const cornerAssessment=[{i:0,len:10,road:{priority:1},roadEligible:true,normal:[0,-1]},{i:1,len:7,road:{priority:0},roadEligible:true,normal:[.707,-.707]},{i:2,len:10,road:{priority:1},roadEligible:true,normal:[1,0]}];
 assert.equal(selectEntranceWall(cornerOutline,[],[],4,null,cornerAssessment),1,'Visible middle entrance joins equally preferred frontage ends');
 assert.equal(facadeRoadRank(cornerAssessment[0]),2);
+
+
+// Road class can override direct local-road contact, but never obstruction.
+const typed=(a,b,highway,width,pedestrian=false)=>[a,b,{highway,width,pedestrian}];
+const localNorth=typed([0,23],[20,23],'residential',5.5);
+const mainSouth=typed([0,-9],[20,-9],'primary',10);
+const pedestrianEast=typed([23,0],[23,20],'pedestrian',6,true);
+assert.equal(selectEntranceWall(square,[localNorth,mainSouth]),0,
+ 'Nearby major frontage beats direct local road');
+assert.equal(selectEntranceWall(square,[localNorth,mainSouth,pedestrianEast]),1,
+ 'Adjacent pedestrian street beats major road');
+assert.equal(selectEntranceWall(square,[localNorth,mainSouth,pedestrianEast],[eastNeighbor]),0,
+ 'Blocked pedestrian frontage cannot win');
+assert.equal(selectEntranceWall(square,[localNorth,typed([0,-18],[20,-18],'primary',10)]),2,
+ 'Remote major road cannot override direct local road');
+assert.deepEqual(selectLogoWalls(square,[localNorth,mainSouth,pedestrianEast]),
+ selectLogoWalls(square,[localNorth,mainSouth,pedestrianEast].map(([a,b,s])=>[a,b,{width:s.width,pedestrian:s.pedestrian}])),
+ 'Entrance priority must not alter logo selection');
