@@ -13,7 +13,7 @@ import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=storey-h
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
-import {paintTerrain,terrainKind} from './terrain-surfaces.js?v=simple-terrain-step2-20261206';
+import {paintTerrain,terrainKind,collectWaterPolygons,paintExcavation,LAND_Y} from './terrain-surfaces.js?v=simple-terrain-step3-20261206';
 import {paintParkingArea} from '../objects/parking/common.js?v=parking-orange-u-inward-v3-20261122';
 // Step 4-B: keep the Step 3 initial ordering, then reprioritize only unfinished
 // features when the helicopter moves >= 50m. Sorting yields every 512 operations
@@ -230,7 +230,7 @@ function strip(m,points,width,t,y=.045){
   quad(m,[a[0]-nx,y,a[1]-nz],[a[0]+nx,y,a[1]+nz],[b[0]+nx,y,b[1]+nz],[b[0]-nx,y,b[1]-nz],t);
  }
 }
-function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1],[x1,-.22,z0],t);}
+function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAND_Y,z1],[x1,LAND_Y,z0],t);}
  let buildings=palette.map(builder),roads=builder(),walks=builder(),rails=builder(),parkings=builder(),terrain=builder();
  let buildingSlices=[]; // Per-building spans inside existing grouped batch meshes.
  let genericLogoCandidates=[]; // Defer only unknown-QID signage; normal walls remain.
@@ -309,7 +309,9 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
   const key=e.type+':'+e.id;
   if(!poiSourceByKey.has(key))poiSourceByKey.set(key,e);
  }
- rectangle(floor,-HALF,-HALF,HALF,HALF,0x9fce8d);
+ const waterPolygons=remoteLogoOnly||wallShellReadyLogos?[]:collectWaterPolygons(map.elements,xy);
+ if(waterPolygons.length)paintExcavation(floor,waterPolygons,HALF,tri,quad,0x9fce8d);
+ else rectangle(floor,-HALF,-HALF,HALF,HALF,0x9fce8d);
  let buildingCount=0,roadCount=0,railCount=0;
  // Make terrain visible before entering the CPU-intensive feature loop.
  yield {type:'batch',batch:displayBatches[0],processed:0,total:featureQueue.total};
@@ -317,7 +319,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
   const {element:e,index}=featureQueue.takeNext();
   function processElement(){
   const tags=e.tags||{},p=(e.geometry||[]).map(xy);
-  if(!remoteLogoOnly&&!wallShellReadyLogos)paintTerrain(terrain,e,xy,HALF,tri);
+  if(!remoteLogoOnly&&!wallShellReadyLogos)paintTerrain(terrain,e,xy,HALF,tri,waterPolygons);
   const parking=parkingAreaFromOsm(e,p,HALF);
   if(parking)paintParkingArea(parkings,parking.points,top,quad);
   // Point-of-interest nodes have coordinates, not a way geometry.
