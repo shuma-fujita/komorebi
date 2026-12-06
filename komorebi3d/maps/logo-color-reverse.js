@@ -1,3 +1,4 @@
+import {measureStartup} from './startup-profile.js?v=startup-profile-20261207';
 // Single source of truth for P154/Commons normal reverse and optional Logo Registry previews.
 // Keep the normal reverse pixel algorithm unchanged; this module uses Canvas only when called.
 // Swap the dominant lettering and background colors while preserving accents.
@@ -326,15 +327,16 @@ export function reverseSvgColors(text,{reversed=true,background=null,transparent
 
  // Shared format dispatch for texture consumers. SVG paint changes happen
  // before rasterization; unsupported SVGs retain their original image.
- export async function prepareRemoteLogoDisplay(image,url,settings,{transparentReplacement=null}={}){
-  if(!/\.svg(?:[?#]|$)/i.test(url))return prepareLogoDisplay(image,settings);
+ export async function prepareRemoteLogoDisplay(image,url,settings,{transparentReplacement=null,profileBackend='',profileId=null}={}){
+  if(!/\.svg(?:[?#]|$)/i.test(url))return measureStartup("logo:reverse-raster"+(profileBackend?":"+profileBackend:""),profileId??url,()=>prepareLogoDisplay(image,settings));
   const manual=/^#[0-9a-f]{6}$/i.test(settings.background)?settings.background:null;
   const fallback={image,background:manual?parseInt(manual.slice(1),16):null,vector:true};
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
   try{
    const response=await fetch(url,{credentials:'omit',signal:controller.signal});
    if(!response.ok)throw Error('SVG HTTP '+response.status);
-   const result=reverseSvgColors(await response.text(),{reversed:settings.reversed,background:manual,transparentReplacement,image});
+   const svgText=await response.text();
+   const result=measureStartup("logo:reverse-svg"+(profileBackend?":"+profileBackend:""),profileId??url,()=>reverseSvgColors(svgText,{reversed:settings.reversed,background:manual,transparentReplacement,image}));
    if(!result)throw Error('Unsupported SVG structure');
    const vector=new Image();
    vector.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(result.svg);

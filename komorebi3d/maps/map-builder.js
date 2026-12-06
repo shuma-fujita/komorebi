@@ -1,3 +1,4 @@
+import {measureStartup} from './startup-profile.js?v=startup-profile-20261207';
 import {estimateBuildingHeight,validBuildingHeight} from './building-height.js?v=storey-height-20261206';
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from './map-priority.js?v=shared-distance-v1-20261129';
 import {inferBuildingLevelsFromTenants} from './map-tenant-levels.js?v=storey-height-20261206';
@@ -106,9 +107,9 @@ export function createLateLogoCandidateIndex(map,halfSize=1000){
  const center=map.tile?tileCenterWgs84(map.tile):{latitude:35.78444,longitude:139.90061};
  const xy=p=>[(p.lon-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180),
   -(p.lat-center.latitude)*111320];
- const matches=matchLogoBuildings(map.elements,xy,halfSize);
+ const matches=measureStartup("registry:match","",()=>matchLogoBuildings(map.elements,xy,halfSize));
  const matched=new Map([...matches].map(([id,stores])=>[String(id),stores]));
- const inferred=inferBuildingLevelsFromTenants(map.elements,xy,halfSize);
+ const inferred=measureStartup("registry:levels","",()=>inferBuildingLevelsFromTenants(map.elements,xy,halfSize));
  return {
   candidates(features,domain=null){
    const candidates=[];

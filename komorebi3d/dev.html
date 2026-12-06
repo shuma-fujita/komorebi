@@ -785,6 +785,7 @@ import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=jso
 import {recordConfirmedOsmTagChanges,applyOsmTagChanges} from "./maps/osm-pending-changes.js?v=osm-base-changes-20261206";
 import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=remove-hidakaya-20261206";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=osm-base-changes-20261206";
+import {measureStartup,startStartupProfile,cancelStartupProfile,finishStartupProfile,startupFrame} from "./maps/startup-profile.js?v=startup-profile-20261207";
 import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=prep-profile-20261207";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscribeLogoRegistryEntries} from "./maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205";
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
@@ -2037,17 +2038,19 @@ function enqueueMapLogoCandidate(source,world,candidate,{registryOnly=false,doma
 // exist; not-yet-published buildings are served from the SAME index when
 // their own batch arrives. There is no full-map-ready barrier or final flush.
 subscribeLogoRegistryEntries(domain=>{
+ measureStartup("registry:arrival",domain,()=>{});
  setTimeout(()=>{
   if(!getLogoRegistryCatalog()?.records.has(domain))return;
   for(const [source,world] of Object.entries(matsudoMaps)){
    if(!world?.sourceMap)continue;
    try{
-    world.registryLogoIndex=createLateLogoCandidateIndex(world.sourceMap,1000);
-    for(const candidate of world.registryLogoIndex?.candidates(world.mapFeatures,domain)||[])
-     enqueueMapLogoCandidate(source,world,candidate,{registryOnly:true,domain});
+    world.registryLogoIndex=measureStartup("registry:index:"+source,domain,()=>createLateLogoCandidateIndex(world.sourceMap,1000));
+    const candidates=measureStartup("registry:lookup:"+source,domain,()=>world.registryLogoIndex?.candidates(world.mapFeatures,domain)||[]);
+    measureStartup("registry:enqueue:"+source,domain,()=>{for(const candidate of candidates)
+     enqueueMapLogoCandidate(source,world,candidate,{registryOnly:true,domain});});
    }catch(error){console.warn('Optional Registry candidate update failed:',domain,error)}
   }
-  refreshEditorPreviewRegistryDomain(domain);
+  measureStartup("registry:editor",domain,()=>refreshEditorPreviewRegistryDomain(domain));
  },0);
 });
 
@@ -2081,7 +2084,7 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
  if(!faces?.length&&!hasPending&&!preview?.logoCandidates?.length&&!facadeTextureLayers[screen])return;
  if(!facadeTextureLayers[screen])
   facadeTextureLayers[screen]=createMapFacadeTextureLayer(renderer);
- facadeTextureLayers[screen].render(faces,snapshot.camera);
+ measureStartup("facade:draw:"+screen,source,()=>facadeTextureLayers[screen].render(faces,snapshot.camera));
  if(preview){
   // Suspend unrelated map-logo work while editing; only the selected building
   // requests images. In-flight map downloads can finish and are reused later.
@@ -2090,18 +2093,20 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
  }
  // Each renderer prepares remote textures independently, even for the other
  // source's map. A hidden renderer must not block the visible one.
+ measureStartup('logo:preload-scan:'+screen,source,()=>{
  for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size)
   for(const ids of world.genericPending.values())for(const id of ids)
    facadeTextureLayers[screen].preloadGeneric(id);
+ });
  for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size){
   let swappedThisFrame=false;
   const priority=world.genericLogoPriority;
   if(priority&&(!priority.order||priority.dirty||shouldReprioritize(priority.focusX,priority.focusZ,game.x,game.z))){
    priority.focusX=game.x;priority.focusZ=game.z;
-   priority.order=[...world.genericPending.keys()].map((key,index)=>{
+   priority.order=measureStartup('logo:priority-sort',source,()=>[...world.genericPending.keys()].map((key,index)=>{
     const center=priority.centers.get(key);
     return {key,index,distanceSq:center?priorityDistanceSq(center.x,center.z,game.x,game.z):Infinity};
-   }).sort(comparePriority).map(item=>item.key);
+   }).sort(comparePriority).map(item=>item.key));
    priority.dirty=false;
   }
   for(const key of priority?.order||world.genericPending.keys()){
@@ -2131,7 +2136,7 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
     visibleSides.every(side=>facadeTextureLayers[side]&&facadeTextureLayers[side].preloadGeneric(id)));
    if(!ready.length)continue;
    try{
-    const swapped=refreshRemoteLogoBuilding(world,key,ready,createMeshGeometry);
+    const swapped=measureStartup("logo:building-swap",sourceKey,()=>refreshRemoteLogoBuilding(world,key,ready,createMeshGeometry));
     for(const id of ready)if(asyncLogoReportedQids.get(id)===sourceKey)traceAsyncLogo('終了',id,sourceKey+' / '+(swapped?'看板差し替え':'看板生成なし')+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
     if(!swapped)console.warn('Remote logo ready but no eligible sign facade:',key,ready);
    }catch(error){console.warn('Deferred remote facade update failed:',key,error);}
@@ -2236,7 +2241,8 @@ const mapDebugLog=[];
 const mapDebugSummary=[];
 const MAP_DEBUG_HISTORY_LIMIT=512;
 const MAP_DEBUG_RECENT_LIMIT=12;
-function addMapDebug(line){
+function addMapDebug(input){
+ for(const line of Array.isArray(input)?input:[input]){
  const entry=new Date().toLocaleTimeString('ja-JP',{hour12:false})+' '+line;
  mapDebugLog.push(entry);
  if(mapDebugLog.length>MAP_DEBUG_HISTORY_LIMIT)mapDebugLog.shift();
@@ -2244,6 +2250,7 @@ function addMapDebug(line){
  if(/^(開始 \/|JSON: .*?(HTTP |検証PASS)|地図生成: 完了|失敗:)/.test(line)){
   mapDebugSummary.push(entry);
   if(mapDebugSummary.length>24)mapDebugSummary.shift();
+ }
  }
  publishRuntimeStatus('map-debug-summary',mapDebugSummary.join('\n')||'取得結果を確認中…');
  publishRuntimeStatus('map-debug-full-log',mapDebugLog.join('\n'));
@@ -2360,6 +2367,7 @@ window.addEventListener('komorebi:local-storage-deleted',event=>{
 });
 // Matsudo owns the map request lifecycle. World switching only disposes the old session.
 function cancelMatsudoMapRequest(){
+ cancelStartupProfile();
  mapFrameProbe=null;
  mapLoadController?.abort();
  mapLoadController=null;
@@ -2394,6 +2402,7 @@ async function loadMatsudoMapInBackground(){
  cancelMatsudoMapRequest();
  const controller=new AbortController();mapLoadController=controller;
  const token=++mapLoadToken;
+ startStartupProfile();
  mapDebugLog.length=0;mapDebugSummary.length=0;addMapDebug(activeWorld==='free'?'開始 / フリー（上野） / タイル '+FREE_TILE_ID:'開始 / 旧2km(A)・新2km Geofabrik(B) / タイル '+TEST_TILE_ID);
  const onLog=line=>{if(isCurrentMatsudoMapRequest(token,controller))addMapDebug(line);};
  publishRuntimeStatus('map-source-status','🗺️ A/B地図 読み込み中');
@@ -2429,7 +2438,7 @@ async function loadMatsudoMapInBackground(){
     matsudoMaps[source]=displayed;
     refreshMapFilenameIndicators();
     const workStart=performance.now();
-    let result=builder.next(),batchIndex=0,processedInSlice=0;
+    let result=measureStartup("map:preparation:"+source,"",()=>builder.next()),batchIndex=0,processedInSlice=0;
     let sliceStart=performance.now(),maxSliceMs=0,maxFeaturesInSlice=0,totalSlices=0;
     const preparationMs=sliceStart-workStart;
     profile.record('preparation',preparationMs);
@@ -2569,7 +2578,7 @@ async function loadMatsudoMapInBackground(){
        totalSlices++;
       }
       const stepStart=performance.now();
-      result=builder.next({flush,playerX:game.x,playerZ:game.z});
+      result=measureStartup("map:build:"+source,"",()=>builder.next({flush,playerX:game.x,playerZ:game.z}));
       if(result.value?.type==='priority')profile.record('priority-work',performance.now()-stepStart);
       if(result.done)profile.record('final-step',performance.now()-stepStart);
       continue;
@@ -2585,7 +2594,7 @@ async function loadMatsudoMapInBackground(){
        sliceStart=performance.now();processedInSlice=0;
       }
       const stepStart=performance.now();
-      result=builder.next();
+      result=measureStartup("map:build:"+source,"",()=>builder.next());
       if(result.value?.type==='priority'||item.type==='priority')profile.record('priority-work',performance.now()-stepStart);
       if(result.done)profile.record('final-step',performance.now()-stepStart);
       continue;
@@ -2618,7 +2627,7 @@ async function loadMatsudoMapInBackground(){
      batchIndex++;
      // Input/paint yield remains mandatory after every original 6ms batch.
      if(!distant||pendingDisplay.length>=2||item.processed===item.total)
-      publishPendingDisplay(item.processed,item.total,quarterStats);
+      measureStartup("map:publish:"+source,"",()=>publishPendingDisplay(item.processed,item.total,quarterStats));
      if(batchIndex%12===0)onLog('段階表示: '+name+' / '+item.processed+'/'+item.total+'件 / '+batchIndex+'回');
      const waitSample=await waitForMapPaint('wait-batch');
      quarterStats.waitMs+=waitSample.waitMs;
@@ -2627,9 +2636,9 @@ async function loadMatsudoMapInBackground(){
      if(!isCurrentMatsudoMapRequest(token,controller))return;
      sliceStart=performance.now();processedInSlice=0;
     }
-    result=builder.next();
+    result=measureStartup("map:build:"+source,"",()=>builder.next());
     }
-    if(pendingDisplay.length)publishPendingDisplay(batchIndex,batchIndex,progressQuarters[3]);
+    if(pendingDisplay.length)measureStartup("map:publish:"+source,"",()=>publishPendingDisplay(batchIndex,batchIndex,progressQuarters[3]));
     maxSliceMs=Math.max(maxSliceMs,performance.now()-sliceStart);
     maxFeaturesInSlice=Math.max(maxFeaturesInSlice,processedInSlice);
     if(frameProbe&&mapFrameProbe===frameProbe)mapFrameProbe=null;
@@ -2638,6 +2647,7 @@ async function loadMatsudoMapInBackground(){
     if(!isCurrentMatsudoMapRequest(token,controller))return;
     // Final POI/building name dedup uses exactly the previous algorithm.
     const reconcileStart=performance.now();
+    measureStartup("map:reconcile:"+source,"",()=>{
     displayed.labels=next.labels;
     displayed.mapFeatures=next.mapFeatures;
     displayed.ready=true;
@@ -2664,6 +2674,7 @@ async function loadMatsudoMapInBackground(){
      matsudoLabels[screen]?.setBuildingFeatures(next.mapFeatures);
     }
     tryRestoreOsmEditor(source);
+    });
     profile.record('screen-reconcile',performance.now()-reconcileStart);
     onLog('計測: '+name+' / '+profile.format('preparation'));
     onLog('計測: '+name+' / '+profile.format('feature'));
@@ -2722,7 +2733,7 @@ async function loadMatsudoMapInBackground(){
   onLog('失敗: '+String(error.name||'Error')+' / '+String(error.message||error));
   publishRuntimeStatus('map-source-status','🗺️ 地図準備失敗：'+String(error.message||error));
  }finally{
-  if(mapLoadController===controller)mapLoadController=null;
+  if(mapLoadController===controller){mapLoadController=null;finishStartupProfile();}
  }
 }
 function applyMatsudoScreenLabels(screen){
@@ -2980,6 +2991,7 @@ mountLocalStorageManager(document);
 }
 mountDefaultPanelLayoutEditor(document);
 function frame(t){
+ startupFrame(addMapDebug,!document.hidden);
  // Step 5-F: record actual consecutive game rAF callbacks, no extra frames.
  const frameProbe=mapFrameProbe;
  if(frameProbe&&activeWorld!=='forest'){
@@ -2995,8 +3007,8 @@ function frame(t){
   frameProbe.lastT=t;
  }
  const dt=Math.min(2,(t-last)/16.67||1);last=t;
- const commands=readEngineInput(),oldX=game.x,oldZ=game.z;
- update(dt,commands);
+ const commands=measureStartup("game:input","",()=>readEngineInput()),oldX=game.x,oldZ=game.z;
+ measureStartup("game:update","",()=>update(dt,commands));
  if(Math.hypot(commands.moveX,commands.moveY)>.06){
   const moved=Math.hypot(game.x-oldX,game.z-oldZ);
   publishRuntimeStatus('collision-status',moved<.001?'● 移動停止（障害物または地面端）':'● 移動中（壁沿い移動も確認）');
@@ -3011,7 +3023,7 @@ function frame(t){
     for(const screen of ['A','B']){
      const layer=matsudoLabels[screen];
      if(!layer){descriptions.push(screen+':未作成');continue;}
-     const stats=layer.update({...hudPose,fovDegrees:45},{x:game.x,y:flightAltitude,z:game.z});
+     const stats=measureStartup("game:labels:"+screen,"",()=>layer.update({...hudPose,fovDegrees:45},{x:game.x,y:flightAltitude,z:game.z}));
      descriptions.push(screen+':'+stats.shown+'/'+stats.total);
     }
     publishRuntimeStatus('label-status','🏙️ 焦点建物タグ：'+descriptions.join(' / '));
@@ -3023,14 +3035,14 @@ function frame(t){
   try{
    const frameId=++renderFrameId;
    if(renderMode!=='B'&&okA){
-    const snapshot=productRenderSnapshot('A',frameId);
-    rendererA.render(snapshot);
-    renderFacadeTextureLayer('A',rendererA,snapshot);
+    const snapshot=measureStartup("game:snapshot:A","",()=>productRenderSnapshot('A',frameId));
+     measureStartup("game:engine:A","",()=>rendererA.render(snapshot));
+     measureStartup("game:facade:A","",()=>renderFacadeTextureLayer('A',rendererA,snapshot));
    }
    if(renderMode!=='A'&&okB){
-    const snapshot=productRenderSnapshot('B',frameId);
-    rendererB.render(snapshot);
-    renderFacadeTextureLayer('B',rendererB,snapshot);
+    const snapshot=measureStartup("game:snapshot:B","",()=>productRenderSnapshot('B',frameId));
+     measureStartup("game:engine:B","",()=>rendererB.render(snapshot));
+     measureStartup("game:facade:B","",()=>renderFacadeTextureLayer('B',rendererB,snapshot));
    }
    const a=renderMode!=='B'&&okA?rendererA.lastFrameId:'―';
    const b=renderMode!=='A'&&okB?rendererB.lastFrameId:'―';
@@ -3062,7 +3074,7 @@ if(savedWorld!=='forest')setWorld(savedWorld,{oauthPose:oauthReturnState?.game})
  .catch(()=>setWorld('forest').catch(()=>{}));
 function pauseProductInput(){inputManager.pause();core.rotate({direction:0,phase:'hold'});last=0;}
 function resumeProductInput(){if(!activeOsmEditors)inputManager.resume();last=0;}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseProductInput();else resumeProductInput();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){startupFrame(addMapDebug,false);pauseProductInput();}else resumeProductInput();});
 window.addEventListener('blur',pauseProductInput);
 window.addEventListener('focus',()=>{if(!document.hidden)resumeProductInput();});
 // Keep initialized GL resources when Safari stores this page in its back/forward cache.
