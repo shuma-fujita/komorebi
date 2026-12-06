@@ -13,7 +13,7 @@ import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=storey-h
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
-import {paintTerrain,terrainKind,collectWaterPolygons,paintExcavation,LAND_Y} from './terrain-surfaces.js?v=simple-terrain-depth3m-20261206';
+import {paintTerrain,terrainKind,collectWaterPolygons,paintExcavation,LAND_Y} from './terrain-surfaces.js?v=simple-terrain-depth1m-20261206';
 import {paintParkingArea} from '../objects/parking/common.js?v=parking-orange-u-inward-v3-20261122';
 // Step 4-B: keep the Step 3 initial ordering, then reprioritize only unfinished
 // features when the helicopter moves >= 50m. Sorting yields every 512 operations

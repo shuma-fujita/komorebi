@@ -1,7 +1,7 @@
 // OSM surface shapes and simplified water excavation. Keep source geometry intact; clipping is
 // rendering-only. No engine dependencies, water-width inference or tree meshes.
 export const LAND_Y=-.22;
-export const WATER_DEPTH_M=3;
+export const WATER_DEPTH_M=1;
 export const WATER_Y=LAND_Y-WATER_DEPTH_M;
 export const BANK_COLOR=0x9b886e;
 export const TERRAIN_STYLES=Object.freeze({
