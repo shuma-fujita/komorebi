@@ -151,6 +151,10 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   let productionVersion=item.osmVersion??null;
   const initial={...(item.tags??baseTags)};
   const editTarget={osmType:item.osmType,osmId:item.osmId};
+  // The selected building is stable for this editing session, even when
+  // the camera focus changes before OAuth navigation.
+  const originalOwnerKey=item.kind==='building'?item.osmType+':'+item.osmId:
+   displayedSelection().key;
   let tagOrderRules=cachedTagOrderRules;
   const mask=document.createElement('div');
   mask.style.cssText='position:absolute;inset:0;z-index:12;display:flex;align-items:flex-end;justify-content:center;padding:0;background:rgba(8,18,25,.18);pointer-events:auto;';
@@ -644,7 +648,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   function redirectSnapshot(environment){
    return ({state})=>onOsmLoginRedirect?.({environment,state,editor:{
     kind:item.kind,osmType:item.osmType,osmId:String(item.osmId),
-    ownerKey:item.kind==='building'?item.osmType+':'+item.osmId:displayedSelection().key,
+    ownerKey:originalOwnerKey??displayedSelection().key,
     screen,mapSource,activeSource,view:review.hidden?'edit':'review',
     rows:captureRows(),productionDraft:activeSource==='production'?captureDraft():productionDraft,
     testDraft:activeSource==='test'&&testReady?captureDraft():testDraft,

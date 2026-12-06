@@ -2523,6 +2523,9 @@ async function loadMatsudoMapInBackground(){
        current.update({...pose,fovDegrees:45},{x:game.x,y:flightAltitude,z:game.z});
       }
      }
+     // Reopen as soon as the edited building and tenant are BOTH published.
+     // Waiting for the complete 2km map leaves the ordinary A/B game visible.
+     tryRestoreOsmEditor(source);
      q.labelMs+=performance.now()-labelStart;
      const miniMapStart=performance.now();
      if(miniMapVisible&&(batchIndex%4===0||processed===total))paintDebugMap();
@@ -2783,11 +2786,10 @@ async function setWorld(name,{oauthPose=null}={}){
     }};
    }
    refreshMapFilenameIndicators();
-   // Bring up BOTH label layers so the original A/B editor side exists even
-   // when the pre-edit display preference was a single screen.
-   if(oauthReturnState?.editor)setRenderMode('compare',{persist:false});
-   else if(['A','B','compare'].includes(oauthPose.renderMode))
-    setRenderMode(oauthPose.renderMode);
+   // Do not show ordinary A/B compare while the editor is not yet restored.
+   // setOsmEditorOpen() switches to compare only AFTER its target is reopened.
+   if(['A','B','compare'].includes(oauthPose.renderMode))
+    setRenderMode(oauthPose.renderMode,{persist:false});
   }
   if(name!=='forest'){
    // Start facing west across town and allow flight before the map is ready.
