@@ -41,7 +41,7 @@ const hida=draw(paintHidakayaFacade,{bottom:0,top:3,groundGlassTop:3});
 // exactly where an accepted opaque brand background replaces it.
 const lat=35.78444,lon=139.90061,sx=111320*Math.cos(lat*Math.PI/180);
 const coord=(x,z)=>({lat:lat-z/111320,lon:lon+x/sx});
-const way=(id,points)=>({type:'way',id,tags:{building:'yes','building:levels':'4'},
+const way=(id,points)=>({type:'way',id,tags:{building:'yes','building:levels':'4',height:'12'},
  geometry:[...points,points[0]].map(([x,z])=>coord(x,z))});
 const main=way(90101,polygon);
 // Fixtures explicitly opt into logo rendering, as required for real OSM POIs.

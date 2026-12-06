@@ -1,8 +1,9 @@
+import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from './building-height.js?v=storey-height-20261206';
 // Isolated OSM-building view for the tenant editor.
 // Reuses the same map geometry builder, without moving the helicopter or changing
 // the original map meshes. No animation dependencies.
-import {buildMap} from './map-builder.js?v=dual-tag-store-levels-20261206';
-import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=dual-tag-store-levels-20261206';
+import {buildMap} from './map-builder.js?v=storey-height-20261206';
+import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=storey-height-20261206';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {BUILDING_PREVIEW_RATIO,buildingPreviewCenterY} from './building-editor-layout.js?v=ratio-centered-20261121';
 let previewRevision=0;
@@ -41,8 +42,8 @@ export function createBuildingEditorPreview(feature,shops,createMeshGeometry,dra
  if(editingBuilding){
   const h=Number(buildingTags.height);
   const floors=Number(buildingTags['building:levels']);
-  if(Number.isFinite(h)&&h>=2&&h<=180)previewHeight=h;
-  else if(Number.isFinite(floors)&&floors>0)previewHeight=Math.min(180,floors*3);
+  if(validBuildingHeight(h))previewHeight=h;
+  else if(Number.isFinite(floors)&&floors>0)previewHeight=estimateBuildingHeight(floors);
  }
  // Preserve missing authoritative height for the same floor policy as the normal map.
  if(buildingTags.height!=null)buildingTags.height=String(previewHeight);
@@ -58,8 +59,8 @@ export function createBuildingEditorPreview(feature,shops,createMeshGeometry,dra
   if(maxLevel>=0){
    const explicitLevels=Number(buildingTags['building:levels']);
    const explicitCount=Number.isSafeInteger(explicitLevels)&&explicitLevels>0?explicitLevels:null;
-   const baseCount=explicitCount??Math.max(1,Math.round(feature.height/4));
-   const floorHeight=explicitCount?feature.height/explicitCount:4;
+   const baseCount=explicitCount??Math.max(1,Math.round(feature.height/DEFAULT_STOREY_HEIGHT_M));
+   const floorHeight=explicitCount?feature.height/explicitCount:DEFAULT_STOREY_HEIGHT_M;
    const count=Math.max(baseCount,maxLevel+1);
    previewHeight=Math.max(feature.height,count*floorHeight);
    buildingTags.height=String(previewHeight);
@@ -101,7 +102,7 @@ export function createBuildingEditorPreview(feature,shops,createMeshGeometry,dra
  return {geometry:meshes,meshes,liveMeshes:new Map(),buildingSlices,sourceMap:map,
   genericReady:new Map(),ownerKey,logoCandidates,mapFeatures:result.mapFeatures,
   texturedFaces:result.texturedFaces,centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2,
-  width:Math.max(3,maxX-minX),depth:Math.max(3,maxZ-minZ),height:Math.max(3,previewHeight)};
+  width:Math.max(3,maxX-minX),depth:Math.max(3,maxZ-minZ),height:Math.max(3,result.mapFeatures.find(f=>f.type==='building'&&String(f.osmId)===String(feature.osmId))?.height??previewHeight)};
 }
 
 // Apply ONLY logos eligible for this isolated building. The identical

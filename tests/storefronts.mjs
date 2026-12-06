@@ -33,7 +33,7 @@ for(const [name,category,texture] of cases){
  assert.equal(faces.length,1,name+' should paint exactly one storey');
  assert.equal(faces[0].texture,texture);
  assert.equal(faces[0].ownerKey,'way/'+building.id);
- assert.ok(faces[0].positions.every((n,i)=>i%3!==1||(n>=6-1e-8&&n<=9+1e-8)));
+ assert.ok(faces[0].positions.every((n,i)=>i%3!==1||(n>=8-1e-8&&n<=12+1e-8)));
 }
 // Representative Commons-only QID contract: no name fallback, QID is authoritative.
 assert.equal(identifyLogoBrand({name:'ローソン'}),null,'Commons-only name cannot activate a legacy PNG');
@@ -53,7 +53,7 @@ assert.equal(build(poi(880002,'とんかつとん一',{amenity:'restaurant'},'')
 assert.equal(build(poi(880002,'とんかつとん一',{amenity:'restaurant'},'6')).texturedFaces.length,0);
 // Contiguous groups must stay inside occupied floors, regardless of sign size.
 for(const [name,level,low,high] of [
- ['磯丸水産','2;3;4',6,15],['磯丸水産','0;1;2',0,9],['快活CLUB','1;2;3;4',3,15]
+ ['磯丸水産','2;3;4',8,20],['磯丸水産','0;1;2',0,12],['快活CLUB','1;2;3;4',4,20]
 ]){
  const faces=build(poi(880002,name,{},level)).texturedFaces;
  assert.equal(faces.length,1);
@@ -63,7 +63,7 @@ assert.equal(build(poi(880002,'ウエルシア',{shop:'chemist'},'1;2;3;')).text
 assert.equal(build(poi(880002,'ウエルシア',{shop:'chemist'},'1;;3')).texturedFaces.length,0);
 const split=build(poi(880002,'磯丸水産',{amenity:'pub'},'0;1;3;4')).texturedFaces;
 assert.equal(split.length,2,'Non-contiguous groups keep separate centered logos');
-for(const [i,face] of split.entries())assert.ok(face.positions.every((v,j)=>j%3!==1||v>=[0,9][i]-1e-8&&v<=[6,15][i]+1e-8));
+for(const [i,face] of split.entries())assert.ok(face.positions.every((v,j)=>j%3!==1||v>=[0,12][i]-1e-8&&v<=[8,20][i]+1e-8));
 assert.deepEqual(contiguousLogoGroups([
  {bottom:9,top:12},{bottom:0,top:3},{bottom:3,top:6}
 ]).map(g=>[g.bottom,g.top]),[[0,6],[9,12]]);
@@ -116,7 +116,7 @@ try{
  assert.equal(applySavedOsmTagChangesToMap(old,{source:'old'}),0);
  assert.equal(applySavedOsmTagChangesToMap(next,{source:'new'}),1);
  assert.ok(build(next).texturedFaces.find(f=>f.texture==='kaikatsu').positions
-  .every((v,i)=>i%3!==1||v>=9-1e-8&&v<=12+1e-8));
+  .every((v,i)=>i%3!==1||v>=12-1e-8&&v<=16+1e-8));
 }finally{
  if(saved===undefined)delete globalThis.localStorage;
  else globalThis.localStorage=saved;
@@ -136,7 +136,7 @@ const geometry=({id,positions,normals,colors})=>({id,positions,normals,colors});
 assert.equal(patchLiveGeofabrikMap(world,{type:'node',id:bam.id,
  version:1,changes:{level:'4'}},geometry).applied,true);
 assert.ok(world.texturedFaces.find(f=>f.texture==='bamiyan').positions
- .every((v,i)=>i%3!==1||v>=12-1e-8&&v<=15+1e-8));
+ .every((v,i)=>i%3!==1||v>=16-1e-8&&v<=20+1e-8));
 assert.equal(patchLiveGeofabrikMap(world,{type:'node',id:kai.id,
  version:1,changes:{name:'別店舗',brand:'別店舗'}},geometry).applied,true);
 assert.deepEqual(world.texturedFaces.map(f=>f.texture),['bamiyan']);

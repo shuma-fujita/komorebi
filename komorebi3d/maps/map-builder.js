@@ -1,14 +1,15 @@
+import {estimateBuildingHeight,validBuildingHeight} from './building-height.js?v=storey-height-20261206';
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from './map-priority.js?v=shared-distance-v1-20261129';
-import {inferBuildingLevelsFromTenants} from './map-tenant-levels.js?v=dual-tag-store-levels-20261206';
+import {inferBuildingLevelsFromTenants} from './map-tenant-levels.js?v=storey-height-20261206';
 import {matchLoveHotelBuildings,resolveLoveHotelColor,resolveLoveHotelFloorSpans} from '../objects/buildings/love-hotel/osm-adapter.js?v=brothel-floor5-20261119';
 import {paintLoveHotelWall} from '../objects/buildings/love-hotel/common.js?v=brothel-floor5-20261119';
 import {LOVE_HOTEL_COLOR} from '../objects/buildings/love-hotel/const.js?v=love-hotel-pink-20261119';
 import {CONVENIENCE_DOOR_WIDTH_M} from '../objects/buildings/facade-glazing.js';
 import {selectEntranceWall,blockedBuildingWalls,selectLogoWalls,assessFacadeWalls} from './entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
-import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=dual-tag-store-levels-20261206';
-import {matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../objects/buildings/logos/osm-adapter.js?v=dual-tag-store-levels-20261206';
+import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm-adapter.js?v=storey-height-20261206';
+import {matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../objects/buildings/logos/osm-adapter.js?v=storey-height-20261206';
 import {registryLogoChoice,registryLogoTargets,getLogoRegistryCatalog} from './logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
-import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=dual-tag-store-levels-20261206';
+import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=storey-height-20261206';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
@@ -336,11 +337,11 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    if(minX>HALF||maxX< -HALF||minZ>HALF||maxZ< -HALF)return;
    let height=Number.parseFloat(tags.height);
    const levels=Number.parseFloat(tags['building:levels']);
-   const validHeight=Number.isFinite(height)&&height>=2&&height<=180;
+   const validHeight=validBuildingHeight(height);
    const validLevels=Number.isFinite(levels)&&levels>0;
    // Infer only where neither authoritative height nor floor count is usable.
    const inferredLevels=!validHeight&&!validLevels?(inferredTenantLevels.get(e.id)||null):null;
-   if(!validHeight)height=validLevels?Math.min(60,levels*3):inferredLevels?inferredLevels*4:4;
+   if(!validHeight)height=estimateBuildingHeight(validLevels?levels:inferredLevels);
    const tint=resolveLoveHotelColor(e.id,loveHotelBuildings,palette[e.id%palette.length],tags,height,inferredLevels);
    const pinkSpans=resolveLoveHotelFloorSpans(e.id,loveHotelBuildings,tags,height,inferredLevels)||[];
    const buildingMesh=buildings[e.id%palette.length],buildingStart=buildingMesh.positions.length;

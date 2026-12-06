@@ -52,7 +52,7 @@ const run=(tags)=>buildMap({elements:[building(wayId,tags),fam,goo]},
  {latitude:0,longitude:0,halfSize:250});
 assert.equal(run({}).mapFeatures.find(f=>f.osmId===wayId).height,8);
 assert.equal(run({height:'9'}).mapFeatures.find(f=>f.osmId===wayId).height,9);
-assert.equal(run({'building:levels':'2'}).mapFeatures.find(f=>f.osmId===wayId).height,6);
+assert.equal(run({'building:levels':'2'}).mapFeatures.find(f=>f.osmId===wayId).height,8);
 console.log('Tenant level inference: height inference and trailing separator tests PASS');
 
 // Dual-tagged building/shops and explicit single-storey fallback.
@@ -72,3 +72,11 @@ assert.ok(result.displayBatches.flatMap(b=>b.genericLogoCandidates||[]).some(c=>
 assert.equal(standalone.tags.level,undefined);
 const conflict=buildMap({elements:[standalone,tenant(3,3,undefined)]},{latitude:0,longitude:0,halfSize:250});
 assert.ok(!conflict.displayBatches.flatMap(b=>b.genericLogoCandidates||[]).some(c=>c.ids.includes('Q259340')));
+
+// Both floor sources must use the same geometry, including tall buildings.
+for(const count of [1,2,15,16,44,45]){
+ const explicit=buildMap({elements:[building(1,{'building:levels':String(count)})]},{latitude:0,longitude:0,halfSize:250});
+ const inferred=buildMap({elements:[building(1),tenant(3,3,String(count-1))]},{latitude:0,longitude:0,halfSize:250});
+ assert.equal(explicit.mapFeatures.find(f=>f.osmId===1).height,count*4);
+ assert.equal(inferred.mapFeatures.find(f=>f.osmId===1).height,explicit.mapFeatures.find(f=>f.osmId===1).height);
+}
