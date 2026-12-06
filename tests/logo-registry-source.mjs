@@ -283,13 +283,13 @@ try{
    return true;
   };
   const shell=world.liveMeshes.get(key);
-  assert.ok(noWallAcross(shell,-10,10.5),
+  assert.ok(noWallAcross(shell,-10,14),
    'Registry upper-floor image replaces its opaque wall rather than z-fighting');
-  assert.ok(noWallAcross(shell,-10,16.5),
+  assert.ok(noWallAcross(shell,-10,22),
    'independent Wiki upper-floor image uses the same exclusion');
-  assert.ok(noWallAcross(shell,-10,7.5),
+  assert.ok(noWallAcross(shell,-10,10),
    'transitional PNG uses the identical image-to-wall exclusion');
-  assert.equal(noWallAcross(shell,-10,4.5),false,
+  assert.equal(noWallAcross(shell,-10,6),false,
    'unoccupied floors retain their ordinary wall');
   const maxWikiY=Math.max(...wikiFaces[0].positions.filter((_,i)=>i%3===1));
   assert.ok(maxWikiY<4.1,'Registry overrides shared level three, not unrelated Wiki ground tenant');
