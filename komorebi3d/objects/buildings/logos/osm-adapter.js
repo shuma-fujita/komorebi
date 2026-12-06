@@ -1,11 +1,11 @@
 // Unified brand-logo pipeline. OSM category is *not* the brand identity.
 // A named POI may be a restaurant, pub, shop, office, leisure facility, etc.
-import {LOGO_BRANDS} from './brands/index.js?v=remove-rakuten-20261206';
+import {LOGO_BRANDS} from './brands/index.js?v=remove-manekineko-20261206';
 import {getCustomFacadeOptions,hasCustomWikidataFacade} from './wikidata-sign-config.js?v=logo-reversed-bool-v2-20261205';
 import {matchLogoFootprints} from './matching.js?v=dual-tag-store-levels-20261206';
 import {resolveLogoLevels} from './levels.js?v=storey-height-20261206';
 import {paintImageFacade} from './facade.js?v=roof-facade-color-20261206';
-import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=remove-rakuten-20261206';
+import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=remove-manekineko-20261206';
 import {resolveMappedLogoDomain,resolveMappedLogoDisplay,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
 import {imageFacadeMode} from '../brand-facade.js?v=roof-facade-color-20261206';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';

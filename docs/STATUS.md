@@ -24,6 +24,7 @@
 - 旧2km索引とJSON本体の整合性を再調査する（11/22時点で索引559枚、本体84枚）。データ保護・公開サイズを踏まえて補完または索引修正を提案する。
 
 ### 描画・店舗外観・UI
+- 2026-12-06 カラオケまねきねこの専用PNG・識別・看板描画・登録を撤去。P154/Logo Registry共通経路を維持しIgnore設定は変更しない。Actions/Pages/Safari実機確認待ち。
 - 2026-12-06 楽天モバイルの専用PNG・識別・看板描画・登録を撤去。P154/Logo Registry共通経路を維持。現行松戸OSMにbrand:wikidataがないため紐付けまでロゴ非表示。Actions/Pages/Safari実機確認待ち。
 - 2026-12-06 みずほ銀行（Q2882956）をWikidataロゴ表示除外リストに追加。OSMの店舗情報・建物とLogo Registry経由の処理は維持。Actions/Pages/Safari実機確認待ち。
 - 2026-12-06 みずほ銀行のQID別Reverse指定と旧null PNGキーを削除。P154共通処理・他社設定は維持。Actions/Pages/Safari実機確認待ち。
