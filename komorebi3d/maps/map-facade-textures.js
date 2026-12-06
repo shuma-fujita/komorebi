@@ -1,10 +1,10 @@
-import {measureStartup} from './startup-profile.js?v=startup-profile-20261207';
+import {measureStartup} from './startup-profile.js?v=startup-direct-20261207';
 // Application-owned UV facade renderer for the pinned Komorebi Engine.
 // Opaque solid wall bands and PNG logo inlays share one facade plane.
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
 import {registryLogoForId,loadRegistryLogoImage} from './logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
-import {reverseCommonsColors,prepareRemoteLogoDisplay} from './logo-color-reverse.js?v=svg-contrast-v1-20261206';
+import {reverseCommonsColors,prepareRemoteLogoDisplay} from './logo-color-reverse.js?v=startup-direct-20261207';
 import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=logo-reversed-bool-v2-20261205';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
 // Optional per-brand sign background; other Commons logos keep automatic sampling.

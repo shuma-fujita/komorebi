@@ -5,7 +5,7 @@ import {getCustomFacadeOptions,hasCustomWikidataFacade} from './wikidata-sign-co
 import {matchLogoFootprints} from './matching.js?v=dual-tag-store-levels-20261206';
 import {resolveLogoLevels} from './levels.js?v=storey-height-20261206';
 import {paintImageFacade} from './facade.js?v=roof-facade-color-20261206';
-import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=remove-hidakaya-20261206';
+import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=startup-direct-20261207';
 import {resolveMappedLogoDomain,resolveMappedLogoDisplay,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
 import {imageFacadeMode} from '../brand-facade.js?v=roof-facade-color-20261206';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';

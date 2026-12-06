@@ -4,18 +4,25 @@ const now=()=>performance.now(),fmt=n=>n.toFixed(1);
 export function startStartupProfile(){current={origin:now(),last:null,first:true,firstDelay:null,initial:null,stats:new Map(),bucket:new Map(),stack:[],gaps:[],maxGap:0,over100:0,finishAt:null};}
 export function cancelStartupProfile(){current=null;}
 export function finishStartupProfile(){if(current)current.finishAt=now()+5000;}
-export function measureStartup(kind,id,work){
- const s=current;if(!s)return work();
- const start=now(),span={child:0},parent=s.stack[s.stack.length-1];s.stack.push(span);
- try{return work();}finally{
-  const ms=now()-start,exclusive=Math.max(0,ms-span.child);
+export function beginStartupSpan(){
+ const s=current;if(!s)return null;
+ const span={session:s,start:now(),child:0,parent:s.stack[s.stack.length-1]};
+ s.stack.push(span);return span;
+}
+export function endStartupSpan(span,kind,id){
+ if(!span)return;
+ const s=span.session,start=span.start,parent=span.parent;
+ const ms=now()-start,exclusive=Math.max(0,ms-span.child);
   s.stack.pop();if(parent)parent.child+=ms;
   const v=s.stats.get(kind)||{count:0,total:0,max:0,id:'',at:0};
   v.count++;v.total+=ms;
   if(v.count===1||ms>v.max){v.max=ms;v.id=id??'';v.at=start-s.origin;}
   s.stats.set(kind,v);
-  const part=s.bucket.get(kind)||{ms:0,count:0};part.ms+=exclusive;part.count++;s.bucket.set(kind,part);
- }
+  const part=s.bucket.get(kind)||{ms:0,count:0};part.ms+=exclusive; s.bucket.set(kind,part);part.count++;
+}
+export function measureStartup(kind,id,work){
+ const span=beginStartupSpan();
+ try{return work();}finally{endStartupSpan(span,kind,id);}
 }
 function breakdown(s,start,end){
  const entries=[...s.bucket].sort((a,b)=>b[1].ms-a[1].ms),known=entries.reduce((sum,e)=>sum+e[1].ms,0);

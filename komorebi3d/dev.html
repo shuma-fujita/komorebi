@@ -785,12 +785,12 @@ import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=jso
 import {recordConfirmedOsmTagChanges,applyOsmTagChanges} from "./maps/osm-pending-changes.js?v=osm-base-changes-20261206";
 import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=remove-hidakaya-20261206";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=osm-base-changes-20261206";
-import {measureStartup,startStartupProfile,cancelStartupProfile,finishStartupProfile,startupFrame} from "./maps/startup-profile.js?v=startup-profile-20261207";
-import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=prep-profile-20261207";
+import {measureStartup,beginStartupSpan,endStartupSpan,startStartupProfile,cancelStartupProfile,finishStartupProfile,startupFrame} from "./maps/startup-profile.js?v=startup-direct-20261207";
+import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=startup-direct-20261207";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscribeLogoRegistryEntries} from "./maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205";
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
-import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=remove-hidakaya-20261206";
+import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=startup-direct-20261207";
 import {loadWikidataLogo} from "./maps/wikidata-logo.js?v=commons-edge-v1-20261128";
 import {matsudoCameraNear,MATSUDO_FAR_M} from "./maps/matsudo-camera-depth.js?v=adaptive-near-v2-20261124";
 import {createMapLabels,oauthLoginResume} from "./maps/map-labels.js?v=oauth-resume-20261206";
@@ -2438,7 +2438,9 @@ async function loadMatsudoMapInBackground(){
     matsudoMaps[source]=displayed;
     refreshMapFilenameIndicators();
     const workStart=performance.now();
-    let result=measureStartup("map:preparation:"+source,"",()=>builder.next()),batchIndex=0,processedInSlice=0;
+    let result,batchIndex=0,processedInSlice=0;
+    const preparationSpan=beginStartupSpan();
+    try{result=builder.next();}finally{endStartupSpan(preparationSpan,"map:preparation:"+source,"");}
     let sliceStart=performance.now(),maxSliceMs=0,maxFeaturesInSlice=0,totalSlices=0;
     const preparationMs=sliceStart-workStart;
     profile.record('preparation',preparationMs);
@@ -2578,7 +2580,9 @@ async function loadMatsudoMapInBackground(){
        totalSlices++;
       }
       const stepStart=performance.now();
-      result=measureStartup("map:build:"+source,"",()=>builder.next({flush,playerX:game.x,playerZ:game.z}));
+      const buildSpan=beginStartupSpan();
+       try{result=builder.next({flush,playerX:game.x,playerZ:game.z});}
+       finally{endStartupSpan(buildSpan,"map:build:"+source,"");}
       if(result.value?.type==='priority')profile.record('priority-work',performance.now()-stepStart);
       if(result.done)profile.record('final-step',performance.now()-stepStart);
       continue;
@@ -2594,7 +2598,10 @@ async function loadMatsudoMapInBackground(){
        sliceStart=performance.now();processedInSlice=0;
       }
       const stepStart=performance.now();
-      result=measureStartup("map:build:"+source,"",()=>builder.next());
+      {
+       const buildSpan=beginStartupSpan();
+       try{result=builder.next();}finally{endStartupSpan(buildSpan,"map:build:"+source,"");}
+      }
       if(result.value?.type==='priority'||item.type==='priority')profile.record('priority-work',performance.now()-stepStart);
       if(result.done)profile.record('final-step',performance.now()-stepStart);
       continue;
@@ -2636,14 +2643,18 @@ async function loadMatsudoMapInBackground(){
      if(!isCurrentMatsudoMapRequest(token,controller))return;
      sliceStart=performance.now();processedInSlice=0;
     }
-    result=measureStartup("map:build:"+source,"",()=>builder.next());
+    {
+       const buildSpan=beginStartupSpan();
+       try{result=builder.next();}finally{endStartupSpan(buildSpan,"map:build:"+source,"");}
+      }
     }
     if(pendingDisplay.length)measureStartup("map:publish:"+source,"",()=>publishPendingDisplay(batchIndex,batchIndex,progressQuarters[3]));
     maxSliceMs=Math.max(maxSliceMs,performance.now()-sliceStart);
     maxFeaturesInSlice=Math.max(maxFeaturesInSlice,processedInSlice);
     if(frameProbe&&mapFrameProbe===frameProbe)mapFrameProbe=null;
     const next=result.value;
-    if(next.counts.buildings<10||next.counts.roads<10)throw Error('3D地図生成データ不足');
+     if(!next?.counts)throw Error('地図Generator異常終了: '+source+' / 処理済み '+batchSample.lastProcessed+'/'+map.elements.length+'件 / 表示 '+batchIndex+'回 / value '+String(next));
+     if(next.counts.buildings<10||next.counts.roads<10)throw Error('3D地図生成データ不足');
     if(!isCurrentMatsudoMapRequest(token,controller))return;
     // Final POI/building name dedup uses exactly the previous algorithm.
     const reconcileStart=performance.now();

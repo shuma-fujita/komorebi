@@ -1,4 +1,4 @@
-import {measureStartup} from './startup-profile.js?v=startup-profile-20261207';
+import {measureStartup} from './startup-profile.js?v=startup-direct-20261207';
 import {estimateBuildingHeight,validBuildingHeight} from './building-height.js?v=storey-height-20261206';
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from './map-priority.js?v=shared-distance-v1-20261129';
 import {inferBuildingLevelsFromTenants} from './map-tenant-levels.js?v=storey-height-20261206';

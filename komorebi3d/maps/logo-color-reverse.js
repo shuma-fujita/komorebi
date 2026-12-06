@@ -1,4 +1,4 @@
-import {measureStartup} from './startup-profile.js?v=startup-profile-20261207';
+import {measureStartup} from './startup-profile.js?v=startup-direct-20261207';
 // Single source of truth for P154/Commons normal reverse and optional Logo Registry previews.
 // Keep the normal reverse pixel algorithm unchanged; this module uses Canvas only when called.
 // Swap the dominant lettering and background colors while preserving accents.
