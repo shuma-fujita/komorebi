@@ -235,6 +235,20 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "楽天モバイル": {
+      "domain": "network.mobile.rakuten.co.jp",
+      "match": [
+        "name"
+      ],
+      "horizontal": {
+        "background": "#FF008C",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {}
