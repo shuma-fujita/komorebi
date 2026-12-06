@@ -785,7 +785,7 @@ import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=jso
 import {recordConfirmedOsmTagChanges,applyOsmTagChanges} from "./maps/osm-pending-changes.js?v=osm-base-changes-20261206";
 import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=remove-hidakaya-20261206";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=osm-base-changes-20261206";
-import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=remove-hidakaya-20261206";
+import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=prep-profile-20261207";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscribeLogoRegistryEntries} from "./maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205";
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
@@ -2221,6 +2221,7 @@ function createMapBuildProfiler(){
    stats.set(kind,entry);
   },
   total(kind){return stats.get(kind)?.total??0;},
+  preparationKinds(){return [...stats.keys()].filter(kind=>kind.startsWith('prep:'));},
   format(kind){
    const entry=stats.get(kind)??{total:0,max:0,count:0,maxId:null};
    return kind+' '+entry.total.toFixed(1)+'ms合計 / 最大'+entry.max.toFixed(1)+'ms'
@@ -2432,6 +2433,10 @@ async function loadMatsudoMapInBackground(){
     let sliceStart=performance.now(),maxSliceMs=0,maxFeaturesInSlice=0,totalSlices=0;
     const preparationMs=sliceStart-workStart;
     profile.record('preparation',preparationMs);
+     const prepKinds=profile.preparationKinds();
+     onLog('事前準備内訳: '+name+' / 合計 '+preparationMs.toFixed(1)+'ms');
+     for(const kind of prepKinds)onLog('事前準備: '+name+' / '+profile.format(kind));
+     onLog('事前準備: '+name+' / その他 '+Math.max(0,preparationMs-prepKinds.reduce((n,k)=>n+profile.total(k),0)).toFixed(1)+'ms');
     // Step 5-D diagnostic only: count useful/empty batches and slice sizes.
     // All batches, including empty ones, still publish and yield exactly as before.
     const batchSample={lastProcessed:0,empty:0,meshless:0,small2:0,small5:0,

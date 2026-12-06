@@ -243,7 +243,12 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
  // Step 3: yield between complete features when the caller's time budget expires.
  // The original element index breaks distance ties deterministically.
  const originalOrder=new WeakMap();
- const featureQueue=createFeatureWorkQueue(map.elements,xy,priorityX,priorityZ);
+ const measurePreparation=(name,work)=>{
+  if(!profile)return work();
+  const started=performance.now();
+  try{return work();}finally{profile.record('prep:'+name,performance.now()-started);}
+ };
+ const featureQueue=measurePreparation('描画順序',()=>createFeatureWorkQueue(map.elements,xy,priorityX,priorityZ));
  // Every batch contains only fully generated features. Keep the ground
  // in its own first batch so the helicopter always has visible terrain.
  const displayBatches=[{meshes:[floor],labels:[],mapFeatures:[],texturedFaces:[],start:-1,end:-1}];
@@ -267,51 +272,59 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   batchStart=end+1;
   return batch;
  }
- const foodBuildings=matchFoodBuildings(map.elements,xy,HALF);
- const logoBuildings=matchLogoBuildings(map.elements,xy,HALF);
- const loveHotelBuildings=matchLoveHotelBuildings(map.elements,xy,HALF);
- const inferredTenantLevels=inferBuildingLevelsFromTenants(map.elements,xy,HALF);
+ const foodBuildings=measurePreparation('飲食店紐付け',()=>matchFoodBuildings(map.elements,xy,HALF));
+ const logoBuildings=measurePreparation('ロゴ紐付け',()=>matchLogoBuildings(map.elements,xy,HALF));
+ const loveHotelBuildings=measurePreparation('ラブホテル紐付け',()=>matchLoveHotelBuildings(map.elements,xy,HALF));
+ const inferredTenantLevels=measurePreparation('階数推定',()=>inferBuildingLevelsFromTenants(map.elements,xy,HALF));
  // All buildings participate in common obstruction checks, regardless of brand.
  // Preproject them once rather than repeatedly scanning OSM geometry per wall.
  const buildingCells=new Map(),CELL=50;
  const cellKey=(x,z)=>x+','+z;
+ measurePreparation('建物位置整理',()=>{
  for(const way of map.elements){
-  if(!way.tags?.building||way.tags.building==='no'||!Array.isArray(way.geometry)||
-   way.geometry.length<4)continue;
-  const points=way.geometry.map(xy);
-  if(Math.hypot(points[0][0]-points.at(-1)[0],points[0][1]-points.at(-1)[1])>.5)continue;
-  points.pop();
-  if(points.length<3)continue;
-  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
-  const other={id:way.id,points};
-  for(let x=Math.floor(Math.min(...xs)/CELL);x<=Math.floor(Math.max(...xs)/CELL);x++)
-   for(let z=Math.floor(Math.min(...zs)/CELL);z<=Math.floor(Math.max(...zs)/CELL);z++){
-    const key=cellKey(x,z);
-    if(!buildingCells.has(key))buildingCells.set(key,[]);
-    buildingCells.get(key).push(other);
-   }
- }
+   if(!way.tags?.building||way.tags.building==='no'||!Array.isArray(way.geometry)||
+    way.geometry.length<4)continue;
+   const points=way.geometry.map(xy);
+   if(Math.hypot(points[0][0]-points.at(-1)[0],points[0][1]-points.at(-1)[1])>.5)continue;
+   points.pop();
+   if(points.length<3)continue;
+   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+   const other={id:way.id,points};
+   for(let x=Math.floor(Math.min(...xs)/CELL);x<=Math.floor(Math.max(...xs)/CELL);x++)
+    for(let z=Math.floor(Math.min(...zs)/CELL);z<=Math.floor(Math.max(...zs)/CELL);z++){
+     const key=cellKey(x,z);
+     if(!buildingCells.has(key))buildingCells.set(key,[]);
+     buildingCells.get(key).push(other);
+    }
+  }
+ });
  const roadSegments=[];
+ measurePreparation('道路情報整理',()=>{
  for(const way of map.elements){
-  if(!way.tags?.highway||['construction','proposed'].includes(way.tags.highway))continue;
-  const pts=(way.geometry||[]).map(xy),style=roadStyle(way.tags.highway);
-  for(let i=1;i<pts.length;i++)roadSegments.push([pts[i-1],pts[i],style]);
- }
+   if(!way.tags?.highway||['construction','proposed'].includes(way.tags.highway))continue;
+   const pts=(way.geometry||[]).map(xy),style=roadStyle(way.tags.highway);
+   for(let i=1;i<pts.length;i++)roadSegments.push([pts[i-1],pts[i],style]);
+  }
+ });
  // Preserve distinct OSM identities even when names and positions match.
  // First valid occurrence in source order wins, independent of flight priority.
  const poiSourceByKey=new Map(),publishedPoiKeys=new Set();
+ measurePreparation('施設ラベル整理',()=>{
  for(const e of map.elements){
-  if(e.type!=='node'||!facilityKeys.some(key=>e.tags?.[key]))continue;
-  const name=String(e.tags['name:ja']||e.tags.name||'').trim();
-  if(!name||!Number.isFinite(e.lat)||!Number.isFinite(e.lon))continue;
-  const [x,z]=xy(e);
-  if(Math.abs(x)>HALF||Math.abs(z)>HALF)continue;
-  const key=e.type+':'+e.id;
-  if(!poiSourceByKey.has(key))poiSourceByKey.set(key,e);
- }
- const waterPolygons=remoteLogoOnly||wallShellReadyLogos?[]:collectWaterPolygons(map.elements,xy);
+   if(e.type!=='node'||!facilityKeys.some(key=>e.tags?.[key]))continue;
+   const name=String(e.tags['name:ja']||e.tags.name||'').trim();
+   if(!name||!Number.isFinite(e.lat)||!Number.isFinite(e.lon))continue;
+   const [x,z]=xy(e);
+   if(Math.abs(x)>HALF||Math.abs(z)>HALF)continue;
+   const key=e.type+':'+e.id;
+   if(!poiSourceByKey.has(key))poiSourceByKey.set(key,e);
+  }
+ });
+ const waterPolygons=measurePreparation('水面情報収集',()=>remoteLogoOnly||wallShellReadyLogos?[]:collectWaterPolygons(map.elements,xy));
+ measurePreparation('地面・河岸生成',()=>{
  if(waterPolygons.length)paintExcavation(floor,waterPolygons,HALF,tri,quad,0x9fce8d);
- else rectangle(floor,-HALF,-HALF,HALF,HALF,0x9fce8d);
+  else rectangle(floor,-HALF,-HALF,HALF,HALF,0x9fce8d);
+ });
  let buildingCount=0,roadCount=0,railCount=0;
  // Make terrain visible before entering the CPU-intensive feature loop.
  yield {type:'batch',batch:displayBatches[0],processed:0,total:featureQueue.total};
