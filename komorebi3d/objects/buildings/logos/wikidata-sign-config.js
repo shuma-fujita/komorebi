@@ -14,7 +14,6 @@ export const WIKIDATA_SIGN_OVERRIDES=Object.freeze({
  Q244457:{reversed:true}, // Subway
  Q893011:{background:0xee7a00}, // Book Off
  Q1065819:{reversed:true}, // Mister Donut
- Q524757:{reversed:true}, // KFC
  Q307110:{reversed:true} // au
 });
 export const hasCustomWikidataFacade=id=>typeof WIKIDATA_SIGN_OVERRIDES[id]?.customFacade==='function';

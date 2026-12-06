@@ -1,6 +1,6 @@
 {
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
-  "matsudo": "吉野家をWikidataロゴの表示除外対象に追加。",
+  "matsudo": "KFCの個別Reverse設定を撤去しWikidataロゴ表示除外に追加。",
   "common": "SVG Reverseで暗い背景に埋もれる黒系の補助文字を白へ補正（色付きアクセントは維持）。"
 }
