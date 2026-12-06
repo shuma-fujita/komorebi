@@ -294,6 +294,21 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "ケンタッキーフライドチキン": {
+      "domain": "kfc.co.jp",
+      "match": [
+        "brand",
+        "name"
+      ],
+      "horizontal": {
+        "background": "#EA0029",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {}
