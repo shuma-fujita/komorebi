@@ -67,7 +67,8 @@ try{
  const savedEditor={...editor,ownerKey:'way:'+building.id,preview:previewSource};
  assert.equal(saveOsmLoginResume({environment:'production',state,game,editor:savedEditor},5000),true);
  const recovered=consumeOsmLoginResume('?code=ok&state='+state,5100);
- assert.deepEqual(recovered.editor.preview,previewSource,'The isolated building geometry roundtrips');
+ assert.deepEqual(recovered.editor.preview,JSON.parse(JSON.stringify(previewSource)),
+  'Saved building geometry survives JSON storage normalization (including negative zero)');
  assert.equal(data.size,0,'Cached geometry and unfinished tags are one-time only');
  const createMeshGeometry=mesh=>mesh;
  const before=createBuildingEditorPreview(recovered.editor.preview.building,
