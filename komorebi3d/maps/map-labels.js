@@ -11,7 +11,7 @@ import {guardSheetScroll} from './sheet-scroll-guard.js?v=ios-scroll-containment
 import {attachBuildingPreviewGestures} from './building-preview-gestures.js?v=tap-toggle-orbit-20261121';
 import {applyBuildingTagEditorTheme} from './building-tag-editor-theme.js?v=copy-auth-error-under-action-20261121';
 import {getSavedOsmTagChange,getAllSavedOsmTagChanges} from './osm-pending-changes.js?v=osm-base-changes-20261206';
-import {consumeOsmLoginResume} from './osm-login-resume.js?v=oauth-resume-20261206';
+import {consumeOsmLoginResume,isOsmEditorPreviewSource} from './osm-login-resume.js?v=oauth-preview-20261206';
 // Consume before finishOsm*Login() can remove error/cancel callback parameters.
 export const oauthLoginResume=consumeOsmLoginResume(location.search);
 import {applyPendingTagVisualStyle,syncPendingTagRows,PENDING_GEOFABRIK_LABEL} from './osm-pending-tag-visual.js?v=level-warning-style-v2-20261124';
@@ -648,6 +648,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   function redirectSnapshot(environment){
    return ({state})=>onOsmLoginRedirect?.({environment,state,editor:{
     kind:item.kind,osmType:item.osmType,osmId:String(item.osmId),
+    // The tagged element itself is needed to reopen the form before the map
+    // labels have streamed in. Production baseTags retain their true source.
+    item:{kind:item.kind,osmType:item.osmType,osmId:item.osmId,
+     osmVersion:productionVersion,name:item.name||'',tags:{...(item.tags||{})},
+     originalTags:{...baseTags}},
     ownerKey:originalOwnerKey??displayedSelection().key,
     screen,mapSource,activeSource,view:review.hidden?'edit':'review',
     rows:captureRows(),productionDraft:activeSource==='production'?captureDraft():productionDraft,
@@ -833,8 +838,13 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   editorKeyboardLayout=attachEditorKeyboardLayout({host,mask,sheet:form});
   editorScrollGuard=guardSheetScroll(mask,form,handle);
   const selectedKey=item.kind==='building'?item.osmType+':'+item.osmId:(restore?.ownerKey??displayedSelection().key);
-  const selectedFeature=buildings.find(b=>b.osmType+':'+b.osmId===selectedKey)||null;
-  onEditorStateChange?.(true,{building:selectedFeature,shops:selectedFeature?shopsForFocus(selectedKey):[],screen});
+  const cachedPreview=restore?.preview;
+  const useCached=isOsmEditorPreviewSource(cachedPreview,selectedKey);
+  const selectedFeature=buildings.find(b=>b.osmType+':'+b.osmId===selectedKey)||
+   (useCached?cachedPreview.building:null);
+  const selectedShops=useCached?cachedPreview.shops:
+   selectedFeature?shopsForFocus(selectedKey):[];
+  onEditorStateChange?.(true,{building:selectedFeature,shops:selectedShops,screen});
   if(selectedFeature)editorPreviewGestures?.startAutoRotate();
   if(restore){
    // Apply the original row list as-is, including incomplete new tag names
@@ -1272,6 +1282,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    const owned=typeof snapshot.ownerKey==='string'?shopsForFocus(snapshot.ownerKey):[];
    item=owned.find(p=>p.osmType===snapshot.osmType&&String(p.osmId)===id)||
     entries.find(p=>p.kind==='poi'&&p.osmType===snapshot.osmType&&String(p.osmId)===id);
+  }
+  if(!item&&isOsmEditorPreviewSource(snapshot.preview,snapshot.ownerKey)){
+   const cached=snapshot.item;
+   if(cached&&cached.kind===snapshot.kind&&cached.osmType===snapshot.osmType&&
+    String(cached.osmId)===id)item=cached;
   }
   if(!item)return false;
   openEditor(item,snapshot);
