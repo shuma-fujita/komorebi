@@ -1,8 +1,8 @@
 // Isolated OSM-building view for the tenant editor.
 // Reuses the same map geometry builder, without moving the helicopter or changing
 // the original map meshes. No animation dependencies.
-import {buildMap} from './map-builder.js?v=roof-facade-color-20261206';
-import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=editor-remote-preview-20261206';
+import {buildMap} from './map-builder.js?v=dual-tag-store-levels-20261206';
+import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=dual-tag-store-levels-20261206';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {BUILDING_PREVIEW_RATIO,buildingPreviewCenterY} from './building-editor-layout.js?v=ratio-centered-20261121';
 let previewRevision=0;
@@ -44,7 +44,8 @@ export function createBuildingEditorPreview(feature,shops,createMeshGeometry,dra
   if(Number.isFinite(h)&&h>=2&&h<=180)previewHeight=h;
   else if(Number.isFinite(floors)&&floors>0)previewHeight=Math.min(180,floors*3);
  }
- buildingTags.height=String(previewHeight);
+ // Preserve missing authoritative height for the same floor policy as the normal map.
+ if(buildingTags.height!=null)buildingTags.height=String(previewHeight);
  // A level is zero-based: level=10 requires an 11th floor. For an
  // editor-only draft, grow the isolated building if needed; do not mutate
  // authoritative source geometry or write inferred levels back to OSM.

@@ -54,3 +54,21 @@ assert.equal(run({}).mapFeatures.find(f=>f.osmId===wayId).height,8);
 assert.equal(run({height:'9'}).mapFeatures.find(f=>f.osmId===wayId).height,9);
 assert.equal(run({'building:levels':'2'}).mapFeatures.find(f=>f.osmId===wayId).height,6);
 console.log('Tenant level inference: height inference and trailing separator tests PASS');
+
+// Dual-tagged building/shops and explicit single-storey fallback.
+const dual={brand:family,sameBuilding:true,facility:true};
+const spans=(stores,tags,height,inferred=null)=>resolveStorePaint(stores,tags,height,inferred).map(s=>[s.bottom,s.top]);
+assert.deepEqual(spans([dual],{},4),[[0,4]]);
+assert.deepEqual(spans([dual],{'building:levels':'2'},6),[[0,3],[3,6]]);
+assert.deepEqual(spans([{...dual,level:'1'}],{'building:levels':'2'},6),[[3,6]]);
+assert.deepEqual(spans([{...dual,level:'bad'}],{},4),[]);
+assert.deepEqual(spans([{...dual,level:'-1'}],{'building:levels':'1'},3),[]);
+assert.deepEqual(spans([{...dual,hasOtherFacilities:true}],{},4),[]);
+assert.deepEqual(spans([{brand:family}],{'building:levels':'1'},3),[[0,3]]);
+assert.deepEqual(spans([{brand:family}],{},4,1),[]);
+const standalone=building(283311999,{shop:'convenience','brand:wikidata':'Q259340'});
+const result=buildMap({elements:[standalone]},{latitude:0,longitude:0,halfSize:250});
+assert.ok(result.displayBatches.flatMap(b=>b.genericLogoCandidates||[]).some(c=>c.osmKey==='way/283311999'&&c.ids.includes('Q259340')));
+assert.equal(standalone.tags.level,undefined);
+const conflict=buildMap({elements:[standalone,tenant(3,3,undefined)]},{latitude:0,longitude:0,halfSize:250});
+assert.ok(!conflict.displayBatches.flatMap(b=>b.genericLogoCandidates||[]).some(c=>c.ids.includes('Q259340')));

@@ -1,7 +1,7 @@
 // Identify restaurant POIs and map them to real OSM building footprints.
-import {matchStoreBuildings} from '../store-matching.js?v=store-poi-brand-v1-20261122';
-import {resolveImageBrandPaint} from '../store-levels.js?v=shared-floor-20261126';
-import {resolveStorePaint} from '../store-levels.js?v=shared-floor-20261126';
+import {matchStoreBuildings} from '../store-matching.js?v=dual-tag-store-levels-20261206';
+import {resolveImageBrandPaint} from '../store-levels.js?v=dual-tag-store-levels-20261206';
+import {resolveStorePaint} from '../store-levels.js?v=dual-tag-store-levels-20261206';
 import {bamiyan} from './bamiyan.js?v=food-bamiyan-v1-20261122';
 import {isomaru} from './isomaru.js?v=isomaru-wide-v1-20261122';
 // Hidakaya and Yoshinoya now belong to the category-independent image-logo pass.

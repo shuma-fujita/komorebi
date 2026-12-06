@@ -34,9 +34,12 @@ export function matchStoreBuildings(elements,project,halfSize,identifyBrand){
   if(minX>halfSize||maxX< -halfSize||minZ>halfSize||maxZ< -halfSize)continue;
   buildings.push({id:element.id,points,area,minX,maxX,minZ,maxZ});
  }
- const matched=new Map(),tolerance=BUILDING_POI_OUTSIDE_TOLERANCE_METRES;
+ const matched=new Map(),facilityOwners=new Map(),buildingById=new Map(buildings.map(b=>[b.id,b])),tolerance=BUILDING_POI_OUTSIDE_TOLERANCE_METRES;
  for(const element of elements){
-  const brand=identifyBrand(element.tags,element);if(!brand)continue;
+  const brand=identifyBrand(element.tags,element);
+  const facility=['shop','amenity','tourism','office','leisure','healthcare'].some(k=>element.tags?.[k]);
+  if(!brand&&!facility)continue;
+  const own=element.type==='way'?buildingById.get(element.id):null;
   // OSM shops may be mapped as an area (way), not only as a node.
   // Reuse the same smallest-containing-footprint ownership policy.
   let point=null;
@@ -50,10 +53,9 @@ export function matchStoreBuildings(elements,project,halfSize,identifyBrand){
    point=[projected.reduce((sum,p)=>sum+p[0],0)/projected.length,
     projected.reduce((sum,p)=>sum+p[1],0)/projected.length];
   }
-  if(!point)continue;
-  if(Math.abs(point[0])>halfSize||Math.abs(point[1])>halfSize)continue;
-  let owner=null;
-  for(const b of buildings){
+  if(!own&&(!point||Math.abs(point[0])>halfSize||Math.abs(point[1])>halfSize))continue;
+  let owner=own||null;
+  if(!own)for(const b of buildings){
    if(point[0]<b.minX||point[0]>b.maxX||point[1]<b.minZ||point[1]>b.maxZ)continue;
    if(inside(point,b.points)&&(!owner||b.area<owner.area))owner=b;
   }
@@ -62,9 +64,13 @@ export function matchStoreBuildings(elements,project,halfSize,identifyBrand){
    if(near.length===1)owner=near[0];
   }
   if(!owner)continue;
+  if(!facilityOwners.has(owner.id))facilityOwners.set(owner.id,new Set());
+  facilityOwners.get(owner.id).add(element.type+'/'+element.id);
+  if(!brand)continue;
   if(!matched.has(owner.id))matched.set(owner.id,[]);
-  matched.get(owner.id).push({brand,level:element.tags?.level,wikidata:element.tags?.['brand:wikidata'],
+  matched.get(owner.id).push({brand,sameBuilding:Boolean(own),facility:facility,level:element.tags?.level,wikidata:element.tags?.['brand:wikidata'],
    name:String(element.tags?.['name:ja']||element.tags?.name||element.tags?.['brand:ja']||element.tags?.brand||'').trim()});
  }
+ for(const [id,stores] of matched)for(const store of stores)store.hasOtherFacilities=facilityOwners.get(id).size>1;
  return matched;
 }

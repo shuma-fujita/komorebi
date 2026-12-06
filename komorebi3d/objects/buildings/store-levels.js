@@ -1,6 +1,6 @@
 import {normalizeDrawingLevel} from '../../maps/osm-level-format.js?v=level-format-v1-20261124';
 // One floor-span policy for legacy storefronts and image-backed brands.
-// Never infer occupancy from a missing level or fall back to the whole wall.
+// Missing levels may be inferred only from dual-tagging or a known single storey.
 function positive(raw){
  if(raw===undefined||raw===null||!/^\d+(?:\.\d+)?$/.test(String(raw).trim()))return null;
  const n=Number(raw);
@@ -11,11 +11,26 @@ export function resolveStorePaint(stores,tags,height,inferredLevels=null){
  const count=positive(tags['building:levels']);
  if(tags['building:levels']!==undefined&&!Number.isSafeInteger(count))return [];
  const inferred=Number.isSafeInteger(inferredLevels)&&inferredLevels>0;
- if(count===null&&positive(tags.height)===null&&!inferred)return [];
+ const hasHeight=positive(tags.height)!==null;
+ const knownGeometry=count!==null||hasHeight||inferred;
  const floorHeight=count!==null?height/count:inferred?height/inferredLevels:3;
  if(!Number.isFinite(floorHeight)||floorHeight<=0)return [];
  const spans=[];
  for(const store of stores){
+  // Only absent tags qualify; explicit malformed or underground levels never fall back.
+  if(store.level==null){
+   if(store.hasOtherFacilities)continue;
+   if(store.sameBuilding&&store.facility){
+    const floors=count??(inferred?inferredLevels:null);
+    if(floors!==null){
+     for(let i=0;i<floors;i++)spans.push({bottom:i*floorHeight,top:Math.min(height,(i+1)*floorHeight),brand:store.brand});
+    }else if(hasHeight&&height>floorHeight){
+     for(let bottom=0;bottom<height-1e-8;bottom+=floorHeight)spans.push({bottom,top:Math.min(height,bottom+floorHeight),brand:store.brand});
+    }else spans.push({bottom:0,top:height,brand:store.brand});
+   }else if(count===1)spans.push({bottom:0,top:height,brand:store.brand});
+   continue;
+  }
+  if(!knownGeometry)continue;
   const raw=String(normalizeDrawingLevel(store.level)??'').trim();
   if(!/^-?\d+(?:\s*;\s*-?\d+)*$/.test(raw))continue;
   const levels=[...new Set(raw.split(';').map(Number))];
