@@ -4,6 +4,7 @@ import {saveOsmLoginResume,consumeOsmLoginResume,
 import {buildMap} from '../komorebi3d/maps/map-builder.js';
 import {createBuildingEditorPreview} from '../komorebi3d/maps/building-editor-preview.js';
 import {shopsInFocusedBuilding} from '../komorebi3d/maps/map-occupants.js';
+import {createOsmOAuth} from '../komorebi3d/maps/osm-oauth.js';
 
 const original=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
 const data=new Map();
@@ -86,6 +87,47 @@ try{
  assert.equal(before.sourceMap.elements[1].tags.name,'サンプル店舗',
   'The pre-edit building stays unchanged after a recovered draft');
  assert.equal(store.tags.name,'サンプル店舗','Original OSM data is not mutated');
+ // Exercise the actual PKCE redirect hook used from both edit and review.
+ // If the pre-redirect editor callback fails, navigation MUST NOT proceed.
+ const priorLocation=Object.getOwnPropertyDescriptor(globalThis,'location');
+ const assignments=[];
+ const redirectUri='https://shuma-fujita.github.io/komorebi/komorebi3d/dev.html';
+ Object.defineProperty(globalThis,'location',{configurable:true,value:{
+  origin:'https://shuma-fujita.github.io',href:redirectUri,
+  assign:url=>assignments.push(url)
+ }});
+ try{
+  const oauth=createOsmOAuth({origin:'https://www.openstreetmap.org',
+   redirectUri,tokenKey:'mock:token',authKey:'mock:auth',errorKey:'mock:error'},{
+   loadClientId:async()=> 'mock-client-id',configError:'missing config',
+   loginRequiredError:'login first'
+  });
+  await assert.rejects(oauth.startLogin(()=>false),/一時保存できませんでした/,
+   'Do not navigate to OSM when the edited form could not be stored');
+  assert.equal(assignments.length,0,'Failed snapshot cannot navigate');
+  assert.equal(data.has('mock:auth'),false,'Failed redirect clears staged PKCE credentials');
+  await assert.rejects(oauth.startLogin(()=>{throw Error('draft serialization error');}),
+   /編集内容はこの画面に残っています/,
+   'An exception while serializing edited rows must be visible, not swallowed');
+  assert.equal(assignments.length,0,'Throwing draft capture cannot navigate');
+  const edited={...savedEditor,rows:[
+   {key:'name',value:'サンプル店舗の編集後'},
+   {key:'level',value:'0;1'},
+   {key:'',value:'未完了の入力行'}
+  ]};
+  await oauth.startLogin(({state})=>
+   saveOsmLoginResume({environment:'production',state,game,editor:edited}));
+  assert.equal(assignments.length,1,'Successfully captured changed tags start OAuth once');
+  const oauthState=new URL(assignments[0]).searchParams.get('state');
+  const returned=consumeOsmLoginResume('?code=test&state='+oauthState);
+  assert.equal(returned.editor.rows[0].value,'サンプル店舗の編集後');
+  assert.equal(returned.editor.rows[2].value,'未完了の入力行');
+  assert.deepEqual(returned.game,game,'OAuth review roundtrip retains the flight pose');
+ }finally{
+  if(priorLocation)Object.defineProperty(globalThis,'location',priorLocation);
+  else delete globalThis.location;
+ }
+ console.log('OSM OAuth protected edited-tag review redirect: PASS');
  console.log('OSM OAuth isolated building preview without map download: PASS');
  console.log('OSM OAuth sessionStorage state and one-time recovery: PASS');
 }finally{

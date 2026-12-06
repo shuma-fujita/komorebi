@@ -1867,20 +1867,29 @@ const SAVED_WORLD_KEY='komorebi3d-last-world-dev';
 // tag rows or the camera as a normal game save.
 function captureOsmLoginRedirect({environment,state,editor}){
  const snapshot=core.getState();
- // Snapshot only the selected building's source geometry and its tenants.
- // This lets OAuth return to an editable 3D preview before any map tile loads.
- const preview=captureOsmEditorPreviewSource(editorPreviewContext);
- const ownerKey=editor?.ownerKey;
- const savedEditor=preview&&isOsmEditorPreviewSource(preview,ownerKey)?
-  {...editor,preview}:editor;
- saveOsmLoginResume({environment,state,editor:savedEditor,game:{
+ const game={
   world:activeWorld,x:snapshot.x,z:snapshot.z,angle:snapshot.angle,
   altitude:flightAltitude,cameraYaw:cameraRig.state.yaw,cameraPitch:cameraRig.state.pitch,
   zoom:engineInputAdapter?.zoomFactor??1,
   editorPreviewView:{...editorPreviewView},
   renderMode:modeBeforeOsmEditor??renderMode,
   screens:screenConfigs
- }});
+ };
+ // Store the small core snapshot first. A failure to build an optional
+ // isolated 3D preview must not discard position and unsaved tag rows.
+ const selected=editorPreviewContext?.building;
+ const ownerKey=selected?selected.osmType+':'+selected.osmId:editor?.ownerKey;
+ const savedEditor={...editor,ownerKey};
+ if(!saveOsmLoginResume({environment,state,editor:savedEditor,game}))return false;
+ try{
+  const preview=captureOsmEditorPreviewSource(editorPreviewContext);
+  if(preview&&isOsmEditorPreviewSource(preview,ownerKey)&&
+   !saveOsmLoginResume({environment,state,editor:{...savedEditor,preview},game}))
+   console.warn('OSMログイン: ビル単独プレビューを保存できなかったため通常の再構築に切り替えます');
+ }catch(error){
+  console.warn('OSMログイン: ビル単独プレビューの補完に失敗',error);
+ }
+ return true;
 }
 function tryRestoreOsmEditor(source){
  const data=oauthReturnState;

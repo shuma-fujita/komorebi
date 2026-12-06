@@ -36,9 +36,16 @@ export function createOsmOAuth(environment,{loadClientId,configError,loginRequir
   const url=new URL(environment.origin+'/oauth2/authorize');
   for(const [key,value] of Object.entries({response_type:'code',client_id:id,redirect_uri:redirectUri(),scope:'write_api',state,code_challenge:challenge,code_challenge_method:'S256'}))
    url.searchParams.set(key,value);
-  // Capture the editor/game state only once authorization is ready to begin.
-  // Recovery is best-effort and must never interfere with PKCE or token handling.
-  try{onRedirect?.({state});}catch(error){console.warn('OSMログイン一時退避失敗',error);}
+  // Never leave this tab when an unfinished edit could not be preserved.
+  // Otherwise OAuth succeeds, but position, form and preview are all lost.
+  try{
+   if(onRedirect?.({state})===false)
+    throw Error('ログイン前の編集状態を一時保存できませんでした。');
+  }catch(error){
+   scopedStorageRemove(AUTH_KEY);
+   throw Error('OSM認証を開始しませんでした。編集内容はこの画面に残っています。'+
+    String(error.message||error));
+  }
   location.assign(url.href);
  }
  async function finishLogin(){

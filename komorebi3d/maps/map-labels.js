@@ -640,9 +640,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    osmPageLink.textContent=activeSource==='test'
     ?'テストOSMのページを見る ↗':'本番OSMのページを見る ↗';
   };
-  const captureRows=()=>[...rows.children].map(row=>({
-   key:row.children[0]?.value??'',value:row.children[1]?.value??''
-  }));
+  const captureRows=()=>[...rows.children]
+   .filter(row=>row.classList.contains('komo-tag-row')).map(row=>({
+    key:String(row.children[0]?.value??''),
+    value:String(row.children[1]?.value??'')
+   }));
   // The callback fires only after OAuth has created its PKCE state and is
   // about to leave this tab. It never stores credentials or writes OSM.
   function redirectSnapshot(environment){
@@ -663,7 +665,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const captureDraft=()=>{
    const values={};
    for(const row of rows.children){
-    const key=row.children[0]?.value.trim();
+    if(!row.classList.contains('komo-tag-row'))continue;
+    const key=row.children[0]?.value?.trim();
     if(key)values[key]=row.children[1]?.value??'';
    }
    return values;
