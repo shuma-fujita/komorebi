@@ -3,5 +3,6 @@
 const IGNORED_WIKIDATA_LOGO_IDS=new Set([
  'Q11243682', // Promise: P154 shows SMBC Consumer Finance instead of the storefront brand.
  'Q2882956', // Mizuho Bank: use no Wikidata image-logo facade.
+ 'Q776272', // Yoshinoya: exclude the Wikidata image-logo facade.
 ]);
 export const isIgnoredWikidataLogo=id=>IGNORED_WIKIDATA_LOGO_IDS.has(id);
