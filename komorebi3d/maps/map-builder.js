@@ -13,13 +13,15 @@ import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=storey-h
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
+import {paintTerrain,terrainKind} from './terrain-surfaces.js?v=simple-terrain-step2-20261206';
 import {paintParkingArea} from '../objects/parking/common.js?v=parking-orange-u-inward-v3-20261122';
 // Step 4-B: keep the Step 3 initial ordering, then reprioritize only unfinished
 // features when the helicopter moves >= 50m. Sorting yields every 512 operations
 // so the browser can enforce the existing per-frame time budget.
 function createFeatureWorkQueue(elements,xy,priorityX,priorityZ){
  const entries=elements.map((element,index)=>{
-  const points=element.geometry?.length?element.geometry:(Number.isFinite(element.lat)&&Number.isFinite(element.lon)?[element]:[]);
+  const points=element.geometry?.length?element.geometry:(Number.isFinite(element.lat)&&Number.isFinite(element.lon)?[element]:
+   terrainKind(element.tags)&&Array.isArray(element.polygons)?element.polygons.flatMap(p=>p.outer||[]):[]);
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
   for(const point of points){
    const [x,z]=xy(point);
@@ -229,7 +231,7 @@ function strip(m,points,width,t,y=.045){
  }
 }
 function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1],[x1,-.22,z0],t);}
- let buildings=palette.map(builder),roads=builder(),walks=builder(),rails=builder(),parkings=builder();
+ let buildings=palette.map(builder),roads=builder(),walks=builder(),rails=builder(),parkings=builder(),terrain=builder();
  let buildingSlices=[]; // Per-building spans inside existing grouped batch meshes.
  let genericLogoCandidates=[]; // Defer only unknown-QID signage; normal walls remain.
  let texturedFaces=[]; // UV-mapped facade surfaces live outside the fixed Engine mesh contract.
@@ -251,7 +253,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
  // This remains identical in Step 4-A and stays valid after reprioritization.
  const processedIndices=[],completedBatchByIndex=new Array(featureQueue.total);
  function flushBatch(end){
-  const meshes=[...buildings,roads,walks,rails,parkings].filter(m=>m.positions.length>0);
+  const meshes=[...buildings,roads,walks,rails,parkings,terrain].filter(m=>m.positions.length>0);
   const batch={meshes,start:batchStart,end,labels:[...labels.slice(lastLabelIndex),...poiLabels.slice(lastPoiIndex)],mapFeatures:mapFeatures.slice(lastFeatureIndex),
    buildingSlices:buildingSlices.map(slice=>({osmKey:slice.osmKey,meshIndex:meshes.indexOf(slice.mesh),start:slice.start,end:slice.end})),
    genericLogoCandidates,texturedFaces};
@@ -260,7 +262,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
    for(let i=batchStart;i<=end;i++)completedBatchByIndex[processedIndices[i]]=batch;
   }
   lastLabelIndex=labels.length;lastFeatureIndex=mapFeatures.length;lastPoiIndex=poiLabels.length;
-  buildings=palette.map(builder);roads=builder();walks=builder();rails=builder();parkings=builder();
+  buildings=palette.map(builder);roads=builder();walks=builder();rails=builder();parkings=builder();terrain=builder();
   buildingSlices=[];genericLogoCandidates=[];texturedFaces=[];
   batchStart=end+1;
   return batch;
@@ -315,6 +317,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,-.22,z0],[x0,-.22,z1],[x1,-.22,z1
   const {element:e,index}=featureQueue.takeNext();
   function processElement(){
   const tags=e.tags||{},p=(e.geometry||[]).map(xy);
+  if(!remoteLogoOnly&&!wallShellReadyLogos)paintTerrain(terrain,e,xy,HALF,tri);
   const parking=parkingAreaFromOsm(e,p,HALF);
   if(parking)paintParkingArea(parkings,parking.points,top,quad);
   // Point-of-interest nodes have coordinates, not a way geometry.

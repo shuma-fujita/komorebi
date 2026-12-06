@@ -26,6 +26,7 @@ jobs:
           find komorebi3d -type f \( -name '*.js' -o -name '*.mjs' \) ! -path '*/tests/*' -print0 | xargs -0 -r -n 1 node --check
           node tests/matsudo-camera-depth.mjs
           node tests/parking-areas.mjs
+          node tests/terrain-surfaces.mjs
           node tests/brand-png-assets.mjs
           node tests/facade-rendering.mjs
           node tests/logo-color-reverse.mjs
