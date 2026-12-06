@@ -28,7 +28,6 @@ const TEXTURE_URLS=Object.freeze({
  nitori:null,
  yamadaDenki:null,
  komeda:null,
- mizuhoBank:null,
  acom:null,
  matsumotoKiyoshi:new URL('../assets/textures/brands/matsumoto-kiyoshi.png?v=matsumoto-kiyoshi-v1-20261127',import.meta.url).href,
  manekineko:new URL('../assets/textures/brands/manekineko.png?v=manekineko-v1-20261126',import.meta.url).href,
