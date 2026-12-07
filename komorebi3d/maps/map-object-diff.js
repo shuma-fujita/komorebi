@@ -108,3 +108,94 @@ export function matchBuildingGroup(other,slices,data){
  }
  return {geometry,ranges};
 }
+
+// Low-priority regroup: reuse an existing complete anchor across target batch boundaries.
+export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,maxPositions=6000,maxMeshes=4}){
+ const names=['positions','normals','colors'];
+ const index=function*(world){
+  const groups=new Map();
+  for(const [key,span] of world.buildingSlices){
+   let keys=groups.get(span.meshIndex);if(!keys)groups.set(span.meshIndex,keys=[]);
+   keys.push(key);yield;
+  }
+  return groups;
+ };
+ const anchors=yield* index(anchor),targets=yield* index(target);
+ const anchorRefs=new WeakSet();
+ for(const g of anchor.meshes){if(g)anchorRefs.add(g);yield;}
+ for(const g of anchor.liveMeshes.values()){if(g)anchorRefs.add(g);yield;}
+ let serial=0;
+ function complete(world,index,keys){
+  const g=world.meshes[index];
+  if(!g||!keys?.length||keys.length>128||g.positions.length>maxPositions)return null;
+  const spans=[];
+  for(const key of keys){
+   const s=world.buildingSlices.get(key);
+   if(!s||s.meshIndex!==index||world.genericPending?.has(key))return null;
+   spans.push({key,start:s.start,end:s.end});
+  }
+  spans.sort((a,b)=>a.start-b.start);
+  let end=0;
+  for(const s of spans){if(s.start!==end||s.end<=s.start||s.end%9!==0)return null;end=s.end;}
+  return end===g.positions.length?{g,spans}:null;
+ }
+ for(const [ai,keys] of anchors){
+  const a=complete(anchor,ai,keys);
+  if(!a){yield;continue;}
+  const indices=new Set();
+  for(const k of keys){const s=target.buildingSlices.get(k);if(s)indices.add(s.meshIndex);}
+  if(indices.size<2||indices.size>maxMeshes||keys.some(k=>!target.buildingSlices.has(k))){yield;continue;}
+  const groups=[];let total=0,blocked=false;
+  for(const i of indices){
+   const t=complete(target,i,targets.get(i));
+   if(!t||anchorRefs.has(t.g)||isCached(t.g)){blocked=true;break;}
+   total+=t.g.positions.length;groups.push({i,...t});
+  }
+  if(blocked||total>maxPositions){yield {blocked};continue;}
+  const byKey=new Map();
+  for(const t of groups)for(const s of t.spans)byKey.set(s.key,{...s,g:t.g});
+  let same=true;
+  for(const s of a.spans){
+   const t=byKey.get(s.key);
+   if(!t||s.end-s.start!==t.end-t.start){same=false;break;}
+   for(const name of names){
+    for(let j=0;j<s.end-s.start;j++)if(!Object.is(a.g[name][s.start+j],t.g[name][t.start+j])){same=false;break;}
+    if(!same)break;
+   }
+   if(!same)break;
+  }
+  if(!same){yield;continue;}
+  const common=new Set(keys),remainder=[...byKey.values()].filter(s=>!common.has(s.key));
+  const data={positions:[],normals:[],colors:[]},offsets=[];
+  for(const s of remainder){
+   const start=data.positions.length;
+   for(const name of names)for(let j=s.start;j<s.end;j++)data[name].push(s.g[name][j]);
+   offsets.push({key:s.key,start,end:data.positions.length});
+  }
+  const residual=data.positions.length?createGeometry({id:groups[0].g.id+':idle:'+ ++serial,...data}):null;
+  // No yield between validation, allocation and commit: editor/render cannot interleave.
+  const first=groups[0].i,second=groups[1].i;
+  for(const t of groups){target.meshes[t.i]=null;targets.delete(t.i);}
+  target.meshes[first]=a.g;targets.set(first,[...keys]);
+  for(const s of a.spans)Object.assign(target.buildingSlices.get(s.key),{meshIndex:first,start:s.start,end:s.end});
+  if(residual){
+   target.meshes[second]=residual;targets.set(second,offsets.map(s=>s.key));
+   for(const s of offsets)Object.assign(target.buildingSlices.get(s.key),{meshIndex:second,start:s.start,end:s.end});
+  }
+  // Drop temporary refs before yielding; the generator never keeps replaced geometry across frames.
+  groups.length=0;byKey.clear();remainder.length=0;
+  for(const name of names)data[name]=[];
+  yield {vertices:a.g.vertexCount,meshes:indices.size-(residual?2:1)};
+ }
+}
+
+// Read-only guard for the pinned renderer cache layouts. Unknown backends fail closed.
+export function rendererRetainsGeometry(renderers,geometry){
+ for(const r of renderers){
+  if(!r)continue;
+  if(r.buffers instanceof Map){if(r.buffers.has(geometry))return true;}
+  else if(r.geometries instanceof Map){if(r.geometries.has(geometry))return true;}
+  else return true; // unknown backend: fail closed
+ }
+ return false;
+}

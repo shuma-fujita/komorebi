@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -77,3 +77,27 @@ assert.equal(findReusablePlainBuildingSpan(groupWorld,'way/1',{...input,shape:'c
 groupWorld.buildingSlices.delete('way/2');
 assert.equal(matchBuildingGroup(groupWorld,groupSlices,reversed),null);
 console.log('grouped building sharing PASS');
+
+const makeIdleGeometry=(id,positions)=>Object.freeze({id,vertexCount:positions.length/3,positions:Object.freeze(positions),normals:Object.freeze(positions.map(()=>0)),colors:Object.freeze(positions.map(()=>1))});
+const ix=Array(9).fill(1),iy=Array(9).fill(2),iz=Array(9).fill(3);
+const ia=makeIdleGeometry('a',[...ix,...iy]),ib=makeIdleGeometry('b',[...ix,...iz]),ic=makeIdleGeometry('c',iy);
+const idleWorld=(meshes,rows)=>({meshes,buildingSlices:new Map(rows.map(([k,i,s,e])=>[k,{meshIndex:i,start:s,end:e}])),liveMeshes:new Map(),genericPending:new Map()});
+const idleAnchor=idleWorld([ia],[['x',0,0,9],['y',0,9,18]]);
+const idleTarget=()=>idleWorld([ib,ic],[['x',0,0,9],['z',0,9,18],['y',1,0,9]]);
+const it=idleTarget();
+const opts={createGeometry:({id,positions})=>makeIdleGeometry(id,positions),isCached:()=>false};
+const idleResults=[...regroupIdleBuildings(idleAnchor,it,opts)].filter(Boolean);
+assert.equal(it.meshes[0],ia);
+assert.deepEqual(it.meshes[1].positions,iz);
+assert.equal(it.buildingSlices.get('y').start,9);
+assert.equal(it.buildingSlices.get('z').start,0);
+assert.equal(idleResults[0].vertices,6);
+assert.equal(idleResults[0].meshes,0);
+const cachedTarget=idleTarget();
+[...regroupIdleBuildings(idleAnchor,cachedTarget,{...opts,isCached:g=>g===ib})];
+assert.equal(cachedTarget.meshes[0],ib);
+assert.equal(rendererRetainsGeometry([{buffers:new Map([[ib,{}]])}],ib),true);
+assert.equal(rendererRetainsGeometry([{geometries:new Map([[ib,{}]])}],ib),true);
+assert.equal(rendererRetainsGeometry([{}],ib),true);
+assert.equal(rendererRetainsGeometry([{buffers:new Map()}],ib),false);
+console.log('idle cross-batch regroup PASS');

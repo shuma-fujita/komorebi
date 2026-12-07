@@ -779,7 +779,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
-import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup} from "./maps/map-object-diff.js?v=building-share-2d";
+import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry} from "./maps/map-object-diff.js?v=building-share-2e";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=osm-base-changes-20261206";
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
@@ -2299,10 +2299,11 @@ const mapSessions=new Map();
 // Step 2-A: opt-in, only exact whole-building immutable CPU geometry.
 // No extra geometry cache, no regrouping, no wait for the other map.
 const buildingShareMode=new URLSearchParams(location.search).get('mapshare');
-const buildingShareEnabled=['1','2','3','4'].includes(buildingShareMode);
-const buildingReuseEnabled=['2','3','4'].includes(buildingShareMode);
-const releaseBuildArrays=['3','4'].includes(buildingShareMode);
-const groupedBuildingShare=buildingShareMode==='4';
+const buildingShareEnabled=['1','2','3','4','5'].includes(buildingShareMode);
+const buildingReuseEnabled=['2','3','4','5'].includes(buildingShareMode);
+const releaseBuildArrays=['3','4','5'].includes(buildingShareMode);
+const groupedBuildingShare=buildingShareMode==='4'||buildingShareMode==='5';
+const idleBuildingShare=buildingShareMode==='5';
 function shareBuildingGeometry(world,key,data){
  if(!buildingShareEnabled||activeWorld!=='matsudo')return null;
  const other=world===matsudoMaps.old?matsudoMaps.new:world===matsudoMaps.new?matsudoMaps.old:null;
@@ -2332,6 +2333,40 @@ function logBuildingShare(){
  addMapDebug('MapShare: 生成時共有 '+(a.hits+b.hits)+'回 / 頂点 '+(a.vertices+b.vertices)+'（累積・現存量ではない）');
  if(buildingReuseEnabled)addMapDebug('MapShare: 建物生成省略 '+(a.skipped+b.skipped)+'回 / 頂点 '+(a.skippedVertices+b.skippedVertices)+'（壁・屋根の生成省略、集約コピーあり）');
  if(groupedBuildingShare)addMapDebug('MapShare: 集約建物共有 '+(a.groupHits+b.groupHits)+'メッシュ / 建物 '+(a.groupBuildings+b.groupBuildings)+'回 / 頂点 '+(a.groupVertices+b.groupVertices)+'（累積）');
+}
+
+// Step 2-E: only real browser idle time, after both maps finish.
+// No timeout forcing work, no changes to the generation/frame budget.
+let idleShareRun=null;
+function startIdleBuildingShare(){
+ if(!idleBuildingShare||activeWorld!=='matsudo')return;
+ const old=matsudoMaps.old,newer=matsudoMaps.new;
+ if(!old?.ready||!newer?.ready||idleShareRun?.old===old&&idleShareRun?.newer===newer)return;
+ if(typeof window.requestIdleCallback!=='function'){addMapDebug('MapShare: 余裕時再集約 未対応ブラウザ（実行なし）');return;}
+ const run={old,newer};idleShareRun=run;
+ const current=()=>idleShareRun===run&&activeWorld==='matsudo'&&matsudoMaps.old===old&&matsudoMaps.new===newer;
+ const options={createGeometry:createMeshGeometry,isCached:g=>rendererRetainsGeometry([rendererA,rendererB],g)};
+ let work=regroupIdleBuildings(old,newer,options),phase=0,vertices=0,meshes=0,blocked=0,peak=0;
+ function step(deadline){
+  if(!current())return;
+  if(!document.hidden&&!warpInProgress&&!activeOsmEditors&&!mapSessions.size&&deadline.timeRemaining()>=3){
+   const start=performance.now();
+   while(deadline.timeRemaining()>=3&&performance.now()-start<2){
+    const r=work.next();
+    if(r.done){
+     if(phase===0){phase=1;work=regroupIdleBuildings(newer,old,options);continue;}
+     peak=Math.max(peak,performance.now()-start);
+     addMapDebug('MapShare: 余裕時再集約 完了 / 共有頂点 '+vertices+' / メッシュ削減 '+meshes+' / 保留候補 '+blocked+' / 最大片 '+peak.toFixed(1)+'ms');
+     logBuildingShare();return;
+    }
+    if(r.value?.vertices){vertices+=r.value.vertices;meshes+=r.value.meshes;}
+    if(r.value?.blocked)blocked++;
+   }
+   peak=Math.max(peak,performance.now()-start);
+  }
+  window.requestIdleCallback(step);
+ }
+ window.requestIdleCallback(step);
 }
 
 // MapDiff Step 1: opt-in diagnostic after both existing builds finish.
@@ -2490,6 +2525,7 @@ window.addEventListener('komorebi:local-storage-deleted',event=>{
 });
 // Matsudo owns the map request lifecycle. World switching only disposes the old session.
 function cancelMatsudoMapRequest(){
+ idleShareRun=null;
  mapDiffRun=null;
  cancelStartupProfile();
  mapFrameProbe=null;
@@ -2985,7 +3021,7 @@ async function loadMatsudoMapInBackground(source){
   onLog('失敗: '+String(error.name||'Error')+' / '+String(error.message||error));
   publishRuntimeStatus('map-source-status','🗺️ 地図準備失敗：'+String(error.message||error));
  }finally{
-  if(mapSessions.get(source)===session){mapSessions.delete(source);if(!mapSessions.size){finishStartupProfile();maybeRunMapDiff();logBuildingShare();}}
+  if(mapSessions.get(source)===session){mapSessions.delete(source);if(!mapSessions.size){finishStartupProfile();maybeRunMapDiff();logBuildingShare();startIdleBuildingShare();}}
  }
 }
 function applyMatsudoScreenLabels(screen){
