@@ -54,11 +54,11 @@ function localContext(map,raw,origin){
  }
  return {tile:map.tile,elements};
 }
-function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,sharedContext=null){
+function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,sharedContext=null,swapPreparation=null){
  const id=keyOf(building);
  const context=sharedContext??measureStartup('logo:swap-context',id,()=>localContext(map,building,origin));
  const result=measureStartup(remoteLogoOnly?'logo:swap-overlay-build':wallShellReadyLogos?'logo:swap-shell-build':'logo:swap-edit-build',id,()=>buildMap(context,{
-  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos}));
+  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos,swapPreparation}));
  return measureStartup('logo:swap-extract',id,()=>{
  const texturedFaces=result.texturedFaces.filter(face=>face.ownerKey===id);
  const feature=result.mapFeatures.find(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id)||null;
@@ -185,8 +185,9 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  // Reuse only within this synchronous swap. A later swap or OSM edit
  // always collects fresh surroundings; no persistent map cache is retained.
  const context=measureStartup('logo:swap-context',id,()=>localContext(world.sourceMap,building,origin));
+ const swapPreparation=new Map();
  const overlay=(candidate,coveredDomains)=>rebuildOne(
-  world.sourceMap,building,origin,null,candidate,coveredDomains,null,context);
+  world.sourceMap,building,origin,null,candidate,coveredDomains,null,context,swapPreparation);
  const keyDomain=candidate=>candidate.slice('registry:'.length,candidate.lastIndexOf(':'));
  const valid=(part,candidate)=>part.texturedFaces.some(face=>
   face.remoteLogoId===candidate&&face.positions.length);
@@ -224,7 +225,7 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  // Stage the wall-shell replacement BEFORE modifying the live scene.
  // The same paintLogoBuilding() / imageWallExclusions() path is used for
  // PNG, Wiki and Registry, including ground-floor glass backing.
- const shell=rebuildOne(world.sourceMap,building,origin,null,null,null,accepted,context);
+ const shell=rebuildOne(world.sourceMap,building,origin,null,null,null,accepted,context,swapPreparation);
  const shellGeometry=shell.data?.positions.length?measureStartup('logo:swap-shell-geometry',id,()=>createMeshGeometry({
   id:'matsudo:facade-wall:'+id+':'+ ++revision,...shell.data
  })):null;

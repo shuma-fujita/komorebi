@@ -148,12 +148,18 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
  const LAT=center.latitude,LON=center.longitude,HALF=halfSize;
  const xy=p=>[(p.lon-LON)*111320*Math.cos(LAT*Math.PI/180),-(p.lat-LAT)*111320];
+ // Caller-owned cache is confined to one synchronous remote-logo swap.
+ const reuse=(key,work)=>{
+  if(!swapPreparation)return work();
+  if(!swapPreparation.has(key))swapPreparation.set(key,measureStartup('logo:swap-prepare-'+key,'',work));
+  return swapPreparation.get(key);
+ };
 const color=c=>[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255];
 const palette=[0xc9bba8,0x9baeb8,0xb7b0a8,0xdbbfaa,0xabae9e,0xc4a99d];
 function builder(){return {positions:[],normals:[],colors:[]};}
@@ -275,20 +281,21 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   batchStart=end+1;
   return batch;
  }
- const [foodBuildings,logoBuildings]=withStoreFootprintReuse(xy,()=>[
+ const [foodBuildings,logoBuildings]=reuse('stores',()=>withStoreFootprintReuse(xy,()=>[
   measurePreparation('飲食店紐付け',()=>matchFoodBuildings(map.elements,xy,HALF)),
   measurePreparation('ロゴ紐付け',()=>matchLogoBuildings(map.elements,xy,HALF))
- ]);
+ ]));
  if(splitPreparation)yield {type:'preparation',phase:'stores'};
- const loveHotelBuildings=measurePreparation('ラブホテル紐付け',()=>matchLoveHotelBuildings(map.elements,xy,HALF));
+ const loveHotelBuildings=reuse('hotel',()=>measurePreparation('ラブホテル紐付け',()=>matchLoveHotelBuildings(map.elements,xy,HALF)));
  if(splitPreparation)yield {type:'preparation',phase:'hotel'};
- const inferredTenantLevels=measurePreparation('階数推定',()=>inferBuildingLevelsFromTenants(map.elements,xy,HALF));
+ const inferredTenantLevels=reuse('levels',()=>measurePreparation('階数推定',()=>inferBuildingLevelsFromTenants(map.elements,xy,HALF)));
  if(splitPreparation)yield {type:'preparation',phase:'levels'};
  // All buildings participate in common obstruction checks, regardless of brand.
  // Preproject them once rather than repeatedly scanning OSM geometry per wall.
- const buildingCells=new Map(),CELL=50;
+ const CELL=50;
  const cellKey=(x,z)=>x+','+z;
- measurePreparation('建物位置整理',()=>{
+ const buildingCells=reuse('buildings',()=>measurePreparation('建物位置整理',()=>{
+ const buildingCells=new Map();
  for(const way of map.elements){
    if(!way.tags?.building||way.tags.building==='no'||!Array.isArray(way.geometry)||
     way.geometry.length<4)continue;
@@ -305,16 +312,18 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
      buildingCells.get(key).push(other);
     }
   }
- });
+ return buildingCells;
+ }));
  if(splitPreparation)yield {type:'preparation',phase:'buildings'};
+ const roadSegments=reuse('roads',()=>measurePreparation('道路情報整理',()=>{
  const roadSegments=[];
- measurePreparation('道路情報整理',()=>{
  for(const way of map.elements){
    if(!way.tags?.highway||['construction','proposed'].includes(way.tags.highway))continue;
    const pts=(way.geometry||[]).map(xy),style=roadStyle(way.tags.highway);
    for(let i=1;i<pts.length;i++)roadSegments.push([pts[i-1],pts[i],style]);
   }
- });
+ return roadSegments;
+ }));
  if(splitPreparation)yield {type:'preparation',phase:'roads'};
  // Preserve distinct OSM identities even when names and positions match.
  // First valid occurrence in source order wins, independent of flight priority.
