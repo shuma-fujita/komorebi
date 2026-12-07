@@ -779,7 +779,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
-import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback} from "./maps/map-object-diff.js?v=building-share-2h";
+import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback} from "./maps/map-object-diff.js?v=building-share-2h-log";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=osm-base-changes-20261206";
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
@@ -2352,10 +2352,15 @@ function startIdleBuildingShare(){
   const b=editorPreviewContext?.building;
   return activeOsmEditors===1&&b?.osmType&&b.osmId!=null?b.osmType+'/'+b.osmId:null;
  };
+ let protectedCandidates=0;
  const options={createGeometry:createMeshGeometry,isCached:g=>rendererRetainsGeometry([rendererA,rendererB],g),
-  isProtected:key=>interactiveIdleShare&&key===protectedKey()};
+  isProtected:key=>interactiveIdleShare&&key===protectedKey(),onProtected:()=>protectedCandidates++};
  let work=regroupIdleBuildings(old,newer,options),phase=0,vertices=0,meshes=0,blocked=0,peak=0,steps=0,slices=0,skipped=0,lastReport=performance.now();
  const reasons=new Map();let observed=null,consecutiveSkips=0;
+ const activity={input:0,moving:0,editor:0,stationary:0};
+ const readPose=()=>{const state=core.getState();return {x:state.x,z:state.z,y:flightAltitude};};
+ let lastPose=readPose();
+ const activityLog=()=> ' / 状態別実行 操縦タッチ '+activity.input+' / 機体移動 '+activity.moving+' / 建物編集 '+activity.editor+' / 無操作・移動なし '+activity.stationary+' / 編集保護候補 '+protectedCandidates;
  const pauseReason=()=>document.hidden?'hidden':warpInProgress?'warp':activeOsmEditors&&(!interactiveIdleShare||!protectedKey())?'editor':!interactiveIdleShare&&activeGamePointers.size?'input':mapSessions.size?'generation':null;
  const eligible=()=>!pauseReason();
  const diagnostic=()=>[...reasons].map(([k,v])=>k+':'+v).join(',')+(observed?' / frame min/median/max '+[observed.low,observed.median,observed.high].map(v=>v.toFixed(1)).join('/')+'ms'+(observed.lag===undefined?'':' / timer '+observed.lag.toFixed(1)+'ms'):'');
@@ -2365,17 +2370,28 @@ function startIdleBuildingShare(){
  function step(deadline,reason,measurement){
   if(!current())return;
   if(measurement)observed=measurement;
+  const pose=readPose();
+  const moving=Math.hypot(pose.x-lastPose.x,pose.y-lastPose.y,pose.z-lastPose.z)>0.01;
+  lastPose=pose;
+  const touching=activeGamePointers.size>0||gameTouchIds.size>0,editing=activeOsmEditors>0;
   const reserve=nativeIdle?3:2;
   if(eligible()&&deadline&&deadline.timeRemaining()>=reserve){
    consecutiveSkips=0;
-   const start=performance.now();slices++;
+   const start=performance.now();slices++;let countedActivity=false;
    while(deadline.timeRemaining()>=reserve&&performance.now()-start<(nativeIdle?2:0.5)){
+    if(!countedActivity){
+     countedActivity=true;
+     if(touching)activity.input++;
+     if(moving)activity.moving++;
+     if(editing)activity.editor++;
+     if(!touching&&!moving&&!editing)activity.stationary++;
+    }
     steps++;
     const r=work.next();
     if(r.done){
      if(phase===0){phase=1;work=regroupIdleBuildings(newer,old,options);continue;}
      peak=Math.max(peak,performance.now()-start);
-     addMapDebug('MapShare: 余裕時再集約 完了 / 共有頂点 '+vertices+' / メッシュ削減 '+meshes+' / 保留候補 '+blocked+' / 最大片 '+peak.toFixed(1)+'ms / 処理片 '+slices+' / 見送り '+skipped+' / 理由 '+diagnostic());
+     addMapDebug('MapShare: 余裕時再集約 完了 / 共有頂点 '+vertices+' / メッシュ削減 '+meshes+' / 保留候補 '+blocked+' / 最大片 '+peak.toFixed(1)+'ms / 処理片 '+slices+' / 見送り '+skipped+' / 理由 '+diagnostic()+activityLog());
      logBuildingShare();return;
     }
     if(r.value?.vertices){vertices+=r.value.vertices;meshes+=r.value.meshes;}
@@ -2385,7 +2401,7 @@ function startIdleBuildingShare(){
   }else{skipped++;consecutiveSkips++;const k=pauseReason()||reason||'deadline';reasons.set(k,(reasons.get(k)||0)+1);}
   if(performance.now()-lastReport>=15000){
    lastReport=performance.now();
-   addMapDebug('MapShare: 余裕時再集約 進捗 / 処理ステップ '+steps+' / 共有頂点 '+vertices+' / 処理片 '+slices+' / 見送り '+skipped+' / 最大片 '+peak.toFixed(1)+'ms / 理由 '+diagnostic());
+   addMapDebug('MapShare: 余裕時再集約 進捗 / 処理ステップ '+steps+' / 共有頂点 '+vertices+' / 処理片 '+slices+' / 見送り '+skipped+' / 最大片 '+peak.toFixed(1)+'ms / 理由 '+diagnostic()+activityLog());
   }
   schedule();
  }
