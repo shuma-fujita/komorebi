@@ -2096,7 +2096,8 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
  const source=activeOsmEditors>0&&matsudoMaps.new?'new':screenConfigs[screen].map;
  const preview=activeOsmEditors>0&&editorBuildingPreview?(screen==='A'?editorBuildingPreview.before:editorBuildingPreview.after):null;
  const faces=preview?preview.texturedFaces:matsudoMaps[source]?.texturedFaces;
- const hasPending=Object.values(matsudoMaps).some(world=>world?.genericPending?.size);
+ const visibleWorlds=[...wantedMapSources()].map(key=>matsudoMaps[key]).filter(Boolean);
+ const hasPending=visibleWorlds.some(world=>world?.genericPending?.size);
  if(!faces?.length&&!hasPending&&!preview?.logoCandidates?.length&&!facadeTextureLayers[screen])return;
  if(!facadeTextureLayers[screen])
   facadeTextureLayers[screen]=createMapFacadeTextureLayer(renderer,{workQueue:facadeLogoWorkQueue});
@@ -2110,11 +2111,11 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
  // Each renderer prepares remote textures independently, even for the other
  // source's map. A hidden renderer must not block the visible one.
  measureStartup('logo:preload-scan:'+screen,source,()=>{
- for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size)
+ for(const world of visibleWorlds)if(world?.genericPending?.size)
   for(const ids of world.genericPending.values())for(const id of ids)
    facadeTextureLayers[screen].preloadGeneric(id);
  });
- for(const world of Object.values(matsudoMaps))if(world?.genericPending?.size){
+ for(const world of visibleWorlds)if(world?.genericPending?.size){
   let swappedThisFrame=false;
   const priority=world.genericLogoPriority;
   if(priority&&(!priority.order||priority.dirty||shouldReprioritize(priority.focusX,priority.focusZ,game.x,game.z))){
@@ -2250,7 +2251,7 @@ function createMapBuildProfiler(){
   }
  };
 }
-let mapLoadToken=0,mapLoadController=null;
+let mapLoadToken=0,mapLoadController=null,mapLoadingSource=null;
 let mapFrameProbe=null; // Step 5-F: existing game rAF frame cadence only.
 // Keep a readable recent tail, a persistent acquisition/result summary, and a bounded full copy log.
 const mapDebugLog=[];
@@ -2389,6 +2390,7 @@ function cancelMatsudoMapRequest(){
  mapFrameProbe=null;
  mapLoadController?.abort();
  mapLoadController=null;
+ mapLoadingSource=null;
  ++mapLoadToken;
 }
 function isCurrentMatsudoMapRequest(token,controller){
@@ -2416,8 +2418,41 @@ function setUenoOpeningView(map){
  cameraRig.targetY=flightAltitude+1.65;
  return true;
 }
+// Map sources are independent of renderer choice. Preserve a pending OAuth
+// target even if its viewport is temporarily hidden during restoration.
+function wantedMapSources(){
+ const sources=new Set(['A','B'].filter(isVisibleScreen).map(side=>screenConfigs[side].map));
+ const resume=oauthReturnState?.editor;
+ if(oauthReturnState?.game?.world===activeWorld&&['old','new'].includes(resume?.mapSource))
+  sources.add(resume.mapSource);
+ return sources;
+}
+function discardIncompleteMap(source){
+ if(!source||matsudoMaps[source]?.ready)return;
+ matsudoMaps[source]=null;
+ for(const screen of ['A','B'])if(screenConfigs[screen].map===source){
+  // Do not destroy an OAuth bootstrap/editor controller.
+  if(!activeOsmEditors&&oauthReturnState?.editor?.screen!==screen){
+   matsudoLabels[screen]?.dispose();matsudoLabels[screen]=null;
+  }
+ }
+ refreshMapFilenameIndicators();
+}
+function syncWantedMapSources(){
+ if(activeWorld==='forest'||warpInProgress||activeOsmEditors)return;
+ const wanted=wantedMapSources();
+ if(mapLoadController){
+  if(!mapLoadingSource||wanted.has(mapLoadingSource))return;
+  const abandoned=mapLoadingSource;
+  cancelMatsudoMapRequest();
+  discardIncompleteMap(abandoned);
+  addMapDebug('地図生成: 中断 / '+abandoned);
+ }
+ if([...wanted].some(source=>!matsudoMaps[source]?.ready))
+  void loadMatsudoMapInBackground();
+}
 async function loadMatsudoMapInBackground(){
- cancelMatsudoMapRequest();
+ if(mapLoadController||activeWorld==='forest')return;
  const controller=new AbortController();mapLoadController=controller;
  const token=++mapLoadToken;
  const detailedProfile=new URLSearchParams(location.search).get('profile')==='detail';
@@ -2437,8 +2472,13 @@ async function loadMatsudoMapInBackground(){
  void prepareFacadeImageMetadata().catch(error=>console.warn('Facade metadata preparation failed:',error));
  void loadLogoRegistryCatalog();
  try{
-  let freeOpeningApplied=false;
-  for(const source of ['new','old']){
+  let freeOpeningApplied=Boolean(freeOpeningView);
+  const attempted=new Set();
+  while(true){
+   const source=[...wantedMapSources()].find(key=>!attempted.has(key)&&!matsudoMaps[key]?.ready);
+   if(!source)break;
+   attempted.add(source);
+   mapLoadingSource=source;
    if(!isCurrentMatsudoMapRequest(token,controller))return;
    const name=activeWorld==='free'?'フリー（上野）タイル '+FREE_TILE_ID:source==='old'?'旧2kmタイル '+TEST_TILE_ID:'Geofabrik新2kmタイル '+TEST_TILE_ID;
    try{
@@ -2799,6 +2839,7 @@ async function loadMatsudoMapInBackground(){
    }catch(error){
     if(mapFrameProbe?.token===token)mapFrameProbe=null;
     if(!isCurrentMatsudoMapRequest(token,controller))return;
+    discardIncompleteMap(source);
     onLog('失敗 / '+name+': '+String(error.name||'Error')+' / '+String(error.message||error));
     publishRuntimeStatus('map-source-status','🗺️ '+name+' 読み込み失敗：'+String(error.message||error));
    }
@@ -2808,7 +2849,7 @@ async function loadMatsudoMapInBackground(){
   onLog('失敗: '+String(error.name||'Error')+' / '+String(error.message||error));
   publishRuntimeStatus('map-source-status','🗺️ 地図準備失敗：'+String(error.message||error));
  }finally{
-  if(mapLoadController===controller){mapLoadController=null;finishStartupProfile();}
+  if(mapLoadController===controller){mapLoadController=null;mapLoadingSource=null;finishStartupProfile();}
  }
 }
 function applyMatsudoScreenLabels(screen){
@@ -2941,7 +2982,8 @@ function setScreenConfig({screen,setting,value}={}){
  if(setting==='engine')void reconfigureScreenRenderer(screen);
  if(setting==='map'&&activeWorld!=='forest'){
    if(matsudoMaps[value])try{applyMatsudoScreenLabels(screen);}catch(error){addMapDebug('ラベル切替失敗: '+error.message);}
-   else{matsudoLabels[screen]?.dispose();matsudoLabels[screen]=null;void loadMatsudoMapInBackground();}
+   else{matsudoLabels[screen]?.dispose();matsudoLabels[screen]=null;}
+   syncWantedMapSources();
    if(miniMapVisible)paintDebugMap();
   }
  publishGameState();return true;
@@ -3011,6 +3053,7 @@ function setRenderMode(mode,{persist=true}={}){
  if(persist)try{localStorage.setItem('komorebi3d-render-mode-dev',mode)}catch(e){}
  if(gameView&&a&&!okA)ensureA();
  if(gameView&&b&&!okB)ensureB();
+ syncWantedMapSources();
  publishGameState();
 }
 let initialMode='B';
