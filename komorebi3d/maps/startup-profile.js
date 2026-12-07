@@ -43,13 +43,17 @@ export function startupFrame(emit,visible=true){
  s.last=t;s.bucket.clear();
  if(s.finishAt!==null&&t>=s.finishAt){
   current=null;
-  const lines=['起動計測: 最大フレーム間隔 '+fmt(s.maxGap)+'ms / 100ms超 '+s.over100+'回 / 地図終了後5秒まで',
+  emit(profileLines(s,'地図終了後5秒まで'));
+ }
+}
+export function startupCheckpoint(emit,label){if(current)emit(profileLines(current,label));}
+function profileLines(s,label){
+  const lines=['起動計測: 最大フレーム間隔 '+fmt(s.maxGap)+'ms / 100ms超 '+s.over100+'回 / '+label,
    '起動計測: 計測開始→最初のフレーム '+(s.firstDelay===null?'未観測':fmt(s.firstDelay)+'ms')];
   for(const [kind,v] of s.stats)lines.push('起動計測: '+kind+' / '+v.count+'回 / 合計 '+fmt(v.total)+'ms / 最大 '+fmt(v.max)+'ms / '+v.id+' / 開始 +'+fmt(v.at)+'ms');
   for(const g of [...(s.initial?[s.initial]:[]),...s.gaps]){
    lines.push((g===s.initial?'初回フレーム待ち分析: ':'停止分析: ')+'+'+fmt(g.start)+'〜'+fmt(g.end)+'ms / '+fmt(g.gap)+'ms / 未分類 '+fmt(g.unknown)+'ms');
    lines.push('停止内訳（排他的）: '+g.entries.map(([k,v])=>k+' '+fmt(v.ms)+'ms('+v.count+'回)').join(' / '));
   }
-  emit(lines);
- }
+  return lines;
 }

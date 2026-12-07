@@ -1,4 +1,4 @@
-import {measureStartup} from './startup-profile.js?v=startup-direct-20261207';
+import {measureStartup} from './startup-profile.js?v=registry-batch-20261207';
 // Application-owned UV facade renderer for the pinned Komorebi Engine.
 // Opaque solid wall bands and PNG logo inlays share one facade plane.
 // Keep the fixed Engine mesh contract unchanged.

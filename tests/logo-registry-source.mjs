@@ -1,5 +1,18 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import {createRegistryRefreshQueue} from '../komorebi3d/maps/registry-refresh-queue.js';
+{
+ const scheduled=[],calls=[];
+ const queue=createRegistryRefreshQueue({schedule:work=>scheduled.push(work),targets:()=>['new','old'],refresh:(target,domains)=>calls.push([target,[...domains]])});
+ for(let i=0;i<26;i++)queue.add('brand'+i);
+ assert.equal(scheduled.length,1,'same-turn arrivals schedule one refresh');
+ scheduled.shift()();assert.equal(calls.length,1);assert.equal(calls[0][1].length,26);
+ queue.add('late');scheduled.shift()();assert.equal(calls[1][0],'old');
+ assert.equal(scheduled.length,1,'late arrival schedules another pass');
+ while(scheduled.length)scheduled.shift()();
+ assert.deepEqual(calls.slice(2),[['new',['late']],['old',['late']]]);
+ console.log('Registry refresh coalescing and late arrival PASS');
+}
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
 import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js?v=startup-direct-20261207';

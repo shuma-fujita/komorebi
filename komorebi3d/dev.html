@@ -785,7 +785,8 @@ import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=jso
 import {recordConfirmedOsmTagChanges,applyOsmTagChanges} from "./maps/osm-pending-changes.js?v=osm-base-changes-20261206";
 import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=remove-hidakaya-20261206";
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=osm-base-changes-20261206";
-import {measureStartup,beginStartupSpan,endStartupSpan,startStartupProfile,cancelStartupProfile,finishStartupProfile,startupFrame} from "./maps/startup-profile.js?v=startup-direct-20261207";
+import {createRegistryRefreshQueue} from "./maps/registry-refresh-queue.js?v=registry-batch-20261207";
+import {measureStartup,beginStartupSpan,endStartupSpan,startStartupProfile,cancelStartupProfile,finishStartupProfile,startupFrame,startupCheckpoint} from "./maps/startup-profile.js?v=registry-batch-20261207";
 import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=startup-direct-20261207";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscribeLogoRegistryEntries} from "./maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205";
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
@@ -1226,12 +1227,15 @@ function applyReadyEditorPreviewLogos(preview){
  const ids=(preview.logoCandidates||[]).filter(id=>editorPreviewReadyLogoIds.has(id));
  if(ids.length)applyBuildingEditorPreviewLogos(preview,ids,createMeshGeometry);
 }
-function refreshEditorPreviewRegistryDomain(domain){
+function refreshEditorPreviewRegistryDomains(domains){
  if(activeOsmEditors===0||!editorPreviewContext||!editorBuildingPreview)return;
  // A Registry publication for an unrelated brand must not rebuild this preview.
  const previews=new Set([editorBuildingPreview.before,editorBuildingPreview.after]);
- const relevant=[...previews].some(preview=>preview?.sourceMap&&
-  createLateLogoCandidateIndex(preview.sourceMap,1000)?.candidates(preview.mapFeatures,domain).length);
+ const relevant=[...previews].some(preview=>{
+  if(!preview?.sourceMap)return false;
+  const index=createLateLogoCandidateIndex(preview.sourceMap,1000);
+  return [...domains].some(domain=>index?.candidates(preview.mapFeatures,domain).length);
+ });
  if(!relevant)return;
  const {building,shops}=editorPreviewContext;
  try{
@@ -2034,25 +2038,35 @@ function enqueueMapLogoCandidate(source,world,candidate,{registryOnly=false,doma
   if(!id.startsWith('registry:'))void loadWikidataLogo(id).catch(()=>{});
  }
 }
-// A new Registry metadata record is paired with buildings that already
-// exist; not-yet-published buildings are served from the SAME index when
-// their own batch arrives. There is no full-map-ready barrier or final flush.
-subscribeLogoRegistryEntries(domain=>{
- measureStartup("registry:arrival",domain,()=>{});
- setTimeout(()=>{
-  if(!getLogoRegistryCatalog()?.records.has(domain))return;
-  for(const [source,world] of Object.entries(matsudoMaps)){
-   if(!world?.sourceMap)continue;
-   try{
-    world.registryLogoIndex=measureStartup("registry:index:"+source,domain,()=>createLateLogoCandidateIndex(world.sourceMap,1000));
-    const candidates=measureStartup("registry:lookup:"+source,domain,()=>world.registryLogoIndex?.candidates(world.mapFeatures,domain)||[]);
-    measureStartup("registry:enqueue:"+source,domain,()=>{for(const candidate of candidates)
-     enqueueMapLogoCandidate(source,world,candidate,{registryOnly:true,domain});});
-   }catch(error){console.warn('Optional Registry candidate update failed:',domain,error)}
-  }
-  measureStartup("registry:editor",domain,()=>refreshEditorPreviewRegistryDomain(domain));
- },0);
-});
+// A catalog snapshot already includes every record published before this turn.
+ // Rebuild at most once per map/revision, and allow a paint between A/B work.
+ let registryRevision=0;
+ const registryRefreshQueue=createRegistryRefreshQueue({
+  schedule:work=>requestAnimationFrame(()=>setTimeout(work,0)),
+  targets:()=>[...Object.entries(matsudoMaps).filter(([,world])=>world?.sourceMap),['editor',null]],
+  refresh:([source,world],domains)=>{
+   const available=new Set([...domains].filter(domain=>getLogoRegistryCatalog()?.records.has(domain)));
+   if(!available.size)return;
+   if(source==='editor'){
+    measureStartup("registry:editor",[...available].join(','),()=>refreshEditorPreviewRegistryDomains(available));return;
+   }
+   if(matsudoMaps[source]!==world||warpInProgress||world.registryRevision===registryRevision)return;
+   const revision=registryRevision;
+   world.registryLogoIndex=measureStartup("registry:index:"+source,'revision '+revision,()=>createLateLogoCandidateIndex(world.sourceMap,1000));
+   // The rebuilt index covers ALL available brands, including records arriving
+   // while another map was being refreshed. The shared queue deduplicates IDs.
+   const candidates=measureStartup("registry:lookup:"+source,'revision '+revision,()=>world.registryLogoIndex?.candidates(world.mapFeatures)||[]);
+   measureStartup("registry:enqueue:"+source,'revision '+revision,()=>{for(const candidate of candidates)
+    enqueueMapLogoCandidate(source,world,candidate,{registryOnly:true});});
+   world.registryRevision=revision;
+  },
+  onError:(error,[source])=>console.warn('Optional Registry candidate update failed:',source,error)
+ });
+ subscribeLogoRegistryEntries(domain=>{
+  measureStartup("registry:arrival",domain,()=>{});
+  registryRevision++;
+  registryRefreshQueue.add(domain);
+ });
 
 // Use each renderer's existing P154/Registry loader and cached textures. A and
 // B must both upload a candidate before changing either preview's geometry.
@@ -2275,6 +2289,8 @@ function renderSavedOsmChange(world,entry){
  }
  const result=patchLiveGeofabrikMap(world,entry,createMeshGeometry);
  if(result.applied){
+  world.registryLogoIndex=null;world.registryRevision=null;
+  for(const domain of getLogoRegistryCatalog()?.records.keys()||[])registryRefreshQueue.add(domain);
   for(const screen of ['A','B'])if(screenConfigs[screen].map==='new'){
    matsudoLabels[screen]?.reconcileLabels(world.labels);
    matsudoLabels[screen]?.setBuildingFeatures(world.mapFeatures);
@@ -2730,6 +2746,7 @@ async function loadMatsudoMapInBackground(){
     onLog('分割生成: '+name+' / '+batchIndex+'表示回 / '+totalSlices+'予算超過回 / 最大片 '+maxSliceMs.toFixed(1)+'ms・'+maxFeaturesInSlice+'件 / 事前準備 '+preparationMs.toFixed(1)+'ms / 全体 '+(performance.now()-workStart).toFixed(0)+'ms');
     onLog('地図生成: 完了 / '+name+' / 建物'+next.counts.buildings+' 道路'+next.counts.roads+' 鉄道'+next.counts.rails+' ラベル'+next.labels.length);
     onLog('表示準備: 完了 / '+name);
+    startupCheckpoint(addMapDebug,name+' 完了時点');
     publishRuntimeStatus('map-source-status','🗺️ '+name+' 読み込み完了');
     publishRuntimeStatus('status','🏙️ '+name+'：建物'+next.counts.buildings+' / 道路'+next.counts.roads+' / 鉄道'+next.counts.rails);
    }catch(error){
