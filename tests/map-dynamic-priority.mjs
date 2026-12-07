@@ -132,3 +132,34 @@ console.log('Dynamic priority PASS: movement, no duplicate or missing geometry/l
   assert.deepEqual(actual.mapFeatures,baseline.mapFeatures);
  }
  console.log('Independent building geometry PASS');
+
+{
+ const transportMap={elements:[
+  {type:'way',id:1,tags:{highway:'residential'},geometry:[point(10,0),point(20,0)]},
+  {type:'way',id:2,tags:{highway:'footway'},geometry:[point(40,0),point(50,0)]},
+  {type:'way',id:3,tags:{railway:'rail'},geometry:[point(70,0),point(80,0)]}
+ ]};
+ function transportRun(focus,independent,flush){
+  const gen=createMapBuildSteps(transportMap,{latitude:lat0,longitude:lon0,halfSize:500,timeBatched:true,priorityX:focus,independentTransport:independent,diagnoseMeshKinds:true});
+  let r=gen.next();while(!r.done)r=gen.next(r.value.type==='feature'?{flush,playerX:focus,playerZ:0}:undefined);
+  return r.value;
+ }
+ const normal=transportRun(0,false,false);
+ const a=transportRun(0,true,true),b=transportRun(100,true,false);
+ function assets(result){
+  const out=new Map();
+  for(const batch of result.displayBatches)for(let i=0;i<batch.meshes.length;i++){
+   const kind=batch.meshKinds[i];if(!['road','walk','rail'].includes(kind))continue;
+   assert.ok(!out.has(kind));out.set(kind,batch.meshes[i]);
+   if(batch.transportKeys)assert.equal(batch.transportKeys[i],kind+':way/'+({road:1,walk:2,rail:3}[kind]));
+  }
+  return out;
+ }
+ for(const result of [a,b]){
+  assert.deepEqual(assets(result),assets(normal));
+  assert.equal(assets(result).size,3);
+  assert.deepEqual(result.counts,normal.counts);
+  assert.deepEqual(result.mapFeatures,normal.mapFeatures);
+ }
+}
+console.log('Transport priority and geometry PASS');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds,regroupCommonBuildingParts,createRetiredGeometryQueue} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds,regroupCommonBuildingParts,createRetiredGeometryQueue,matchingTransportGeometry} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -193,3 +193,18 @@ assert.equal(q.pending,0);assert.equal(q.released,4);assert.equal(fakeA.buffers.
 const protectedGeometry=ro.meshes[0];fakeA.buffers.set(protectedGeometry,{});
 q.add(protectedGeometry);q.step();assert.equal(fakeA.buffers.has(protectedGeometry),true);
 console.log('retired geometry queue PASS');
+
+{
+ const asset=Object.freeze({positions:[0,0,0,1,0,0,0,0,1],normals:Array(9).fill(1),colors:Array(9).fill(.5)});
+ const world={meshes:[asset],transportIndices:new Map([['road:way/1',0]])};
+ assert.equal(matchingTransportGeometry(world,'road:way/1',asset),asset);
+ assert.equal(matchingTransportGeometry(world,'walk:way/1',asset),null);
+ assert.equal(matchingTransportGeometry(world,'road:way/2',asset),null);
+ for(const n of ['positions','normals','colors']){
+  const changed={...asset,[n]:asset[n].map((x,i)=>i===0?x+1:x)};
+  assert.equal(matchingTransportGeometry(world,'road:way/1',changed),null);
+ }
+ world.meshes[0]=null;
+ assert.equal(matchingTransportGeometry(world,'road:way/1',asset),null);
+}
+console.log('Transport exact sharing PASS');

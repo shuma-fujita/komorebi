@@ -448,3 +448,18 @@ export function createRetiredGeometryQueue({renderers,worlds}){
   }
  };
 }
+
+// Step 3-A: compare a complete transport asset by source identity and all
+// rendered attributes. Store indices, not extra strong geometry references.
+export function matchingTransportGeometry(other,key,data){
+ const index=other?.transportIndices?.get(key);
+ if(!Number.isInteger(index)||index<0)return null;
+ const g=other.meshes?.[index];
+ if(!g||!Object.isFrozen(g)||!data?.positions?.length)return null;
+ for(const n of ['positions','normals','colors']){
+  const a=data[n],v=g[n];
+  if(!a||!v||a.length!==v.length)return null;
+  for(let i=0;i<a.length;i++)if(!Object.is(a[i],v[i]))return null;
+ }
+ return g;
+}

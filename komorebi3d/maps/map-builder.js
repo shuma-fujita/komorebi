@@ -148,7 +148,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,diagnoseMeshKinds=false,independentPlainBuildings=false}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,diagnoseMeshKinds=false,independentPlainBuildings=false,independentTransport=false}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -240,6 +240,7 @@ function strip(m,points,width,t,y=.045){
 }
 function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAND_Y,z1],[x1,LAND_Y,z0],t);}
  let buildings=palette.map(builder),roads=builder(),walks=builder(),rails=builder(),parkings=builder(),terrain=builder();
+ let transportMeshes=[];
  let buildingSlices=[]; // Per-building spans inside existing grouped batch meshes.
  let genericLogoCandidates=[]; // Defer only unknown-QID signage; normal walls remain.
  let texturedFaces=[]; // UV-mapped facade surfaces live outside the fixed Engine mesh contract.
@@ -271,18 +272,20 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
  // This remains identical in Step 4-A and stays valid after reprioritization.
  const processedIndices=[],completedBatchByIndex=new Array(featureQueue.total);
  function flushBatch(end){
-  const meshes=[...buildings,roads,walks,rails,parkings,terrain].filter(m=>m.positions.length>0);
+  const meshes=[...buildings,roads,walks,rails,parkings,terrain,...transportMeshes.map(t=>t.mesh)].filter(m=>m.positions.length>0);
   const batch={meshes,start:batchStart,end,labels:[...labels.slice(lastLabelIndex),...poiLabels.slice(lastPoiIndex)],mapFeatures:mapFeatures.slice(lastFeatureIndex),
    buildingSlices:buildingSlices.map(slice=>({osmKey:slice.osmKey,meshIndex:meshes.indexOf(slice.mesh),start:slice.start,end:slice.end,...(slice.plainInput?{plainInput:slice.plainInput}:{})})),
    genericLogoCandidates,texturedFaces};
-  if(diagnoseMeshKinds)batch.meshKinds=meshes.map(m=>buildings.includes(m)?'building':m===roads?'road':m===walks?'walk':m===rails?'rail':m===parkings?'parking':'terrain');
+  const transportByMesh=new Map(transportMeshes.map(t=>[t.mesh,t]));
+  if(independentTransport)batch.transportKeys=meshes.map(m=>transportByMesh.get(m)?.key||null);
+  if(diagnoseMeshKinds)batch.meshKinds=meshes.map(m=>transportByMesh.get(m)?.kind||(buildings.includes(m)?'building':m===roads?'road':m===walks?'walk':m===rails?'rail':m===parkings?'parking':'terrain'));
   if(meshes.length||batch.labels.length||batch.mapFeatures.length){
    displayBatches.push(batch);
    for(let i=batchStart;i<=end;i++)completedBatchByIndex[processedIndices[i]]=batch;
   }
   lastLabelIndex=labels.length;lastFeatureIndex=mapFeatures.length;lastPoiIndex=poiLabels.length;
   buildings=palette.map(builder);roads=builder();walks=builder();rails=builder();parkings=builder();terrain=builder();
-  buildingSlices=[];genericLogoCandidates=[];texturedFaces=[];
+  transportMeshes=[];buildingSlices=[];genericLogoCandidates=[];texturedFaces=[];
   batchStart=end+1;
   return batch;
  }
@@ -503,11 +506,17 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   if(targetOnly)return;
   if(tags.highway&&!['construction','proposed'].includes(tags.highway)){
    const {pedestrian,width}=roadStyle(tags.highway);
-   strip(pedestrian?walks:roads,p,width,pedestrian?0xc7c6b4:0x596570,pedestrian?.052:.047);
+   const kind=pedestrian?'walk':'road';
+   const mesh=independentTransport?builder():pedestrian?walks:roads;
+   strip(mesh,p,width,pedestrian?0xc7c6b4:0x596570,pedestrian?.052:.047);
+   if(independentTransport&&mesh.positions.length)transportMeshes.push({mesh,kind,key:kind+':'+e.type+'/'+e.id});
    {const feature={type:'road',points:p};mapFeatures.push(feature);originalOrder.set(feature,index);}
    roadCount++;
   }else if(tags.railway&&['rail','light_rail','tram'].includes(tags.railway)){
-   strip(rails,p,3.1,0x806e65,.075);{const feature={type:'rail',points:p};mapFeatures.push(feature);originalOrder.set(feature,index);}railCount++;
+   const mesh=independentTransport?builder():rails;
+   strip(mesh,p,3.1,0x806e65,.075);
+   if(independentTransport&&mesh.positions.length)transportMeshes.push({mesh,kind:'rail',key:'rail:'+e.type+'/'+e.id});
+   {const feature={type:'rail',points:p};mapFeatures.push(feature);originalOrder.set(feature,index);}railCount++;
   }
 
   }
