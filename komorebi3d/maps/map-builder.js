@@ -148,7 +148,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,diagnoseMeshKinds=false}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,diagnoseMeshKinds=false,independentPlainBuildings=false}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -387,7 +387,6 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    if(!validHeight)height=estimateBuildingHeight(validLevels?levels:inferredLevels);
    const tint=resolveLoveHotelColor(e.id,loveHotelBuildings,palette[e.id%palette.length],tags,height,inferredLevels);
    const pinkSpans=resolveLoveHotelFloorSpans(e.id,loveHotelBuildings,tags,height,inferredLevels)||[];
-   const buildingMesh=buildings[e.id%palette.length],buildingStart=buildingMesh.positions.length;
    const foodSpans=resolveFoodPaint(foodBuildings.get(e.id),tags,height,inferredLevels);
    const logoStores=logoBuildings.get(e.id)||[];
    // Plain walls and cap only: no image, tenant paint or hotel overlays.
@@ -395,6 +394,12 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    // The plain wall painter ignores front/blocked/side when no exclusions exist.
    const plainInput=plainBuildingReuse&&!remoteLogoOnly&&!wallShellReadyLogos&&!logoStores.length&&!foodSpans.length&&!pinkSpans.length
     ?{element:e,shape:JSON.stringify([p,height,tint])}:null;
+   // Opt-in: one immutable published asset per ordinary building, independent
+   // of distance order, palette groups, and time-based batch boundaries.
+   const separate=independentPlainBuildings&&!!plainInput;
+   const buildingMesh=separate?builder():buildings[e.id%palette.length];
+   const buildingStart=buildingMesh.positions.length;
+   if(separate)buildings.push(buildingMesh);
    const reused=plainInput?plainBuildingReuse(e.type+'/'+e.id,plainInput):null;
    if(reused){
     const geometry=reused.geometry||reused;

@@ -88,3 +88,47 @@ for(const actual of [moved,returned]){
  assert.deepEqual(actual.final.mapFeatures,stable.final.mapFeatures,'final minimap features must be invariant');
 }
 console.log('Dynamic priority PASS: movement, no duplicate or missing geometry/labels');
+
+
+ // Independent ordinary-building assets must preserve exact per-building geometry
+ // regardless of the requested flush cadence or generation order.
+ function buildIndependent(focus,flushEvery,independent){
+  const gen=createMapBuildSteps(map,{latitude:lat0,longitude:lon0,halfSize:500,
+   priorityX:focus,priorityZ:0,timeBatched:true,plainBuildingReuse:()=>null,
+   independentPlainBuildings:independent,diagnoseMeshKinds:true});
+  let r=gen.next();
+  while(!r.done){
+   const v=r.value;
+   r=gen.next(v.type==='feature'?{flush:v.processed%flushEvery===0,playerX:focus,playerZ:0}:undefined);
+  }
+  return r.value;
+ }
+ function buildingAttributes(result,independent){
+  const out=new Map();
+  for(const batch of result.displayBatches)for(const s of batch.buildingSlices||[]){
+   assert.ok(!out.has(s.osmKey),'duplicate building slice');
+   const g=batch.meshes[s.meshIndex];
+   assert.ok(g&&s.end>s.start,'valid slice');
+   if(independent&&s.plainInput){
+    assert.equal(s.start,0);
+    assert.equal(s.end,g.positions.length);
+    assert.equal(batch.meshKinds[s.meshIndex],'building');
+   }
+   out.set(s.osmKey,['positions','normals','colors'].map(n=>g[n].slice(s.start,s.end)));
+  }
+  return out;
+ }
+ const baseline=buildIndependent(0,7,false);
+ const independentA=buildIndependent(0,7,true),independentB=buildIndependent(400,11,true);
+ const expected=buildingAttributes(baseline,false);
+ assert.equal(expected.size,16);
+ for(const actual of [independentA,independentB]){
+  const attrs=buildingAttributes(actual,true);
+  assert.equal(attrs.size,expected.size);
+  assert.ok(actual.displayBatches.some(b=>b.buildingSlices?.some(s=>s.plainInput)));
+  for(const [key,value] of expected)assert.deepEqual(attrs.get(key),value);
+  assert.deepEqual(actual.counts,baseline.counts);
+  assert.deepEqual(actual.labels,baseline.labels);
+  assert.deepEqual(actual.mapFeatures,baseline.mapFeatures);
+ }
+ console.log('Independent building geometry PASS');
