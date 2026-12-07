@@ -144,3 +144,10 @@ let kinds=countMapGeometryKinds([kindA,kindB]);
 assert.deepEqual(kinds.plain,{referenced:6,unique:3});assert.deepEqual(kinds.special,{referenced:6,unique:3});assert.deepEqual(kinds.road,{referenced:3,unique:3});
 kindB.buildingSlices.get('y').plainInput={};kinds=countMapGeometryKinds([kindA,kindB]);assert.deepEqual(kinds.unknown,{referenced:12,unique:6});
 console.log('geometry category counts PASS');
+
+const why=[];
+assert.equal(matchingBuildingGeometry(groupWorld,'way/1',reversed,r=>why.push(r)),null);assert.equal(why.pop(),'boundary');
+assert.equal(findReusablePlainBuildingSpan(groupWorld,'way/1',{...input,shape:'changed'},r=>why.push(r)),null);assert.equal(why.pop(),'shape');
+[...regroupIdleBuildings(idleAnchor,idleTarget(),{...opts,isCached:g=>g===ib,report:(r,n)=>why.push([r,n])})];assert.deepEqual(why.pop(),['engine-cache',6]);
+[...regroupIdleBuildings(idleAnchor,idleTarget(),{...opts,report:(r,n)=>why.push([r,n])})];assert.deepEqual(why.pop(),['shared',6]);
+console.log('share reason diagnostics PASS');

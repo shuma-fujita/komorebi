@@ -33,18 +33,20 @@ export async function compareMapElements(oldMap,newMap,{budgetMs=3,shouldContinu
 }
 
 // Step 2-A: reuse only an exact whole-building geometry, never a slice.
-export function matchingBuildingGeometry(other,key,data){
- if(!other||!data||!key)return null;
+export function matchingBuildingGeometry(other,key,data,report){
+ const miss=reason=>{report?.(reason);return null;};
+ if(!other||!data||!key)return miss('missing');
  const span=other.buildingSlices?.get(key);
  const candidate=span?other.meshes?.[span.meshIndex]:other.liveMeshes?.get(key);
- if(!candidate||!Object.isFrozen(candidate)||!candidate.positions?.length)return null;
- if(span&&(span.start!==0||span.end!==candidate.positions.length))return null;
+ if(!candidate)return miss('missing');
+ if(!Object.isFrozen(candidate)||!candidate.positions?.length)return miss('invalid');
+ if(span&&(span.start!==0||span.end!==candidate.positions.length))return miss('boundary');
  for(const name of ['positions','normals','colors']){
   const a=data[name],b=candidate[name];
-  if(!a||!b||a.length!==b.length)return null;
-  for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return null;
+  if(!a||!b||a.length!==b.length)return miss('length');
+  for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return miss(name);
  }
- return candidate;
+ report?.('shared');return candidate;
 }
 
 // Step 2-B: only previously published, whole, plain building geometry.
@@ -66,29 +68,36 @@ export function releasePublishedMeshData(batch){let released=0;for(const mesh of
 export function countRetainedMapGeometry(worlds){const seen=new Set();let references=0,referencedVertices=0,uniqueVertices=0,numericValues=0;for(const world of worlds){if(!world)continue;for(const g of [...world.meshes,...world.liveMeshes.values()]){if(!g)continue;references++;referencedVertices+=g.vertexCount;if(seen.has(g))continue;seen.add(g);uniqueVertices+=g.vertexCount;for(const name of ['positions','normals','colors'])numericValues+=g[name].length;}}return {references,uniqueMeshes:seen.size,referencedVertices,uniqueVertices,numericValues};}
 
 // Reuse a plain building range without allocating a sliced temporary array.
-export function findReusablePlainBuildingSpan(other,key,input){
+export function findReusablePlainBuildingSpan(other,key,input,report){
+ const miss=reason=>{report?.(reason);return null;};
  const span=other?.buildingSlices?.get(key);
- if(!span?.plainInput||!input)return null;
+ if(!span)return miss('missing');
+ if(!span.plainInput||!input)return miss('input-unavailable');
  const geometry=other.meshes?.[span.meshIndex];
- if(!geometry||!Object.isFrozen(geometry)||!Number.isInteger(span.start)||!Number.isInteger(span.end)||span.start<0||span.end<=span.start||span.end>geometry.positions.length)return null;
- if(span.plainInput.shape!==input.shape||JSON.stringify(span.plainInput.element)!==JSON.stringify(input.element))return null;
- return {geometry,start:span.start,end:span.end};
+ if(!geometry||!Object.isFrozen(geometry)||!Number.isInteger(span.start)||!Number.isInteger(span.end)||span.start<0||span.end<=span.start||span.end>geometry.positions.length)return miss('invalid');
+ if(span.plainInput.shape!==input.shape)return miss('shape');
+ if(JSON.stringify(span.plainInput.element)!==JSON.stringify(input.element))return miss('osm');
+ report?.('reused');return {geometry,start:span.start,end:span.end};
 }
 
 // Reuse a complete grouped geometry, including a different member order.
-export function matchBuildingGroup(other,slices,data){
- if(!other||!data||slices.length<2)return null;
+export function matchBuildingGroup(other,slices,data,report){
+ const miss=reason=>{report?.(reason);return null;};
+ if(!other||!data||slices.length<2)return miss('missing');
  const first=other.buildingSlices?.get(slices[0].osmKey);
- if(!first)return null;
+ if(!first)return miss('missing');
  const geometry=other.meshes?.[first.meshIndex];
- if(!geometry||!Object.isFrozen(geometry)||!geometry.positions?.length||geometry.positions.length!==data.positions.length)return null;
+ if(!geometry||!Object.isFrozen(geometry)||!geometry.positions?.length)return miss('invalid');
+ if(geometry.positions.length!==data.positions.length)return miss('group-length');
  const ranges=[],keys=new Set();
  for(const s of slices){
-  if(keys.has(s.osmKey))return null;
+  if(keys.has(s.osmKey))return miss('invalid');
   keys.add(s.osmKey);
   const t=other.buildingSlices.get(s.osmKey);
-  if(!t||t.meshIndex!==first.meshIndex||t.end-t.start!==s.end-s.start)return null;
-  if(![s.start,s.end,t.start,t.end].every(Number.isInteger)||s.start<0||t.start<0||s.end<=s.start||t.end<=t.start||s.end>data.positions.length||t.end>geometry.positions.length)return null;
+  if(!t)return miss('missing');
+  if(t.meshIndex!==first.meshIndex)return miss('boundary');
+  if(t.end-t.start!==s.end-s.start)return miss('length');
+  if(![s.start,s.end,t.start,t.end].every(Number.isInteger)||s.start<0||t.start<0||s.end<=s.start||t.end<=t.start||s.end>data.positions.length||t.end>geometry.positions.length)return miss('invalid');
   ranges.push({slice:s,start:t.start,end:t.end});
  }
  function covers(spans,length){
@@ -99,18 +108,18 @@ export function matchBuildingGroup(other,slices,data){
   }
   return end===length;
  }
- if(!covers(slices,data.positions.length)||!covers(ranges,geometry.positions.length))return null;
+ if(!covers(slices,data.positions.length)||!covers(ranges,geometry.positions.length))return miss('coverage');
  for(const name of ['positions','normals','colors']){
   const a=data[name],b=geometry[name];
-  if(!a||!b||a.length!==data.positions.length||b.length!==geometry.positions.length)return null;
+  if(!a||!b||a.length!==data.positions.length||b.length!==geometry.positions.length)return miss('invalid');
   for(const r of ranges)for(let i=0;i<r.end-r.start;i++)
-   if(!Object.is(a[r.slice.start+i],b[r.start+i]))return null;
+   if(!Object.is(a[r.slice.start+i],b[r.start+i]))return miss(name);
  }
- return {geometry,ranges};
+ report?.('shared');return {geometry,ranges};
 }
 
 // Low-priority regroup: reuse an existing complete anchor across target batch boundaries.
-export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,isProtected=()=>false,onProtected=()=>{},maxPositions=6000,maxMeshes=4}){
+export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,isProtected=()=>false,onProtected=()=>{},report,maxPositions=6000,maxMeshes=4}){
  const names=['positions','normals','colors'];
  const index=function*(world){
   const groups=new Map();
@@ -124,48 +133,54 @@ export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,isP
  const anchorRefs=new WeakSet();
  for(const g of anchor.meshes){if(g)anchorRefs.add(g);yield;}
  for(const g of anchor.liveMeshes.values()){if(g)anchorRefs.add(g);yield;}
- let serial=0;
+ let serial=0,completeReason;
+ const miss=reason=>{completeReason=reason;return null;};
  function complete(world,index,keys){
   const g=world.meshes[index];
-  if(!g||!keys?.length||keys.length>128||g.positions.length>maxPositions)return null;
+  if(!g||!keys?.length)return miss('invalid');
+  if(keys.length>128||g.positions.length>maxPositions)return miss('size');
   const spans=[];
   for(const key of keys){
    const s=world.buildingSlices.get(key);
-   if(!s||s.meshIndex!==index||world.genericPending?.has(key))return null;
-   if(isProtected(key)){onProtected();return null;}
+   if(!s||s.meshIndex!==index)return miss('stale');
+   if(world.genericPending?.has(key))return miss('pending');
+   if(isProtected(key)){onProtected();return miss('protected');}
    spans.push({key,start:s.start,end:s.end});
   }
   spans.sort((a,b)=>a.start-b.start);
   let end=0;
-  for(const s of spans){if(s.start!==end||s.end<=s.start||s.end%9!==0)return null;end=s.end;}
-  return end===g.positions.length?{g,spans}:null;
+  for(const s of spans){if(s.start!==end||s.end<=s.start||s.end%9!==0)return miss('coverage');end=s.end;}
+  return end===g.positions.length?{g,spans}:miss('coverage');
  }
  for(const [ai,keys] of anchors){
   const a=complete(anchor,ai,keys);
-  if(!a){yield;continue;}
+  if(!a){report?.('anchor-'+completeReason,anchor.meshes[ai]?.vertexCount||0);yield;continue;}
   const indices=new Set();
   for(const k of keys){const s=target.buildingSlices.get(k);if(s)indices.add(s.meshIndex);}
-  if(indices.size<2||indices.size>maxMeshes||keys.some(k=>!target.buildingSlices.has(k))){yield;continue;}
+  if(indices.size<2||indices.size>maxMeshes||keys.some(k=>!target.buildingSlices.has(k))){report?.(indices.size<2?'single-or-missing':indices.size>maxMeshes?'group-limit':'missing',a.g.vertexCount);yield;continue;}
   const groups=[];let total=0,blocked=false;
   for(const i of indices){
    const t=complete(target,i,targets.get(i));
-   if(!t||anchorRefs.has(t.g)||isCached(t.g)||anchor.meshes.includes(t.g)||[...anchor.liveMeshes.values(),...target.liveMeshes.values()].includes(t.g)){blocked=true;break;}
+   if(!t){report?.('target-'+completeReason,a.g.vertexCount);blocked=true;break;}
+   if(anchorRefs.has(t.g)){report?.('already-referenced',a.g.vertexCount);blocked=true;break;}
+   if(isCached(t.g)){report?.('engine-cache',a.g.vertexCount);blocked=true;break;}
+   if(anchor.meshes.includes(t.g)||[...anchor.liveMeshes.values(),...target.liveMeshes.values()].includes(t.g)){report?.('already-referenced',a.g.vertexCount);blocked=true;break;}
    total+=t.g.positions.length;groups.push({i,...t});
   }
-  if(blocked||total>maxPositions){yield {blocked};continue;}
+  if(blocked||total>maxPositions){if(!blocked)report?.('total-size',a.g.vertexCount);yield {blocked};continue;}
   const byKey=new Map();
   for(const t of groups)for(const s of t.spans)byKey.set(s.key,{...s,g:t.g});
-  let same=true;
+  let same=true,mismatch='length';
   for(const s of a.spans){
    const t=byKey.get(s.key);
    if(!t||s.end-s.start!==t.end-t.start){same=false;break;}
    for(const name of names){
-    for(let j=0;j<s.end-s.start;j++)if(!Object.is(a.g[name][s.start+j],t.g[name][t.start+j])){same=false;break;}
+    for(let j=0;j<s.end-s.start;j++)if(!Object.is(a.g[name][s.start+j],t.g[name][t.start+j])){same=false;mismatch=name;break;}
     if(!same)break;
    }
    if(!same)break;
   }
-  if(!same){yield;continue;}
+  if(!same){report?.(mismatch,a.g.vertexCount);yield;continue;}
   const common=new Set(keys),remainder=[...byKey.values()].filter(s=>!common.has(s.key));
   const data={positions:[],normals:[],colors:[]},offsets=[];
   for(const s of remainder){
@@ -186,6 +201,7 @@ export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,isP
   // Drop temporary refs before yielding; the generator never keeps replaced geometry across frames.
   groups.length=0;byKey.clear();remainder.length=0;
   for(const name of names)data[name]=[];
+  report?.('shared',a.g.vertexCount);
   yield {vertices:a.g.vertexCount,meshes:indices.size-(residual?2:1)};
  }
 }

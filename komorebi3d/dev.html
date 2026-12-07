@@ -779,7 +779,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
-import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds} from "./maps/map-object-diff.js?v=building-share-2i";
+import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds} from "./maps/map-object-diff.js?v=building-share-2j";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=osm-base-changes-20261206";
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
@@ -2306,10 +2306,15 @@ const groupedBuildingShare=['4','5','6'].includes(buildingShareMode);
 const idleBuildingShare=['5','6'].includes(buildingShareMode);
 const interactiveIdleShare=buildingShareMode==='6';
 const diagnoseMeshKinds=interactiveIdleShare&&new URLSearchParams(location.search).get('mapkind')==='1';
+const diagnoseShareReasons=interactiveIdleShare&&new URLSearchParams(location.search).get('mapreason')==='1';
+function shareReasonRecorder(world,stage,vertices=0){
+ if(!diagnoseShareReasons||!world.shareReasons)return undefined;
+ return reason=>{const counts=world.shareReasons;const k=stage+'/'+reason;const v=counts[k]||(counts[k]={count:0,vertices:0});v.count++;v.vertices+=vertices;};
+}
 function shareBuildingGeometry(world,key,data){
  if(!buildingShareEnabled||activeWorld!=='matsudo')return null;
  const other=world===matsudoMaps.old?matsudoMaps.new:world===matsudoMaps.new?matsudoMaps.old:null;
- const shared=matchingBuildingGeometry(other,key,data);
+ const shared=matchingBuildingGeometry(other,key,data,shareReasonRecorder(world,'single',data.positions.length/3));
  if(shared&&shared!==data){
   const stats=world.buildingShareStats;
   if(stats){stats.hits++;stats.vertices+=shared.vertexCount;}
@@ -2335,6 +2340,13 @@ function logBuildingShare(){
   const names={plain:'一般建物',special:'特殊建物（生成省略条件外）',live:'差替建物・ロゴ',road:'道路',walk:'歩道',rail:'鉄道',parking:'駐車場',terrain:'地面・水面等',unknown:'分類不明・分類不一致'};
   for(const [key,v] of Object.entries(kinds))addMapDebug('MapKind: '+names[key]+' / 参照頂点 '+v.referenced+' / 実体頂点 '+v.unique+' / 占有率 '+(100*v.referenced/Math.max(1,held.referencedVertices)).toFixed(2)+'% / 削減率 '+(100*(v.referenced-v.unique)/Math.max(1,v.referenced)).toFixed(2)+'%');
  }
+ if(diagnoseShareReasons){
+  const totals=Object.create(null);
+  for(const w of [old,newer])for(const [k,v] of Object.entries(w.shareReasons||{})){
+   const sum=totals[k]||(totals[k]={count:0,vertices:0});sum.count+=v.count;sum.vertices+=v.vertices;
+  }
+  addMapDebug(['single','group','reuse'].map(stage=>'MapReason: 生成 '+stage+' / '+Object.entries(totals).filter(([k])=>k.startsWith(stage+'/')).map(([k,v])=>k.slice(stage.length+1)+':'+v.count+(stage==='reuse'?'':'('+v.vertices+'頂点)')).join(',')+'（試行累積・重複あり）'));
+ }
  if(releaseBuildArrays)addMapDebug('MapShare: 公開済み一時配列の参照解除 / 属性数 '+(a.released+b.released));
  if(!buildingShareEnabled)return;
  addMapDebug('MapShare: 生成時共有 '+(a.hits+b.hits)+'回 / 頂点 '+(a.vertices+b.vertices)+'（累積・現存量ではない）');
@@ -2359,8 +2371,11 @@ function startIdleBuildingShare(){
   return activeOsmEditors===1&&b?.osmType&&b.osmId!=null?b.osmType+'/'+b.osmId:null;
  };
  let protectedCandidates=0;
+ const idleReasons=Object.create(null);
+ const reportIdle=diagnoseShareReasons?(reason,vertices)=>{const v=idleReasons[reason]||(idleReasons[reason]={count:0,vertices:0});v.count++;v.vertices+=vertices;}:undefined;
+ const reportIdleReasons=()=>{if(diagnoseShareReasons)addMapDebug('MapReason: 再集約 / '+Object.entries(idleReasons).map(([k,v])=>k+':'+v.count+'('+v.vertices+'頂点)').join(',')+'（候補累積・両方向重複あり）');};
  const options={createGeometry:createMeshGeometry,isCached:g=>rendererRetainsGeometry([rendererA,rendererB],g),
-  isProtected:key=>interactiveIdleShare&&key===protectedKey(),onProtected:()=>protectedCandidates++};
+  isProtected:key=>interactiveIdleShare&&key===protectedKey(),onProtected:()=>protectedCandidates++,report:reportIdle};
  let work=regroupIdleBuildings(old,newer,options),phase=0,vertices=0,meshes=0,blocked=0,peak=0,steps=0,slices=0,skipped=0,lastReport=performance.now();
  const reasons=new Map();let observed=null,consecutiveSkips=0;
  const activity={input:0,moving:0,editor:0,stationary:0};
@@ -2398,7 +2413,7 @@ function startIdleBuildingShare(){
      if(phase===0){phase=1;work=regroupIdleBuildings(newer,old,options);continue;}
      peak=Math.max(peak,performance.now()-start);
      addMapDebug('MapShare: 余裕時再集約 完了 / 共有頂点 '+vertices+' / メッシュ削減 '+meshes+' / 保留候補 '+blocked+' / 最大片 '+peak.toFixed(1)+'ms / 処理片 '+slices+' / 見送り '+skipped+' / 理由 '+diagnostic()+activityLog());
-     logBuildingShare();return;
+     reportIdleReasons();logBuildingShare();return;
     }
     if(r.value?.vertices){vertices+=r.value.vertices;meshes+=r.value.meshes;}
     if(r.value?.blocked)blocked++;
@@ -2408,6 +2423,7 @@ function startIdleBuildingShare(){
   if(performance.now()-lastReport>=15000){
    lastReport=performance.now();
    addMapDebug('MapShare: 余裕時再集約 進捗 / 処理ステップ '+steps+' / 共有頂点 '+vertices+' / 処理片 '+slices+' / 見送り '+skipped+' / 最大片 '+peak.toFixed(1)+'ms / 理由 '+diagnostic()+activityLog());
+   reportIdleReasons();
   }
   schedule();
  }
@@ -2689,14 +2705,14 @@ async function loadMatsudoMapInBackground(source){
      diagnoseMeshKinds,
      plainBuildingReuse:buildingReuseEnabled&&activeWorld==='matsudo'?(key,input)=>{
       const other=matsudoMaps[source==='old'?'new':'old'];
-      const shared=groupedBuildingShare?findReusablePlainBuildingSpan(other,key,input):findReusablePlainBuilding(other,key,input);
+      const shared=groupedBuildingShare?findReusablePlainBuildingSpan(other,key,input,shareReasonRecorder(displayed,'reuse')):findReusablePlainBuilding(other,key,input);
       if(shared){displayed.buildingShareStats.skipped++;displayed.buildingShareStats.skippedVertices+=groupedBuildingShare?(shared.end-shared.start)/3:shared.vertexCount;}
       return shared;
      }:null
     });
     const displayed={meshes:[],...(diagnoseMeshKinds?{meshKinds:[]}:{}),texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
      sourceMap:map,tileFilename:map.tileFilename,
-     buildingShareStats:{hits:0,vertices:0,skipped:0,skippedVertices:0,released:0,groupHits:0,groupBuildings:0,groupVertices:0},buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),genericFallbacks:new Map(),
+     ...(diagnoseShareReasons?{shareReasons:Object.create(null)}:{}),buildingShareStats:{hits:0,vertices:0,skipped:0,skippedVertices:0,released:0,groupHits:0,groupBuildings:0,groupVertices:0},buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),genericFallbacks:new Map(),
      registryLogoIndex:null,
      genericLogoPriority:{centers:new Map(),focusX:game.x,focusZ:game.z,order:null,dirty:true},
      ready:false,deferredEdits:new Map(),deferredReviewKeys:new Set()};
@@ -2813,7 +2829,7 @@ async function loadMatsudoMapInBackground(source){
        const slices=buildingShareEnabled&&activeWorld==='matsudo'?(batch.buildingSlices||[]).filter(s=>s.meshIndex===i):[];
        const whole=slices.length===1&&slices[0].start===0&&slices[0].end===mesh.positions.length?slices[0]:null;
        const group=groupedBuildingShare&&activeWorld==='matsudo'&&slices.length>1
-        ?matchBuildingGroup(matsudoMaps[source==='old'?'new':'old'],slices,mesh):null;
+        ?matchBuildingGroup(matsudoMaps[source==='old'?'new':'old'],slices,mesh,shareReasonRecorder(displayed,'group',mesh.positions.length/3)):null;
        if(group){
         // The same members may have been generated in a different order.
         // Remap only this world's pending edit offsets, never the shared geometry.
