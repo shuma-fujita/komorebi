@@ -100,6 +100,24 @@ assert.equal(rendererRetainsGeometry([{buffers:new Map([[ib,{}]])}],ib),true);
 assert.equal(rendererRetainsGeometry([{geometries:new Map([[ib,{}]])}],ib),true);
 assert.equal(rendererRetainsGeometry([{}],ib),true);
 assert.equal(rendererRetainsGeometry([{buffers:new Map()}],ib),false);
+for(const key of ['x','y','z']){
+ const protectedTarget=idleTarget();
+ [...regroupIdleBuildings(idleAnchor,protectedTarget,{...opts,isProtected:k=>k===key})];
+ assert.equal(protectedTarget.meshes[0],ib);
+ assert.equal(protectedTarget.meshes[1],ic);
+}
+const changingTarget=idleTarget();
+let protectedNow=false;
+const changing=regroupIdleBuildings(idleAnchor,changingTarget,{...opts,isProtected:k=>protectedNow&&k==='z'});
+changing.next();protectedNow=true;
+[...changing];
+assert.equal(changingTarget.meshes[0],ib);
+const aliasTarget=idleTarget();
+const aliasAnchor=idleWorld([ia],[['x',0,0,9],['y',0,9,18]]);
+const aliasWork=regroupIdleBuildings(aliasAnchor,aliasTarget,opts);
+aliasWork.next();aliasTarget.liveMeshes.set('late',ib);
+[...aliasWork];
+assert.equal(aliasTarget.meshes[0],ib);
 console.log('idle cross-batch regroup PASS');
 
 function simulateG(gaps,{eligible=true,lag=1,cancel=false,offset=0}={}){

@@ -110,7 +110,7 @@ export function matchBuildingGroup(other,slices,data){
 }
 
 // Low-priority regroup: reuse an existing complete anchor across target batch boundaries.
-export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,maxPositions=6000,maxMeshes=4}){
+export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,isProtected=()=>false,maxPositions=6000,maxMeshes=4}){
  const names=['positions','normals','colors'];
  const index=function*(world){
   const groups=new Map();
@@ -131,7 +131,7 @@ export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,max
   const spans=[];
   for(const key of keys){
    const s=world.buildingSlices.get(key);
-   if(!s||s.meshIndex!==index||world.genericPending?.has(key))return null;
+   if(!s||s.meshIndex!==index||world.genericPending?.has(key)||isProtected(key))return null;
    spans.push({key,start:s.start,end:s.end});
   }
   spans.sort((a,b)=>a.start-b.start);
@@ -148,7 +148,7 @@ export function* regroupIdleBuildings(anchor,target,{createGeometry,isCached,max
   const groups=[];let total=0,blocked=false;
   for(const i of indices){
    const t=complete(target,i,targets.get(i));
-   if(!t||anchorRefs.has(t.g)||isCached(t.g)){blocked=true;break;}
+   if(!t||anchorRefs.has(t.g)||isCached(t.g)||anchor.meshes.includes(t.g)||[...anchor.liveMeshes.values(),...target.liveMeshes.values()].includes(t.g)){blocked=true;break;}
    total+=t.g.positions.length;groups.push({i,...t});
   }
   if(blocked||total>maxPositions){yield {blocked};continue;}

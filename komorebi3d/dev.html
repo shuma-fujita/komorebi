@@ -779,7 +779,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
-import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback} from "./maps/map-object-diff.js?v=building-share-2g";
+import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback} from "./maps/map-object-diff.js?v=building-share-2h";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=osm-base-changes-20261206";
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
@@ -2299,11 +2299,12 @@ const mapSessions=new Map();
 // Step 2-A: opt-in, only exact whole-building immutable CPU geometry.
 // No extra geometry cache, no regrouping, no wait for the other map.
 const buildingShareMode=new URLSearchParams(location.search).get('mapshare');
-const buildingShareEnabled=['1','2','3','4','5'].includes(buildingShareMode);
-const buildingReuseEnabled=['2','3','4','5'].includes(buildingShareMode);
-const releaseBuildArrays=['3','4','5'].includes(buildingShareMode);
-const groupedBuildingShare=buildingShareMode==='4'||buildingShareMode==='5';
-const idleBuildingShare=buildingShareMode==='5';
+const buildingShareEnabled=['1','2','3','4','5','6'].includes(buildingShareMode);
+const buildingReuseEnabled=['2','3','4','5','6'].includes(buildingShareMode);
+const releaseBuildArrays=['3','4','5','6'].includes(buildingShareMode);
+const groupedBuildingShare=['4','5','6'].includes(buildingShareMode);
+const idleBuildingShare=['5','6'].includes(buildingShareMode);
+const interactiveIdleShare=buildingShareMode==='6';
 function shareBuildingGeometry(world,key,data){
  if(!buildingShareEnabled||activeWorld!=='matsudo')return null;
  const other=world===matsudoMaps.old?matsudoMaps.new:world===matsudoMaps.new?matsudoMaps.old:null;
@@ -2346,10 +2347,16 @@ function startIdleBuildingShare(){
  const run={old,newer};idleShareRun=run;
  addMapDebug('MapShare: 余裕時再集約 開始 / '+(nativeIdle?'native idle':'Safari互換フレーム余裕推定'));
  const current=()=>idleShareRun===run&&activeWorld==='matsudo'&&matsudoMaps.old===old&&matsudoMaps.new===newer;
- const options={createGeometry:createMeshGeometry,isCached:g=>rendererRetainsGeometry([rendererA,rendererB],g)};
+ const protectedKey=()=>{
+  if(!activeOsmEditors)return null;
+  const b=editorPreviewContext?.building;
+  return activeOsmEditors===1&&b?.osmType&&b.osmId!=null?b.osmType+'/'+b.osmId:null;
+ };
+ const options={createGeometry:createMeshGeometry,isCached:g=>rendererRetainsGeometry([rendererA,rendererB],g),
+  isProtected:key=>interactiveIdleShare&&key===protectedKey()};
  let work=regroupIdleBuildings(old,newer,options),phase=0,vertices=0,meshes=0,blocked=0,peak=0,steps=0,slices=0,skipped=0,lastReport=performance.now();
  const reasons=new Map();let observed=null,consecutiveSkips=0;
- const pauseReason=()=>document.hidden?'hidden':warpInProgress?'warp':activeOsmEditors?'editor':activeGamePointers.size?'input':mapSessions.size?'generation':null;
+ const pauseReason=()=>document.hidden?'hidden':warpInProgress?'warp':activeOsmEditors&&(!interactiveIdleShare||!protectedKey())?'editor':!interactiveIdleShare&&activeGamePointers.size?'input':mapSessions.size?'generation':null;
  const eligible=()=>!pauseReason();
  const diagnostic=()=>[...reasons].map(([k,v])=>k+':'+v).join(',')+(observed?' / frame min/median/max '+[observed.low,observed.median,observed.high].map(v=>v.toFixed(1)).join('/')+'ms'+(observed.lag===undefined?'':' / timer '+observed.lag.toFixed(1)+'ms'):'');
  const schedule=()=>nativeIdle?window.requestIdleCallback(step):scheduleMapIdleFallback(step,{
