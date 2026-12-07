@@ -17,8 +17,8 @@
 
 ### 新旧マップ世代管理・生成制御（新計画）
 - Step 1：松戸0_0・上野-6_-4のGeofabrik生成と一括公開対応。実データ2タイル生成・一括公開確認済み（B 47794931439、C 47807247350）。
-- Step 2：最新・前回世代の自動管理を実装。最新・前回各2タイルとindex一致確認済み。前回PBFハッシュ欠損のため異なるPBF世代の証明は未確認。Step 3：旧ボタンをGeofabrik前回、新ボタンを最新へ変更（Actions・Safari確認待ち）、Step 4：旧OSM廃止・保護ルール整理、Step 5：表示中の地図のみ生成・不要な未完了生成の中断・完了済み再利用を実装（Safari 4/6 PASS：旧のみ・新のみ・中断・ヘリ操作。再利用とA/B完走未確認）、Step 6：新旧独立セッション・協調並行生成・一時停止再開を実装、onLog修正後Safariで新旧完走・双方の途中再開PASS（新7772/旧7684、頂点362916/317628）。最大フレーム間隔1106ms、100ms超237回（停止・切替・A/B混在）。Worker化は保留しiPhoneの負荷軽減を優先。描画範囲外メッシュのSnapshot登録抑制を実装。道路・鉄道共通化2035433は近傍建物の生成開始遅延のため撤回し、従来の近傍優先生成へ復元。新旧JSONは独立維持、3Dオブジェクト単位の共有と適切な塊への集約、現在地優先を構想中。要件合意までコード変更しない。メモリ管理は残る、Step 7：総合検証。
-- 旧OSMは置き換え確認まで保持。固定Engineは変更しない。
+- Step 2：最新・前回世代の自動管理を実装。最新・前回各2タイルとindex一致確認済み。前回PBFハッシュ欠損のため異なるPBF世代の証明は未確認。Step 3：旧ボタンをGeofabrik前回、新ボタンを最新へ変更（Actions 47823839420成功・ユーザー実機PASS）、Step 4：従来のOSM tiles-2kmを廃止・保護対象整理（削除後Actions・実機確認待ち）、Step 5：表示中の地図のみ生成・不要な未完了生成の中断・完了済み再利用を実装（Safari 4/6 PASS：旧のみ・新のみ・中断・ヘリ操作。再利用とA/B完走未確認）、Step 6：新旧独立セッション・協調並行生成・一時停止再開を実装、onLog修正後Safariで新旧完走・双方の途中再開PASS（新7772/旧7684、頂点362916/317628）。最大フレーム間隔1106ms、100ms超237回（停止・切替・A/B混在）。Worker化は保留しiPhoneの負荷軽減を優先。描画範囲外メッシュのSnapshot登録抑制を実装。道路・鉄道共通化2035433は近傍建物の生成開始遅延のため撤回し、従来の近傍優先生成へ復元。新旧JSONは独立維持、3Dオブジェクト単位の共有と適切な塊への集約、現在地優先を構想中。要件合意までコード変更しない。メモリ管理は残る、Step 7：総合検証。
+- 旧OSMは置き換え実機PASS後に廃止。Geofabrik最新・前回世代は保持する。固定Engineは変更しない。
 
 ### 3Dオブジェクト共通化（CPU）
 - 目的：iPhone Safariの新旧A/B同時表示の発熱・クラッシュを抑え、新新表示に近い負荷を目指す。
@@ -57,7 +57,6 @@
 
 ### 地図の自動更新・配信
 - Geofabrik関東PBF→松戸2km JSON→コミット・Pages公開（A→B→C）。Aは毎日10:17 JST指定。起動遅延の根因未特定。最新バッチはActionsで確認。
-- 旧2km索引と本体の不整合を再調査（11/22時点559枚対84枚）。保護・公開サイズを考慮。配信index・本体・端末キャッシュ一致を必要時確認。
 
 ### 描画・店舗外観・UI
 - 個別未確認：KFC・吉野家・みずほのWikidata除外、日高屋・まねきねこ・楽天モバイルの旧専用PNG撤去（楽天はbrand:wikidata不足）、自動ドア道路優先（星乃珈琲の壁面番号不一致）、編集プレビュー非同期ロゴ、屋根着色、SVG直接Reverse補正、P154比率、鳥貴族東口、画像形式別対応。総合外観PASSを個別・全端末・A/B網羅PASSと混同しない。
@@ -70,7 +69,7 @@
 
 ## 3. 現行仕様
 - ゲーム：[dev.html](../komorebi3d/dev.html)、森／松戸、ヘリ、A=WebGL、B=Three.js。UIはbuild-ui.mjsと共通部品、4枠・6種類のパネル。mockは3Dなし・ストレージ読み取り専用。
-- 地図：map-loader.js、旧/新Geofabrik静的JSONを独立取得、起動時Overpassなし。map-builder.js / map-labels.js / map-occupants.js、6ms生成予算・rAF+setTimeout維持。自動選択200m・探索80ms/安定120ms、タップ距離制限なし。
+- 地図：map-loader.js、Geofabrik前回/最新世代の静的JSONを独立取得、起動時Overpassなし。map-builder.js / map-labels.js / map-occupants.js、6ms生成予算・rAF+setTimeout維持。自動選択200m・探索80ms/安定120ms、タップ距離制限なし。
 - OSM：TEST/PROD別認証キー・Client ID、OAuth/PKCE共通。version競合HTTP409、確認差分のみ適用、未変更タグ保持、自動再送信なし、送信中操作制御。
 - 保存：osm-pending-changes.js、komorebi3d:osm-tag-changes:v2:<type>/<id>（1要素1キー）。{type,id,osmVersion,changes,baseTags}、null=未送信・正整数=本番成功。連続編集は最初のbaseTagsと累積changes保持。旧v2移行/削除なし、旧baseTags:null対応。店舗名changes→baseTags。新地図へ一度重畳、本番version以上/手動タグ一致で自動開放。手動保存・開放維持。
 - 建物/店舗は別要素。同名別ID保持、同一店舗ID先着。内包・最小建物優先、外周1m以内は曖昧でない時のみ警告付き補完。levelは0始まり、明示height/階数優先、欠損は店舗level推定、1階4m・推定上限180m。末尾セミコロン描画時のみ許容、元タグ保持。
@@ -81,7 +80,7 @@
 - 松戸カメラnearは高度連動、far=2200m。編集前/ドラフトのA/Bビルプレビュー、編集前固定・編集後タグ変更で再生成。固定Engine不変。
 
 ## 4. 保護対象
-- 固定Engine参照 56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e、固定Engineテスト、森、地図原本、OAuth/PKCE、地図JSONログ。
+- 固定Engine参照 56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e、固定Engineテスト、森、Geofabrik最新・前回世代の地図原本、OAuth/PKCE、地図JSONログ。
 - 本番OSM実送信禁止（Step 6合意まで）、旧v1キー自動移行・一括削除・ストレージ全消去禁止。
 - 巨大地面メッシュ分割/変更は対象外。公開時のゲームHTML自動再生成・上書き禁止。Devkitは任意、本体依存禁止。
 - 書き込み許可・検証区分・テスト方針・mock先行・開発情報更新は [開発ルール](rules/development.md) に従う。完了済み経緯はGit履歴、現行仕様・未完了事項のみここへ残す。

@@ -1,6 +1,6 @@
 {
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
-  "matsudo": "旧2kmはGeofabrik前回世代、新2kmは最新世代を参照。",
+  "matsudo": "従来のOSM地図フォルダを廃止し、Geofabrik最新・前回世代へ統一。",
   "common": "Engine A/Bに汎用メッシュ個別解放APIを追加（Step 2-L、ゲーム接続前）。"
 }

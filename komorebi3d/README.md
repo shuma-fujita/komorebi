@@ -11,7 +11,7 @@ Komorebi Engineを利用するモバイル向け3Dゲームです。
 3. **UI承認後にdevへ同期：** `node komorebi3d/build-ui.mjs --sync-dev`。共有CSSとパネルHTML部分だけを `dev.html` に同期し、ゲーム本体のJavaScriptや固定Engine参照は維持する。mockも再生成する。
 4. **検証：** `node komorebi3d/build-ui.mjs --check-mock`（mockのみ）、`node komorebi3d/build-ui.mjs --check`（dev・mock両方）。Pages Actionsでも両方の一致を検査。不一致時は公開前に停止する。
 
-**禁止事項：** デプロイ時に `dev.html` を上書き再生成しない。mockにゲームエンジン・3D Canvasを導入しない。`dev.template.html`、`mock.template.html`、旧 `build-dev.mjs` は廃止。固定Engine・森林・2km地図原本、OAuth/PKCE、GitHub Actions SecretsのClient ID挿入はこのUIビルドとは独立して維持する。
+**禁止事項：** デプロイ時に `dev.html` を上書き再生成しない。mockにゲームエンジン・3D Canvasを導入しない。`dev.template.html`、`mock.template.html`、旧 `build-dev.mjs` は廃止。固定Engine・森林・Geofabrik最新/前回世代の2km地図原本、OAuth/PKCE、GitHub Actions SecretsのClient ID挿入はこのUIビルドとは独立して維持する。
 
 ゲーム動作、UIの見た目、Actions公開、iPhone Safari実機PASSは別々に確認し、`docs/STATUS.md` に記録する。
 
