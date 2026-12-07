@@ -388,23 +388,16 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    const pinkSpans=resolveLoveHotelFloorSpans(e.id,loveHotelBuildings,tags,height,inferredLevels)||[];
    const buildingMesh=buildings[e.id%palette.length],buildingStart=buildingMesh.positions.length;
    const foodSpans=resolveFoodPaint(foodBuildings.get(e.id),tags,height,inferredLevels);
-   const assessWalls=()=>{
-    const nearby=new Map();
-    for(let x=Math.floor((minX-35)/CELL);x<=Math.floor((maxX+35)/CELL);x++)
-     for(let z=Math.floor((minZ-35)/CELL);z<=Math.floor((maxZ+35)/CELL);z++)
-      for(const other of buildingCells.get(cellKey(x,z))||[])
-       if(other.id!==e.id)nearby.set(other.id,other.points);
-    const nearbyBuildings=[...nearby.values()];
-    const blockedWalls=blockedBuildingWalls(p,nearbyBuildings);
-    const facadeAssessment=assessFacadeWalls(p,roadSegments,nearbyBuildings,blockedWalls);
-    const frontEdge=selectEntranceWall(p,roadSegments,nearbyBuildings,CONVENIENCE_DOOR_WIDTH_M,blockedWalls,facadeAssessment);
-    const logoWallIndices=selectLogoWalls(p,roadSegments,nearbyBuildings,blockedWalls,facadeAssessment);
-    return {blockedWalls,facadeAssessment,frontEdge,logoWallIndices};
-   };
-   // The same footprint and surroundings apply to every overlay and shell
-   // within this synchronous swap; logo-dependent painting remains separate.
-   const {blockedWalls,facadeAssessment,frontEdge,logoWallIndices}=targetOnly
-    ?reuse('walls:'+e.type+'/'+e.id,assessWalls):assessWalls();
+   const nearby=new Map();
+   for(let x=Math.floor((minX-35)/CELL);x<=Math.floor((maxX+35)/CELL);x++)
+    for(let z=Math.floor((minZ-35)/CELL);z<=Math.floor((maxZ+35)/CELL);z++)
+     for(const other of buildingCells.get(cellKey(x,z))||[])
+      if(other.id!==e.id)nearby.set(other.id,other.points);
+   const nearbyBuildings=[...nearby.values()];
+   const blockedWalls=blockedBuildingWalls(p,nearbyBuildings);
+   const facadeAssessment=assessFacadeWalls(p,roadSegments,nearbyBuildings,blockedWalls);
+   const frontEdge=selectEntranceWall(p,roadSegments,nearbyBuildings,CONVENIENCE_DOOR_WIDTH_M,blockedWalls,facadeAssessment);
+   const logoWallIndices=selectLogoWalls(p,roadSegments,nearbyBuildings,blockedWalls,facadeAssessment);
    // Shared POI / building association. The tagged
    // zero-based 'level' owns placement; no station/building/floor IDs here.
    // Only actual rendered storefront spans can reserve a floor against a PNG logo.
