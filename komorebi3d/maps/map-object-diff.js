@@ -199,3 +199,31 @@ export function rendererRetainsGeometry(renderers,geometry){
  }
  return false;
 }
+
+// Safari fallback: independent, opportunistic frame sampling, no forced deadline.
+export function scheduleMapIdleFallback(step,{raf,timer,now,current,eligible}){
+ // Sample a few consecutive frames, not the game's frame loop.
+ timer(()=>{
+  if(!current())return;
+  if(!eligible()){step(null);return;}
+  let previous=null;const gaps=[];
+  function sample(t){
+   if(!current())return;
+   if(!eligible()){step(null);return;}
+   if(previous!==null)gaps.push(t-previous);
+   previous=t;
+   if(gaps.length<3){raf(sample);return;}
+   const low=Math.min(...gaps),high=Math.max(...gaps);
+   // Conservative estimate for stable 60/30 Hz and faster displays.
+   // Reject slow or irregular frames rather than forcing progress.
+   if(low<4||high>35||high-low>4){step(null);return;}
+   const frameEnd=t+Math.min(low,33.3)-5;
+   timer(()=>{
+    if(!current())return;
+    if(!eligible()||frameEnd-now()<3){step(null);return;}
+    step({timeRemaining:()=>Math.max(0,frameEnd-now())});
+   },0);
+  }
+  raf(sample);
+ },80);
+}

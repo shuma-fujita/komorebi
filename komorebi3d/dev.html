@@ -779,7 +779,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
-import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry} from "./maps/map-object-diff.js?v=building-share-2e";
+import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback} from "./maps/map-object-diff.js?v=building-share-2f";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=osm-base-changes-20261206";
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
@@ -2335,38 +2335,48 @@ function logBuildingShare(){
  if(groupedBuildingShare)addMapDebug('MapShare: 集約建物共有 '+(a.groupHits+b.groupHits)+'メッシュ / 建物 '+(a.groupBuildings+b.groupBuildings)+'回 / 頂点 '+(a.groupVertices+b.groupVertices)+'（累積）');
 }
 
-// Step 2-E: only real browser idle time, after both maps finish.
-// No timeout forcing work, no changes to the generation/frame budget.
+// Step 2-E/F: native idle or conservative frame-slack estimate after both maps finish.
+// No forced work, no changes to the generation/frame budget.
 let idleShareRun=null;
 function startIdleBuildingShare(){
  if(!idleBuildingShare||activeWorld!=='matsudo')return;
  const old=matsudoMaps.old,newer=matsudoMaps.new;
  if(!old?.ready||!newer?.ready||idleShareRun?.old===old&&idleShareRun?.newer===newer)return;
- if(typeof window.requestIdleCallback!=='function'){addMapDebug('MapShare: 余裕時再集約 未対応ブラウザ（実行なし）');return;}
+ const nativeIdle=typeof window.requestIdleCallback==='function';
  const run={old,newer};idleShareRun=run;
+ addMapDebug('MapShare: 余裕時再集約 開始 / '+(nativeIdle?'native idle':'Safari互換フレーム余裕推定'));
  const current=()=>idleShareRun===run&&activeWorld==='matsudo'&&matsudoMaps.old===old&&matsudoMaps.new===newer;
  const options={createGeometry:createMeshGeometry,isCached:g=>rendererRetainsGeometry([rendererA,rendererB],g)};
- let work=regroupIdleBuildings(old,newer,options),phase=0,vertices=0,meshes=0,blocked=0,peak=0;
+ let work=regroupIdleBuildings(old,newer,options),phase=0,vertices=0,meshes=0,blocked=0,peak=0,steps=0,slices=0,skipped=0,lastReport=performance.now();
+ const eligible=()=>!document.hidden&&!warpInProgress&&!activeOsmEditors&&!activeGamePointers.size&&!mapSessions.size;
+ const schedule=()=>nativeIdle?window.requestIdleCallback(step):scheduleMapIdleFallback(step,{
+  raf:fn=>requestAnimationFrame(fn),timer:(fn,ms)=>setTimeout(fn,ms),now:()=>performance.now(),current,eligible
+ });
  function step(deadline){
   if(!current())return;
-  if(!document.hidden&&!warpInProgress&&!activeOsmEditors&&!mapSessions.size&&deadline.timeRemaining()>=3){
-   const start=performance.now();
-   while(deadline.timeRemaining()>=3&&performance.now()-start<2){
+  if(eligible()&&deadline&&deadline.timeRemaining()>=3){
+   const start=performance.now();slices++;
+   while(deadline.timeRemaining()>=3&&performance.now()-start<(nativeIdle?2:1)){
+    steps++;
     const r=work.next();
     if(r.done){
      if(phase===0){phase=1;work=regroupIdleBuildings(newer,old,options);continue;}
      peak=Math.max(peak,performance.now()-start);
-     addMapDebug('MapShare: 余裕時再集約 完了 / 共有頂点 '+vertices+' / メッシュ削減 '+meshes+' / 保留候補 '+blocked+' / 最大片 '+peak.toFixed(1)+'ms');
+     addMapDebug('MapShare: 余裕時再集約 完了 / 共有頂点 '+vertices+' / メッシュ削減 '+meshes+' / 保留候補 '+blocked+' / 最大片 '+peak.toFixed(1)+'ms / 処理片 '+slices+' / 見送り '+skipped);
      logBuildingShare();return;
     }
     if(r.value?.vertices){vertices+=r.value.vertices;meshes+=r.value.meshes;}
     if(r.value?.blocked)blocked++;
    }
    peak=Math.max(peak,performance.now()-start);
+  }else skipped++;
+  if(performance.now()-lastReport>=15000){
+   lastReport=performance.now();
+   addMapDebug('MapShare: 余裕時再集約 進捗 / 処理ステップ '+steps+' / 共有頂点 '+vertices+' / 処理片 '+slices+' / 見送り '+skipped+' / 最大片 '+peak.toFixed(1)+'ms');
   }
-  window.requestIdleCallback(step);
+  schedule();
  }
- window.requestIdleCallback(step);
+ schedule();
 }
 
 // MapDiff Step 1: opt-in diagnostic after both existing builds finish.

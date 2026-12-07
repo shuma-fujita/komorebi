@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -101,3 +101,20 @@ assert.equal(rendererRetainsGeometry([{geometries:new Map([[ib,{}]])}],ib),true)
 assert.equal(rendererRetainsGeometry([{}],ib),true);
 assert.equal(rendererRetainsGeometry([{buffers:new Map()}],ib),false);
 console.log('idle cross-batch regroup PASS');
+
+function simulate(gaps,{eligible=true,lag=1,cancel=false}={}){
+ let clock=0,idx=0,out=[],queue=[],alive=true;
+ const timer=(fn,ms)=>queue.push(()=>{clock+=ms===0?lag:ms;fn();});
+ const raf=fn=>queue.push(()=>{clock+=gaps[idx++]??16.7;fn(clock);});
+ scheduleMapIdleFallback(d=>out.push(d?.timeRemaining()??null),{raf,timer,now:()=>clock,current:()=>alive,eligible:()=>eligible});
+ if(cancel)alive=false;
+ while(queue.length)queue.shift()();
+ return out;
+}
+assert.ok(simulate([16.7,16.7,16.7,16.7])[0]>3);
+assert.ok(simulate([33.3,33.3,33.3,33.3])[0]>3);
+assert.equal(simulate([16,16,40,16])[0],null);
+assert.equal(simulate([16,16,16,16],{lag:20})[0],null);
+assert.equal(simulate([16,16,16,16],{eligible:false})[0],null);
+assert.deepEqual(simulate([16,16,16,16],{cancel:true}),[]);
+console.log('idle scheduler fallback PASS');
