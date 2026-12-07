@@ -290,3 +290,130 @@ export function countMapGeometryKinds(worlds){
  }
  return result;
 }
+
+// Step 2-K: bounded two-sided regroup. Compare individual building spans,
+// independent of the original batch boundaries. No source geometry is kept
+// across yields, and no cached/aliased geometry is replaced.
+export function* regroupCommonBuildingParts(old,newer,{createGeometry,isCached,isProtected=()=>false,onProtected=()=>{},report,maxPositions=6000,maxMeshes=4,maxExtent=160}){
+ const names=['positions','normals','colors'],worlds=[old,newer];
+ const indices=[new Map(),new Map()],seeds=[];
+ for(let side=0;side<2;side++){
+  for(const [key,s] of worlds[side].buildingSlices){
+   let keys=indices[side].get(s.meshIndex);
+   if(!keys)indices[side].set(s.meshIndex,keys=[]);
+   keys.push(key);if(side===0)seeds.push(key);yield;
+  }
+ }
+ const tried=new WeakSet();
+ let serial=0;
+ function read(side,index){
+  const w=worlds[side],g=w.meshes[index],keys=indices[side].get(index);
+  if(!g||!keys?.length||keys.length>128||!Object.isFrozen(g)||!g.positions?.length||g.positions.length>maxPositions)return null;
+  if(names.some(n=>g[n]?.length!==g.positions.length))return null;
+  const spans=[];
+  for(const key of keys){
+   const s=w.buildingSlices.get(key);
+   if(!s||s.meshIndex!==index||w.genericPending?.has(key))return null;
+   if(isProtected(key)){onProtected();return null;}
+   if(!Number.isInteger(s.start)||!Number.isInteger(s.end)||s.end<=s.start||s.end%9!==0)return null;
+   spans.push({key,start:s.start,end:s.end,g});
+  }
+  spans.sort((a,b)=>a.start-b.start);let end=0;
+  for(const s of spans){if(s.start!==end)return null;end=s.end;}
+  return end===g.positions.length?{index,g,spans}:null;
+ }
+ function same(a,b){
+  if(a.end-a.start!==b.end-b.start)return false;
+  for(const n of names)for(let j=0;j<a.end-a.start;j++)if(!Object.is(a.g[n][a.start+j],b.g[n][b.start+j]))return false;
+  return true;
+ }
+ function exclusive(g){
+  let refs=0;
+  for(const w of worlds){
+   for(const x of w.meshes)if(x===g&&++refs>1)return false;
+   for(const x of w.liveMeshes.values())if(x===g)return false;
+  }
+  return refs===1;
+ }
+ function candidate(key){
+  const first=old.buildingSlices.get(key);
+  if(!first)return;
+  const firstGeometry=old.meshes[first.meshIndex];
+  if(!firstGeometry||tried.has(firstGeometry))return;
+  tried.add(firstGeometry);
+  const groups=[new Map(),new Map()],totals=[0,0];
+  function add(side,index){
+   if(groups[side].has(index))return true;
+   if(groups[side].size>=maxMeshes)return false;
+   const a=read(side,index);
+   if(!a||totals[side]+a.g.positions.length>maxPositions)return false;
+   // Cheap cache check first; exclusive aliases checked before allocation.
+   if(isCached(a.g))return false;
+   groups[side].set(index,a);totals[side]+=a.g.positions.length;return true;
+  }
+  if(!add(0,first.meshIndex)){report?.(isCached(firstGeometry)?'parts-engine-cache':'parts-ineligible',firstGeometry.vertexCount);return {blocked:true};}
+  // Expand via matching OSM keys, within a bounded local transaction.
+  for(let round=0;round<maxMeshes*2;round++){
+   const before=groups[0].size+groups[1].size;
+   for(let side=0;side<2;side++)for(const a of groups[side].values())for(const span of a.spans){
+    const other=worlds[1-side].buildingSlices.get(span.key);
+    if(other)add(1-side,other.meshIndex);
+   }
+   if(before===groups[0].size+groups[1].size)break;
+  }
+  if(!groups[1].size){report?.('parts-no-target',firstGeometry.vertexCount);return {blocked:true};}
+  const byKey=groups.map(gs=>new Map([...gs.values()].flatMap(a=>a.spans.map(s=>[s.key,s]))));
+  const common=[];
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  for(const [k,a] of byKey[0]){
+   const b=byKey[1].get(k);if(!b||!same(a,b))continue;
+   // Bound the shared chunk's actual horizontal extent, not generation order.
+   let loX=minX,hiX=maxX,loZ=minZ,hiZ=maxZ;
+   for(let j=a.start;j<a.end;j+=3){
+    const x=a.g.positions[j],z=a.g.positions[j+2];
+    loX=Math.min(loX,x);hiX=Math.max(hiX,x);loZ=Math.min(loZ,z);hiZ=Math.max(hiZ,z);
+   }
+   if(hiX-loX>maxExtent||hiZ-loZ>maxExtent)continue;
+   minX=loX;maxX=hiX;minZ=loZ;maxZ=hiZ;common.push(a);
+  }
+  if(!common.length){report?.('parts-no-match',firstGeometry.vertexCount);return;}
+  const keys=new Set(common.map(s=>s.key));
+  const rest=byKey.map(map=>[...map.values()].filter(s=>!keys.has(s.key)));
+  // Never increase per-world draw mesh count in this first experiment.
+  if(rest.some((r,side)=>1+Number(r.length>0)>groups[side].size)){
+   report?.('parts-mesh-count',common.reduce((n,s)=>n+(s.end-s.start)/3,0));return;
+  }
+  for(const gs of groups)for(const a of gs.values())if(!exclusive(a.g)){
+   report?.('parts-alias',firstGeometry.vertexCount);return {blocked:true};
+  }
+  // No yield between validation and atomic commit. All allocations precede mutation.
+  const build=(spans,id)=>{
+   const data={positions:[],normals:[],colors:[]},offsets=[];
+   for(const s of spans){
+    const start=data.positions.length;
+    for(const n of names)for(let j=s.start;j<s.end;j++)data[n].push(s.g[n][j]);
+    offsets.push({key:s.key,start,end:data.positions.length});
+   }
+   return {geometry:createGeometry({id,...data}),offsets};
+  };
+  const id='map-parts:'+firstGeometry.id+':'+ ++serial;
+  const shared=build(common,id+':common');
+  const residual=rest.map((r,side)=>r.length?build(r,id+':'+side):null);
+  let removed=0;
+  for(let side=0;side<2;side++){
+   const w=worlds[side],slots=[...groups[side].keys()];
+   for(const slot of slots){w.meshes[slot]=null;indices[side].delete(slot);}
+   function put(slot,item){
+    w.meshes[slot]=item.geometry;if(w.meshKinds)w.meshKinds[slot]='building';
+    indices[side].set(slot,item.offsets.map(s=>s.key));
+    for(const s of item.offsets)Object.assign(w.buildingSlices.get(s.key),{meshIndex:slot,start:s.start,end:s.end});
+   }
+   put(slots[0],shared);
+   if(residual[side])put(slots[1],residual[side]);
+   removed+=slots.length-1-Number(!!residual[side]);
+  }
+  report?.('parts-shared',shared.geometry.vertexCount);
+  return {vertices:shared.geometry.vertexCount,meshes:removed};
+ }
+ for(const key of seeds)yield candidate(key);
+}

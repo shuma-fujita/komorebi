@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds,regroupCommonBuildingParts} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -151,3 +151,26 @@ assert.equal(findReusablePlainBuildingSpan(groupWorld,'way/1',{...input,shape:'c
 [...regroupIdleBuildings(idleAnchor,idleTarget(),{...opts,isCached:g=>g===ib,report:(r,n)=>why.push([r,n])})];assert.deepEqual(why.pop(),['engine-cache',6]);
 [...regroupIdleBuildings(idleAnchor,idleTarget(),{...opts,report:(r,n)=>why.push([r,n])})];assert.deepEqual(why.pop(),['shared',6]);
 console.log('share reason diagnostics PASS');
+
+// Neither original group is entirely shared. Regroup matching parts across both
+// worlds, retain unequal buildings, preserve per-world mesh count and edit spans.
+const pa=makeIdleGeometry('pa',[...ix,...iy]),pb=makeIdleGeometry('pb',iz);
+const pc=makeIdleGeometry('pc',[...ix,...iz]),pd=makeIdleGeometry('pd',Array(9).fill(4));
+const partsOld=()=>idleWorld([pa,pb],[['x',0,0,9],['y',0,9,18],['z',1,0,9]]);
+const partsNew=()=>idleWorld([pc,pd],[['x',0,0,9],['z',0,9,18],['y',1,0,9]]);
+const po=partsOld(),pn=partsNew();
+const snapshotParts=w=>Object.fromEntries([...w.buildingSlices].map(([k,s])=>[k,['positions','normals','colors'].map(n=>w.meshes[s.meshIndex][n].slice(s.start,s.end))]));
+const beforeParts=[snapshotParts(po),snapshotParts(pn)];
+const partsResults=[...regroupCommonBuildingParts(po,pn,opts)].filter(Boolean);
+assert.equal(partsResults.some(r=>r.vertices===6),true);
+assert.equal(po.meshes[0],pn.meshes[0]);
+assert.deepEqual([snapshotParts(po),snapshotParts(pn)],beforeParts);
+assert.equal(po.meshes.filter(Boolean).length,2);assert.equal(pn.meshes.filter(Boolean).length,2);
+assert.equal(countRetainedMapGeometry([po,pn]).uniqueVertices,12);
+for(const guard of [{isCached:g=>g===pa},{isProtected:k=>k==='x'}]){
+ const a=partsOld(),b=partsNew();[...regroupCommonBuildingParts(a,b,{...opts,...guard})];
+ assert.equal(a.meshes[0],pa);
+}
+const aliasOld=partsOld(),aliasNew=partsNew();aliasNew.liveMeshes.set('alias',pa);
+[...regroupCommonBuildingParts(aliasOld,aliasNew,opts)];assert.equal(aliasOld.meshes[0],pa);
+console.log('independent building parts PASS');

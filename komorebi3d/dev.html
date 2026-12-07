@@ -779,7 +779,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
-import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds} from "./maps/map-object-diff.js?v=building-share-2j";
+import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds,regroupCommonBuildingParts} from "./maps/map-object-diff.js?v=building-share-2k";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=osm-base-changes-20261206";
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
@@ -2299,12 +2299,13 @@ const mapSessions=new Map();
 // Step 2-A: opt-in, only exact whole-building immutable CPU geometry.
 // No extra geometry cache, no regrouping, no wait for the other map.
 const buildingShareMode=new URLSearchParams(location.search).get('mapshare');
-const buildingShareEnabled=['1','2','3','4','5','6'].includes(buildingShareMode);
-const buildingReuseEnabled=['2','3','4','5','6'].includes(buildingShareMode);
-const releaseBuildArrays=['3','4','5','6'].includes(buildingShareMode);
-const groupedBuildingShare=['4','5','6'].includes(buildingShareMode);
-const idleBuildingShare=['5','6'].includes(buildingShareMode);
-const interactiveIdleShare=buildingShareMode==='6';
+const buildingShareEnabled=['1','2','3','4','5','6','7'].includes(buildingShareMode);
+const buildingReuseEnabled=['2','3','4','5','6','7'].includes(buildingShareMode);
+const releaseBuildArrays=['3','4','5','6','7'].includes(buildingShareMode);
+const groupedBuildingShare=['4','5','6','7'].includes(buildingShareMode);
+const idleBuildingShare=['5','6','7'].includes(buildingShareMode);
+const independentBuildingShare=buildingShareMode==='7';
+const interactiveIdleShare=buildingShareMode==='6'||independentBuildingShare;
 const diagnoseMeshKinds=interactiveIdleShare&&new URLSearchParams(location.search).get('mapkind')==='1';
 const diagnoseShareReasons=interactiveIdleShare&&new URLSearchParams(location.search).get('mapreason')==='1';
 function shareReasonRecorder(world,stage,vertices=0){
@@ -2363,7 +2364,7 @@ function startIdleBuildingShare(){
  if(!old?.ready||!newer?.ready||idleShareRun?.old===old&&idleShareRun?.newer===newer)return;
  const nativeIdle=typeof window.requestIdleCallback==='function';
  const run={old,newer};idleShareRun=run;
- addMapDebug('MapShare: 余裕時再集約 開始 / '+(nativeIdle?'native idle':'Safari互換フレーム余裕推定'));
+ addMapDebug('MapShare: 余裕時再集約 開始 / '+(nativeIdle?'native idle':'Safari互換フレーム余裕推定')+(independentBuildingShare?' / 建物単位・両側再集約':''));
  const current=()=>idleShareRun===run&&activeWorld==='matsudo'&&matsudoMaps.old===old&&matsudoMaps.new===newer;
  const protectedKey=()=>{
   if(!activeOsmEditors)return null;
@@ -2376,7 +2377,7 @@ function startIdleBuildingShare(){
  const reportIdleReasons=()=>{if(diagnoseShareReasons)addMapDebug('MapReason: 再集約 / '+Object.entries(idleReasons).map(([k,v])=>k+':'+v.count+'('+v.vertices+'頂点)').join(',')+'（候補累積・両方向重複あり）');};
  const options={createGeometry:createMeshGeometry,isCached:g=>rendererRetainsGeometry([rendererA,rendererB],g),
   isProtected:key=>interactiveIdleShare&&key===protectedKey(),onProtected:()=>protectedCandidates++,report:reportIdle};
- let work=regroupIdleBuildings(old,newer,options),phase=0,vertices=0,meshes=0,blocked=0,peak=0,steps=0,slices=0,skipped=0,lastReport=performance.now();
+ let work=independentBuildingShare?regroupCommonBuildingParts(old,newer,options):regroupIdleBuildings(old,newer,options),phase=independentBuildingShare?1:0,vertices=0,meshes=0,blocked=0,peak=0,steps=0,slices=0,skipped=0,lastReport=performance.now();
  const reasons=new Map();let observed=null,consecutiveSkips=0;
  const activity={input:0,moving:0,editor:0,stationary:0};
  const readPose=()=>{const state=core.getState();return {x:state.x,z:state.z,y:flightAltitude};};
