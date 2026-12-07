@@ -54,9 +54,9 @@ function localContext(map,raw,origin){
  }
  return {tile:map.tile,elements};
 }
-function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null){
+function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,sharedContext=null){
  const id=keyOf(building);
- const context=measureStartup('logo:swap-context',id,()=>localContext(map,building,origin));
+ const context=sharedContext??measureStartup('logo:swap-context',id,()=>localContext(map,building,origin));
  const result=measureStartup(remoteLogoOnly?'logo:swap-overlay-build':wallShellReadyLogos?'logo:swap-shell-build':'logo:swap-edit-build',id,()=>buildMap(context,{
   halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos}));
  return measureStartup('logo:swap-extract',id,()=>{
@@ -182,8 +182,11 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  if(!wanted.length)return false;
  const origin=world.sourceMap.tile?tileCenterWgs84(world.sourceMap.tile):
   {latitude:35.78444,longitude:139.90061};
+ // Reuse only within this synchronous swap. A later swap or OSM edit
+ // always collects fresh surroundings; no persistent map cache is retained.
+ const context=measureStartup('logo:swap-context',id,()=>localContext(world.sourceMap,building,origin));
  const overlay=(candidate,coveredDomains)=>rebuildOne(
-  world.sourceMap,building,origin,null,candidate,coveredDomains);
+  world.sourceMap,building,origin,null,candidate,coveredDomains,null,context);
  const keyDomain=candidate=>candidate.slice('registry:'.length,candidate.lastIndexOf(':'));
  const valid=(part,candidate)=>part.texturedFaces.some(face=>
   face.remoteLogoId===candidate&&face.positions.length);
@@ -207,7 +210,6 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  const newlyCovered=new Set([...incoming.keys()].filter(candidate=>candidate.startsWith('registry:'))
   .map(keyDomain));
  if(newlyCovered.size){
-  const context=measureStartup('logo:swap-context',id,()=>localContext(world.sourceMap,building,origin));
   const tenants=measureStartup('logo:swap-registry-match',id,()=>matchLogoBuildings(context.elements,point=>projected(point,origin),1000).get(building.id)||[]);
   const linkedQids=new Set(tenants.filter(store=>newlyCovered.has(store.brand?.registryDomain))
    .map(store=>store.brand?.wikidataId).filter(Boolean));
@@ -222,7 +224,7 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  // Stage the wall-shell replacement BEFORE modifying the live scene.
  // The same paintLogoBuilding() / imageWallExclusions() path is used for
  // PNG, Wiki and Registry, including ground-floor glass backing.
- const shell=rebuildOne(world.sourceMap,building,origin,null,null,null,accepted);
+ const shell=rebuildOne(world.sourceMap,building,origin,null,null,null,accepted,context);
  const shellGeometry=shell.data?.positions.length?measureStartup('logo:swap-shell-geometry',id,()=>createMeshGeometry({
   id:'matsudo:facade-wall:'+id+':'+ ++revision,...shell.data
  })):null;
