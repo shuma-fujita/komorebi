@@ -144,11 +144,36 @@ function roadStyle(highway){
  const width=pedestrian?(highway==='pedestrian'?6:2.2):['primary','secondary','tertiary','trunk'].includes(highway)?10:['service','residential','unclassified'].includes(highway)?5.5:3.2;
  return {pedestrian,width,highway};
 }
+// A world-scoped pool shares only exact transport geometry inputs. Grouping
+// is independent of frame budget, source order and helicopter movement.
+export function transportGeometryGroups(elements,xy){
+ const cells=new Map();
+ for(const e of elements){
+  const tags=e.tags||{},geometry=e.geometry||[];
+  if(geometry.length<2)continue;
+  const road=tags.highway&&!['construction','proposed'].includes(tags.highway);
+  const rail=!road&&['rail','light_rail','tram'].includes(tags.railway);
+  if(!road&&!rail)continue;
+  const points=geometry.map(xy);
+  const style=road?roadStyle(tags.highway):null;
+  const kind=road?(style.pedestrian?'walk':'road'):'rail';
+  const cell=kind+':'+Math.floor(points[0][0]/100)+':'+Math.floor(points[0][1]/100);
+  if(!cells.has(cell))cells.set(cell,[]);
+  cells.get(cell).push({key:e.type+'/'+e.id,points,
+   width:road?style.width:3.1,tint:road?(style.pedestrian?0xc7c6b4:0x596570):0x806e65,
+   y:road?(style.pedestrian?.052:.047):.075});
+ }
+ return [...cells.values()].map(entries=>{
+  entries.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
+  return entries;
+ });
+}
+
 // Convert verified OSM map data into renderer-independent meshes and roof labels.
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,transportPool=null,transportStats=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -352,6 +377,25 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
  let buildingCount=0,roadCount=0,railCount=0;
  // Make terrain visible before entering the CPU-intensive feature loop.
  yield {type:'batch',batch:displayBatches[0],processed:0,total:featureQueue.total};
+ const shareTransport=Boolean(transportPool&&!targetOnly&&!remoteLogoOnly&&!wallShellReadyLogos);
+ if(shareTransport){
+  for(const entries of transportGeometryGroups(map.elements,xy)){
+   const signature=JSON.stringify(entries);
+   let mesh=transportPool.get(signature);
+   if(mesh){if(transportStats)transportStats.hits++;}
+   else{
+    mesh=builder();
+    for(const entry of entries)strip(mesh,entry.points,entry.width,entry.tint,entry.y);
+    transportPool.set(signature,mesh);
+    if(transportStats)transportStats.misses++;
+   }
+   if(!mesh.positions.length)continue;
+   if(transportStats)transportStats.vertices+=mesh.positions.length/3;
+   const batch={meshes:[mesh],labels:[],mapFeatures:[],texturedFaces:[],start:-1,end:-1};
+   displayBatches.push(batch);
+   yield {type:'batch',batch,processed:0,total:featureQueue.total};
+  }
+ }
  for(let remaining=featureQueue.total;remaining>0;remaining--){
   const {element:e,index}=featureQueue.takeNext();
   function processElement(){
@@ -484,11 +528,11 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   if(targetOnly)return;
   if(tags.highway&&!['construction','proposed'].includes(tags.highway)){
    const {pedestrian,width}=roadStyle(tags.highway);
-   strip(pedestrian?walks:roads,p,width,pedestrian?0xc7c6b4:0x596570,pedestrian?.052:.047);
+   if(!shareTransport)strip(pedestrian?walks:roads,p,width,pedestrian?0xc7c6b4:0x596570,pedestrian?.052:.047);
    {const feature={type:'road',points:p};mapFeatures.push(feature);originalOrder.set(feature,index);}
    roadCount++;
   }else if(tags.railway&&['rail','light_rail','tram'].includes(tags.railway)){
-   strip(rails,p,3.1,0x806e65,.075);{const feature={type:'rail',points:p};mapFeatures.push(feature);originalOrder.set(feature,index);}railCount++;
+   if(!shareTransport)strip(rails,p,3.1,0x806e65,.075);{const feature={type:'rail',points:p};mapFeatures.push(feature);originalOrder.set(feature,index);}railCount++;
   }
 
   }
