@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -29,3 +29,14 @@ other.liveMeshes.set('way/2',Object.freeze({...g,id:'edited',positions:Array(9).
 assert.equal(matchingBuildingGeometry(other,'way/2',data),null);
 assert.equal(g.positions[0],1);
 console.log('building sharing PASS');
+
+const input={shape:'same',element:{type:'way',id:1,tags:{building:'yes'}}};
+const plain={meshes:[g],buildingSlices:new Map([['way/1',{meshIndex:0,start:0,end:9,plainInput:input}]])};
+assert.equal(findReusablePlainBuilding(plain,'way/1',input),g);
+assert.equal(findReusablePlainBuilding(plain,'way/1',{...input,shape:'changed'}),null);
+assert.equal(findReusablePlainBuilding(plain,'way/1',{...input,element:{...input.element,tags:{building:'yes',height:'20'}}}),null);
+plain.buildingSlices.get('way/1').end=6;
+assert.equal(findReusablePlainBuilding(plain,'way/1',input),null);
+plain.buildingSlices.delete('way/1');
+assert.equal(findReusablePlainBuilding(plain,'way/1',input),null);
+console.log('plain building generation reuse PASS');

@@ -779,7 +779,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
-import {matchingBuildingGeometry} from "./maps/map-object-diff.js?v=building-share-2a";
+import {matchingBuildingGeometry,findReusablePlainBuilding} from "./maps/map-object-diff.js?v=building-share-2b";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=osm-base-changes-20261206";
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
@@ -2298,7 +2298,9 @@ let mapLoadToken=0;
 const mapSessions=new Map();
 // Step 2-A: opt-in, only exact whole-building immutable CPU geometry.
 // No extra geometry cache, no regrouping, no wait for the other map.
-const buildingShareEnabled=new URLSearchParams(location.search).get('mapshare')==='1';
+const buildingShareMode=new URLSearchParams(location.search).get('mapshare');
+const buildingShareEnabled=buildingShareMode==='1'||buildingShareMode==='2';
+const buildingReuseEnabled=buildingShareMode==='2';
 function shareBuildingGeometry(world,key,data){
  if(!buildingShareEnabled||activeWorld!=='matsudo')return null;
  const other=world===matsudoMaps.old?matsudoMaps.new:world===matsudoMaps.new?matsudoMaps.old:null;
@@ -2322,6 +2324,7 @@ function logBuildingShare(){
  if(!old?.ready||!newer?.ready)return;
  const a=old.buildingShareStats,b=newer.buildingShareStats;
  addMapDebug('MapShare: 生成時共有 '+(a.hits+b.hits)+'回 / 頂点 '+(a.vertices+b.vertices)+'（累積・現存量ではない）');
+ if(buildingReuseEnabled)addMapDebug('MapShare: 建物生成省略 '+(a.skipped+b.skipped)+'回 / 頂点 '+(a.skippedVertices+b.skippedVertices)+'（壁・屋根の生成省略、集約コピーあり）');
 }
 
 // MapDiff Step 1: opt-in diagnostic after both existing builds finish.
@@ -2594,11 +2597,17 @@ async function loadMatsudoMapInBackground(source){
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
     const profile=createMapBuildProfiler();
     const builder=createMapBuildSteps(map,{
-     halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,splitPreparation:true,profile
+     halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,splitPreparation:true,profile,
+     plainBuildingReuse:buildingReuseEnabled&&activeWorld==='matsudo'?(key,input)=>{
+      const other=matsudoMaps[source==='old'?'new':'old'];
+      const shared=findReusablePlainBuilding(other,key,input);
+      if(shared){displayed.buildingShareStats.skipped++;displayed.buildingShareStats.skippedVertices+=shared.vertexCount;}
+      return shared;
+     }:null
     });
     const displayed={meshes:[],texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
      sourceMap:map,tileFilename:map.tileFilename,
-     buildingShareStats:{hits:0,vertices:0},buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),genericFallbacks:new Map(),
+     buildingShareStats:{hits:0,vertices:0,skipped:0,skippedVertices:0},buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),genericFallbacks:new Map(),
      registryLogoIndex:null,
      genericLogoPriority:{centers:new Map(),focusX:game.x,focusZ:game.z,order:null,dirty:true},
      ready:false,deferredEdits:new Map(),deferredReviewKeys:new Set()};
@@ -2726,7 +2735,8 @@ async function loadMatsudoMapInBackground(source){
       displayed.texturedFaces.push(...(batch.texturedFaces||[]));
       for(const slice of batch.buildingSlices||[])
        displayed.buildingSlices.set(slice.osmKey,{
-        meshIndex:meshOffset+slice.meshIndex,start:slice.start,end:slice.end
+        meshIndex:meshOffset+slice.meshIndex,start:slice.start,end:slice.end,
+        ...(buildingReuseEnabled&&slice.plainInput&&slice.start===0&&slice.end===batch.meshes[slice.meshIndex]?.positions.length?{plainInput:slice.plainInput}:{})
        });
       });
       publishPart('logo-candidates',()=>{

@@ -46,3 +46,15 @@ export function matchingBuildingGeometry(other,key,data){
  }
  return candidate;
 }
+
+// Step 2-B: only previously published, whole, plain building geometry.
+export function findReusablePlainBuilding(other,key,input){
+ const span=other?.buildingSlices?.get(key);
+ if(!span?.plainInput||!input)return null;
+ const geometry=other.meshes?.[span.meshIndex];
+ if(!geometry||!Object.isFrozen(geometry)||span.start!==0||span.end!==geometry.positions.length)return null;
+ if(span.plainInput.shape!==input.shape)return null;
+ // Conservative raw OSM equality (key-order differences may miss reuse).
+ if(JSON.stringify(span.plainInput.element)!==JSON.stringify(input.element))return null;
+ return geometry;
+}

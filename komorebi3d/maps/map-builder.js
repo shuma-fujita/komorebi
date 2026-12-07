@@ -148,7 +148,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -273,7 +273,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
  function flushBatch(end){
   const meshes=[...buildings,roads,walks,rails,parkings,terrain].filter(m=>m.positions.length>0);
   const batch={meshes,start:batchStart,end,labels:[...labels.slice(lastLabelIndex),...poiLabels.slice(lastPoiIndex)],mapFeatures:mapFeatures.slice(lastFeatureIndex),
-   buildingSlices:buildingSlices.map(slice=>({osmKey:slice.osmKey,meshIndex:meshes.indexOf(slice.mesh),start:slice.start,end:slice.end})),
+   buildingSlices:buildingSlices.map(slice=>({osmKey:slice.osmKey,meshIndex:meshes.indexOf(slice.mesh),start:slice.start,end:slice.end,...(slice.plainInput?{plainInput:slice.plainInput}:{})})),
    genericLogoCandidates,texturedFaces};
   if(meshes.length||batch.labels.length||batch.mapFeatures.length){
    displayBatches.push(batch);
@@ -388,6 +388,17 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    const pinkSpans=resolveLoveHotelFloorSpans(e.id,loveHotelBuildings,tags,height,inferredLevels)||[];
    const buildingMesh=buildings[e.id%palette.length],buildingStart=buildingMesh.positions.length;
    const foodSpans=resolveFoodPaint(foodBuildings.get(e.id),tags,height,inferredLevels);
+   const logoStores=logoBuildings.get(e.id)||[];
+   // Plain walls and cap only: no image, tenant paint or hotel overlays.
+   // Compare projected footprint, resolved height/color and raw OSM identity.
+   // The plain wall painter ignores front/blocked/side when no exclusions exist.
+   const plainInput=plainBuildingReuse&&!remoteLogoOnly&&!wallShellReadyLogos&&!logoStores.length&&!foodSpans.length&&!pinkSpans.length
+    ?{element:e,shape:JSON.stringify([p,height,tint])}:null;
+   const reused=plainInput?plainBuildingReuse(e.type+'/'+e.id,plainInput):null;
+   if(reused){
+    for(const name of ['positions','normals','colors'])
+     for(const value of reused[name])buildingMesh[name].push(value);
+   }else{
    const nearby=new Map();
    for(let x=Math.floor((minX-35)/CELL);x<=Math.floor((maxX+35)/CELL);x++)
     for(let z=Math.floor((minZ-35)/CELL);z<=Math.floor((maxZ+35)/CELL);z++)
@@ -408,7 +419,6 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    const paintedGroups=[];
    // Reuse the exact drawing floor policy before requesting remote images.
    // A valid floor is necessary, though facade/occupancy checks can still reject a sign.
-   const logoStores=logoBuildings.get(e.id)||[];
    const candidate=describeRemoteLogoCandidate(logoStores,tags,height,inferredLevels,
     e.type+'/'+e.id,(minX+maxX)/2,(minZ+maxZ)/2);
    if(remoteLogoOnly){
@@ -470,8 +480,9 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
     building(buildingMesh,p,height,tint,[],frontEdge,tags,pinkSpans,foodSpans,
      blockedWalls,paintedGroups,texturedFaces,ownerKey,roofTint);
    }
+   }
    if(!remoteLogoOnly||buildingMesh.positions.length>buildingStart)
-    buildingSlices.push({osmKey:e.type+'/'+e.id,mesh:buildingMesh,start:buildingStart,end:buildingMesh.positions.length});
+    buildingSlices.push({osmKey:e.type+'/'+e.id,mesh:buildingMesh,start:buildingStart,end:buildingMesh.positions.length,...(plainInput?{plainInput}:{})});
    {const feature={type:'building',points:p,height,area,osmType:e.type,osmId:e.id,osmVersion:e.version??null,tags:{...tags},bounds:[minX,maxX,minZ,maxZ]};
     // Keep a non-enumerable source for an isolated editor preview; no change to feature JSON/logging.
     Object.defineProperty(feature,'previewSource',{value:e});
