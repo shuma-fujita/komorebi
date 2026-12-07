@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {stampPagesModules} from '../scripts/stamp-pages-modules.mjs';
+const temp=mkdtempSync(join(tmpdir(),'komorebi-stamp-'));
+try{
+ const run=async(name,leaf)=>{
+  const root=join(temp,name,'_site'),app=join(root,'komorebi3d');
+  mkdirSync(join(app,'maps'),{recursive:true});
+  mkdirSync(join(root,'engine'),{recursive:true});
+  const write=(path,source)=>writeFileSync(join(root,path),source);
+  const read=path=>readFileSync(join(root,path),'utf8');
+  write('package.json','{"type":"module"}');
+  write('engine/fixed.js','export const fixed=1;');
+  write('komorebi3d/maps/leaf.js',leaf);
+  write('komorebi3d/maps/parent.js',"export {value} from './leaf.js?v=old';\n");
+  const html='<script type="module">\nimport {value} from "./maps/leaf.js?v=other";\nimport "./maps/parent.js";\nimport "https://example.com/fixed.js?v=fixed";\n</script>';
+  write('komorebi3d/dev.html',html);
+  write('komorebi3d/mock.html','<script type="module" src="./maps/parent.js?v=old"></script>');
+  const info=stampPagesModules(root),dev=read('komorebi3d/dev.html'),parent=read('komorebi3d/maps/parent.js');
+  assert.ok(dev.includes('./maps/leaf.js?v='+info.release));
+  assert.ok(parent.includes('./leaf.js?v='+info.release));
+  assert.ok(dev.includes('./maps/parent.js?v='+info.release));
+  assert.ok(dev.includes('https://example.com/fixed.js?v=fixed'));
+  assert.ok(read('komorebi3d/mock.html').includes('./maps/parent.js?v='+info.release));
+  assert.equal(read('engine/fixed.js'),'export const fixed=1;');
+  const stamped=read('komorebi3d/maps/leaf.js');
+  const stamp=stamped.match(/maps\/leaf\.js@([a-f0-9]+)"/)?.[1];
+  assert.ok(stamp);
+  const manifest=JSON.parse(read('komorebi3d/module-versions.json'));
+  assert.equal(manifest.release,info.release);
+  assert.equal(manifest.modules['maps/leaf.js'],stamp);
+  globalThis.__komorebiExecutedModules=new Set();
+  await import(pathToFileURL(join(app,'maps/parent.js')).href+'?v='+info.release);
+  assert.ok(globalThis.__komorebiExecutedModules.has('maps/leaf.js@'+stamp),'stamp must come from the executing dependency');
+  delete globalThis.__komorebiExecutedModules;
+  assert.throws(()=>stampPagesModules(root),/Already stamped/);
+  return {release:info.release,stamp};
+ };
+ const a=await run('a','export const value=1;'),same=await run('same','export const value=1;'),b=await run('b','export const value=2;');
+ assert.deepEqual(a,same,'unchanged source is deterministic across deployments');
+ assert.notEqual(a.release,b.release,'transitive dependency invalidates parent URL');
+ assert.notEqual(a.stamp,b.stamp,'executed file identity changes with its source');
+ assert.throws(()=>stampPagesModules(temp),/separate _site/);
+ console.log('Pages module stamping PASS');
+}finally{rmSync(temp,{recursive:true,force:true});}

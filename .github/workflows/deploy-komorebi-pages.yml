@@ -46,6 +46,7 @@ jobs:
           node tests/tenant-outside-warning.mjs
           node tests/building-editor-fit.mjs
           node komorebi3d/build-ui.mjs --check
+          node tests/pages-module-stamp.mjs
       - name: Prepare Pages artifact without writing Client ID to git
         env:
           OSM_TEST_CLIENT_ID: ${{ secrets.OSM_TEST_CLIENT_ID }}
@@ -55,6 +56,8 @@ jobs:
           rsync -a --exclude='.git' --exclude='.github' --exclude='_site' ./ _site/
           node scripts/write-osm-test-oauth-config.mjs _site/komorebi3d/maps/osm-test-client-config.js
           node scripts/write-osm-production-oauth-config.mjs _site/komorebi3d/maps/osm-production-client-config.js
+          node scripts/stamp-pages-modules.mjs _site
+          find _site/komorebi3d -type f \( -name '*.js' -o -name '*.mjs' \) ! -path '*/tests/*' -print0 | xargs -0 -r -n 1 node --check
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload GitHub Pages artifact

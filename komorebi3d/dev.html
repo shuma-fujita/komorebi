@@ -2261,7 +2261,7 @@ function addMapDebug(input){
  mapDebugLog.push(entry);
  if(mapDebugLog.length>MAP_DEBUG_HISTORY_LIMIT)mapDebugLog.shift();
  // Preserve acquisition status even after many geometry diagnostics arrive.
- if(/^(開始 \/|JSON: .*?(HTTP |検証PASS)|地図生成: 完了|失敗:)/.test(line)){
+ if(/^(開始 \/|配信バージョン:|実行モジュール:|JSON: .*?(HTTP |検証PASS)|地図生成: 完了|失敗:)/.test(line)){
   mapDebugSummary.push(entry);
   if(mapDebugSummary.length>24)mapDebugSummary.shift();
  }
@@ -2421,6 +2421,13 @@ async function loadMatsudoMapInBackground(){
  startStartupProfile();
  mapDebugLog.length=0;mapDebugSummary.length=0;addMapDebug(activeWorld==='free'?'開始 / フリー（上野） / タイル '+FREE_TILE_ID:'開始 / 旧2km(A)・新2km Geofabrik(B) / タイル '+TEST_TILE_ID);
  const onLog=line=>{if(isCurrentMatsudoMapRequest(token,controller))addMapDebug(line);};
+ const executed=[...(globalThis.__komorebiExecutedModules||[])].sort();
+ const important=['dev.html','maps/map-builder.js','objects/buildings/store-matching.js','maps/startup-profile.js','maps/map-facade-textures.js','maps/registry-refresh-queue.js'];
+ addMapDebug([
+  '配信バージョン: '+(globalThis.__komorebiPageRelease||'未識別（未スタンプ版）'),
+  ...important.map(path=>'実行モジュール: '+path+' / '+(executed.filter(entry=>entry.startsWith(path+'@')).map(entry=>entry.slice(path.length+1)).join(', ')||'未識別')),
+  ...Array.from({length:Math.ceil(executed.length/8)},(_,index)=>'実行モジュール一覧: '+executed.slice(index*8,index*8+8).join(' / '))
+ ]);
  publishRuntimeStatus('map-source-status','🗺️ A/B地図 読み込み中');
  // Start metadata requests immediately but never await any optional logo data.
  void prepareFacadeImageMetadata().catch(error=>console.warn('Facade metadata preparation failed:',error));
