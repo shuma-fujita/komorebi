@@ -1,6 +1,6 @@
 {
   "engine": "56bb2bc",
   "forest": "森のコンビニ比較用3店舗（ファミマ・セブン・ミニストップ）を描画・衝突判定から撤去",
-  "matsudo": "余裕時再集約で不要になった旧メッシュをEngine個別解放APIへ接続（Step 2-M、mapshare=8限定）。",
+  "matsudo": "旧/新Engine・非同期再集約・旧資材解放の4条件を独立診断（Step 2-N）。",
   "common": "Engine A/Bに汎用メッシュ個別解放APIを追加（Step 2-L、ゲーム接続前）。"
 }
