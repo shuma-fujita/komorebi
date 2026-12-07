@@ -1,3 +1,4 @@
+import {withStoreFootprintReuse} from '../objects/buildings/store-matching.js?v=dual-tag-store-levels-20261206';
 import {measureStartup} from './startup-profile.js?v=registry-batch-20261207';
 import {estimateBuildingHeight,validBuildingHeight} from './building-height.js?v=storey-height-20261206';
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from './map-priority.js?v=shared-distance-v1-20261129';
@@ -273,8 +274,10 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   batchStart=end+1;
   return batch;
  }
- const foodBuildings=measurePreparation('飲食店紐付け',()=>matchFoodBuildings(map.elements,xy,HALF));
- const logoBuildings=measurePreparation('ロゴ紐付け',()=>matchLogoBuildings(map.elements,xy,HALF));
+ const [foodBuildings,logoBuildings]=withStoreFootprintReuse(xy,()=>[
+  measurePreparation('飲食店紐付け',()=>matchFoodBuildings(map.elements,xy,HALF)),
+  measurePreparation('ロゴ紐付け',()=>matchLogoBuildings(map.elements,xy,HALF))
+ ]);
  const loveHotelBuildings=measurePreparation('ラブホテル紐付け',()=>matchLoveHotelBuildings(map.elements,xy,HALF));
  const inferredTenantLevels=measurePreparation('階数推定',()=>inferBuildingLevelsFromTenants(map.elements,xy,HALF));
  // All buildings participate in common obstruction checks, regardless of brand.

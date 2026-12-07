@@ -1,5 +1,23 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import {matchStoreBuildings,withStoreFootprintReuse} from '../komorebi3d/objects/buildings/store-matching.js?v=dual-tag-store-levels-20261206';
+{
+ const box=(id,x,z,w,h)=>({type:'way',id,tags:{building:'yes'},geometry:[[x,z],[x+w,z],[x+w,z+h],[x,z+h],[x,z]].map(([lon,lat])=>({lon,lat}))});
+ const poi=(id,x,z,brand)=>({type:'node',id,lat:z,lon:x,tags:{shop:'yes',brand}});
+ const elements=[box(1,25,20,15,20),box(2,25,24,3,4),box(3,41,20,10,20),
+  poi(11,26,25,'a'),poi(12,24.5,35,'b'),poi(13,40.5,25,'a'),poi(14,30,30,'b')];
+ const project=p=>Array.isArray(p)?p:[p.lon,p.lat];
+ const identify=brand=>tags=>tags?.brand===brand?{id:brand}:null;
+ const independent=['a','b'].map(brand=>matchStoreBuildings(elements,project,100,identify(brand)));
+ const shared=withStoreFootprintReuse(project,()=>['a','b'].map(brand=>matchStoreBuildings(elements,project,100,identify(brand))));
+ assert.deepEqual(shared,independent);
+ assert.deepEqual([...shared[0].keys()],[2],'smallest footprint wins; ambiguous outside POI remains unmatched');
+ assert.deepEqual([...shared[1].keys()],[1],'unique outside match crosses grid boundary');
+ assert.equal(shared[1].get(1).length,2);
+ elements[4].lon=80;
+ assert.equal(matchStoreBuildings(elements,project,100,identify('b')).get(1).length,1,'new build must not reuse stale ownership');
+}
+
 import {buildMap} from '../komorebi3d/maps/map-builder.js?v=startup-direct-20261207';
 import {identifyLogoBrand,matchLogoBuildings,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
 import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
