@@ -773,6 +773,7 @@ import { TouchStick } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56
 import { FollowCameraRig } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/camera/FollowCameraRig.js";
 import { createRenderer } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d74c71d37b0da4d44daa788d6a2543f3ea7df65b/engine/renderer/RendererFactory.js";
 import { createMeshGeometry, createMeshRenderSnapshot } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/renderer/MeshRenderSnapshot.js";
+import {createMapDrawObjectCache} from "./maps/map-draw-objects.js";
 import { GroundBounds } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/collision/GroundBounds.js";
 import { CollisionWorld2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/collision/CollisionWorld2D.js";
 import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/core/CharacterMotionCore2D.js";
@@ -2172,6 +2173,7 @@ function refreshMapFilenameIndicators(){
  }
 }
 let flightAltitude=0;
+const mapDrawObjects={A:createMapDrawObjectCache(),B:createMapDrawObjectCache()};
 function productRenderSnapshot(screen,frameId){
  // The tenant editor renders just the selected building, not the helicopter or city.
  // The game and camera rig stay untouched; closing the editor restores their snapshot.
@@ -2195,9 +2197,7 @@ function productRenderSnapshot(screen,frameId){
   // without applying or claiming test-OSM changes yet.
   const source=activeOsmEditors>0&&matsudoMaps.new?'new':screenConfigs[screen].map;
   const world=matsudoMaps[source];
-  const objs=(world?.meshes||[]).flatMap((geometry,i)=>geometry?[{id:'matsudo:'+source+':'+i,geometry,position:[0,0,0],yaw:0,opacity:1,visible:true}]:[]);
-  for(const [key,geometry] of world?.liveMeshes||[])
-   objs.push({id:'matsudo:live:'+key,geometry,position:[0,0,0],yaw:0,opacity:1,visible:true});
+  const objs=measureStartup('snapshot:map-objects:'+screen,source,()=>mapDrawObjects[screen](world,source));
   if(ghostIndex>=0)objs.push({id:'ghost-helicopter',geometry:engineMeshes[ghostIndex],position:[game.x,flightAltitude,game.z],yaw:game.angle,opacity:1,visible:true});
   // Only the flight view uses the adaptive near plane; both backends and
   // the facade layer consume this same snapshot projection.
