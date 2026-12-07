@@ -2420,9 +2420,11 @@ async function loadMatsudoMapInBackground(){
  cancelMatsudoMapRequest();
  const controller=new AbortController();mapLoadController=controller;
  const token=++mapLoadToken;
- startStartupProfile();
+ const detailedProfile=new URLSearchParams(location.search).get('profile')==='detail';
+ startStartupProfile({detailed:detailedProfile});
  mapDebugLog.length=0;mapDebugSummary.length=0;addMapDebug(activeWorld==='free'?'開始 / フリー（上野） / タイル '+FREE_TILE_ID:'開始 / 旧2km(A)・新2km Geofabrik(B) / タイル '+TEST_TILE_ID);
  const onLog=line=>{if(isCurrentMatsudoMapRequest(token,controller))addMapDebug(line);};
+ onLog('計測モード: '+(detailedProfile?'詳細':'通常（?profile=detail で詳細表示）'));
  const executed=[...(globalThis.__komorebiExecutedModules||[])].sort();
  const important=['dev.html','maps/map-builder.js','objects/buildings/store-matching.js','maps/startup-profile.js','maps/map-facade-textures.js','maps/registry-refresh-queue.js'];
  addMapDebug([
@@ -2759,7 +2761,7 @@ async function loadMatsudoMapInBackground(){
     onLog('計測: '+name+' / バッチ処理件数 平均 '+(batchIndex?batchSample.totalItems/batchIndex:0).toFixed(1)
      +'件 / 最小 '+(Number.isFinite(batchSample.minItems)?batchSample.minItems:0)+'件 / 最大 '+batchSample.maxItems+'件 / 2件以下 '+batchSample.small2+'回 / 5件以下 '+batchSample.small5+'回');
     onLog('計測: '+name+' / 予算超過内訳 12ms超 '+batchSample.sliceOver12+'回 / 24ms超 '+batchSample.sliceOver24+'回');
-    for(let i=0;i<progressQuarters.length;i++){
+    if(detailedProfile)for(let i=0;i<progressQuarters.length;i++){
      const q=progressQuarters[i],n=q.batches||1;
      onLog('計測: '+name+' / 進捗'+(i*25)+'-'+((i+1)*25)+'% / '+q.items+'件 / '+q.batches+'表示回'
       +' / 地物 '+q.featureMs.toFixed(0)+'ms / 反映 '+q.publishMs.toFixed(0)+'ms'
@@ -2770,14 +2772,15 @@ async function loadMatsudoMapInBackground(){
      const q=progressQuarters[i],n=q.frameCount||1,period=(i*25)+'-'+((i+1)*25)+'%';
      cumulativeMeshes+=q.meshCount;
      cumulativeVertices+=q.vertexCount;
-     onLog('計測: '+name+' / 負荷'+period+' / メッシュ追加 '+q.meshCount+'個・'+q.meshMs.toFixed(0)+'ms'
+     if(detailedProfile)onLog('計測: '+name+' / 負荷'+period+' / メッシュ追加 '+q.meshCount+'個・'+q.meshMs.toFixed(0)+'ms'
       +' / ラベル反映 '+q.labelCount+'件・'+q.labelMs.toFixed(0)+'ms'
       +' / ミニマップ更新 '+q.miniMapMs.toFixed(0)+'ms'
       +' / ゲーム描画 '+q.renderMs.toFixed(0)+'ms'
       +' / 累積メッシュ '+cumulativeMeshes+'個・頂点 '+cumulativeVertices.toFixed(0)+'個');
-     onLog('計測: '+name+' / フレーム'+period+' / '+q.frameCount+'標本 / 平均'+(q.frameGapTotal/n).toFixed(1)
+     if(detailedProfile)onLog('計測: '+name+' / フレーム'+period+' / '+q.frameCount+'標本 / 平均'+(q.frameGapTotal/n).toFixed(1)
       +'ms / 最大'+q.frameGapMax.toFixed(1)+'ms / 33ms超 '+q.frameOver33+'回 / 50ms超 '+q.frameOver50+'回');
     }
+    onLog('計測: '+name+' / 累積メッシュ '+cumulativeMeshes+'個・頂点 '+cumulativeVertices.toFixed(0)+'個');
     onLog('計測: '+name+' / '+profile.format('distance-check'));
     onLog('計測: '+name+' / Step5-G近場 '+displayStats.near+'バッチ / 遠方 '+displayStats.far
      +'バッチ / 画面反映 '+displayStats.groups+'回 / 2バッチ合流 '+displayStats.merged+'回 / 待機 '+batchIndex+'回');

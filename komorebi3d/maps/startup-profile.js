@@ -1,7 +1,7 @@
 // Bounded extension of map diagnostics. Synchronous spans only; no new timers or GPU fences.
 let current=null;
 const now=()=>performance.now(),fmt=n=>n.toFixed(1);
-export function startStartupProfile(){current={origin:now(),last:null,first:true,firstDelay:null,initial:null,stats:new Map(),bucket:new Map(),stack:[],gaps:[],maxGap:0,over100:0,finishAt:null};}
+export function startStartupProfile({detailed=false}={}){current={detailed,origin:now(),last:null,first:true,firstDelay:null,initial:null,stats:new Map(),bucket:new Map(),stack:[],gaps:[],maxGap:0,over100:0,finishAt:null};}
 export function cancelStartupProfile(){current=null;}
 export function finishStartupProfile(){if(current)current.finishAt=now()+5000;}
 export function beginStartupSpan(){
@@ -50,7 +50,10 @@ export function startupCheckpoint(emit,label){if(current)emit(profileLines(curre
 function profileLines(s,label){
   const lines=['起動計測: 最大フレーム間隔 '+fmt(s.maxGap)+'ms / 100ms超 '+s.over100+'回 / '+label,
    '起動計測: 計測開始→最初のフレーム '+(s.firstDelay===null?'未観測':fmt(s.firstDelay)+'ms')];
-  for(const [kind,v] of s.stats)lines.push('起動計測: '+kind+' / '+v.count+'回 / 合計 '+fmt(v.total)+'ms / 最大 '+fmt(v.max)+'ms / '+v.id+' / 開始 +'+fmt(v.at)+'ms');
+  for(const [kind,v] of s.stats){
+   if(!s.detailed&&(/^(registry:(arrival|match|levels|lookup:|enqueue:|editor)|logo:swap-)/.test(kind)))continue;
+   lines.push('起動計測: '+kind+' / '+v.count+'回 / 合計 '+fmt(v.total)+'ms / 最大 '+fmt(v.max)+'ms / '+v.id+' / 開始 +'+fmt(v.at)+'ms');
+  }
   for(const g of [...(s.initial?[s.initial]:[]),...s.gaps]){
    lines.push((g===s.initial?'初回フレーム待ち分析: ':'停止分析: ')+'+'+fmt(g.start)+'〜'+fmt(g.end)+'ms / '+fmt(g.gap)+'ms / 未分類 '+fmt(g.unknown)+'ms');
    lines.push('停止内訳（排他的）: '+g.entries.map(([k,v])=>k+' '+fmt(v.ms)+'ms('+v.count+'回)').join(' / '));
