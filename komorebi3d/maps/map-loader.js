@@ -1,7 +1,7 @@
 import {reconcilePendingOsmTagChanges,applySavedOsmTagChangesToMap} from './osm-pending-changes.js?v=osm-base-changes-20261206';
 // Two independent 2km Matsudo snapshots. No 500m or live Overpass fetch.
 const TILE_ROOTS=Object.freeze({
- old:'./maps/data/tiles-2km/',
+ old:'./maps/data/tiles-2km-geofabrik-previous/',
  new:'./maps/data/tiles-2km-geofabrik/'
 });
 export const TEST_TILE_ID='0_0';
@@ -20,7 +20,7 @@ export async function loadMap({onLog=()=>{},signal,source='old',tileId=TEST_TILE
  if(!Object.prototype.hasOwnProperty.call(TILE_ROOTS,source))throw Error('不明な地図ソース: '+source);
  const start=performance.now();
  const root=TILE_ROOTS[source];
- const label=source==='old'?'旧2km (OSM)':'新2km (Geofabrik)';
+ const label=source==='old'?'旧2km (Geofabrik前回世代)':'新2km (Geofabrik)';
  onLog('JSON: '+label+' 索引読み込み開始');
  const indexResponse=await fetch(root+'index.json',{cache:'no-cache',signal});
  onLog('JSON: '+label+' 索引 HTTP '+indexResponse.status+' / '+Math.round(performance.now()-start)+'ms');
