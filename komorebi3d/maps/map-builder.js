@@ -148,7 +148,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -256,7 +256,11 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   const started=performance.now();
   try{return work();}finally{profile.record('prep:'+name,performance.now()-started);}
  };
- const featureQueue=measurePreparation('描画順序',()=>createFeatureWorkQueue(map.elements,xy,priorityX,priorityZ));
+ // Only remote swaps opt in: all source elements remain available to
+ // ownership, height and wall/road assessment, but only the target is painted.
+ const targetOnly=remoteTargetKey!==null&&Boolean(remoteLogoOnly||wallShellReadyLogos);
+ const featureQueue=measurePreparation('描画順序',()=>createFeatureWorkQueue(
+  targetOnly?map.elements.filter(e=>e.type+'/'+e.id===remoteTargetKey):map.elements,xy,priorityX,priorityZ));
  if(splitPreparation)yield {type:'preparation',phase:'order'};
  // Every batch contains only fully generated features. Keep the ground
  // in its own first batch so the helicopter always has visible terrain.
@@ -328,7 +332,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
  // Preserve distinct OSM identities even when names and positions match.
  // First valid occurrence in source order wins, independent of flight priority.
  const poiSourceByKey=new Map(),publishedPoiKeys=new Set();
- measurePreparation('施設ラベル整理',()=>{
+ if(!targetOnly)measurePreparation('施設ラベル整理',()=>{
  for(const e of map.elements){
    if(e.type!=='node'||!facilityKeys.some(key=>e.tags?.[key]))continue;
    const name=String(e.tags['name:ja']||e.tags.name||'').trim();
@@ -341,7 +345,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
  });
  if(splitPreparation)yield {type:'preparation',phase:'labels'};
  const waterPolygons=measurePreparation('水面情報収集',()=>remoteLogoOnly||wallShellReadyLogos?[]:collectWaterPolygons(map.elements,xy));
- measurePreparation('地面・河岸生成',()=>{
+ if(!targetOnly)measurePreparation('地面・河岸生成',()=>{
  if(waterPolygons.length)paintExcavation(floor,waterPolygons,HALF,tri,quad,0x9fce8d);
   else rectangle(floor,-HALF,-HALF,HALF,HALF,0x9fce8d);
  });
@@ -353,7 +357,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   function processElement(){
   const tags=e.tags||{},p=(e.geometry||[]).map(xy);
   if(!remoteLogoOnly&&!wallShellReadyLogos)paintTerrain(terrain,e,xy,HALF,tri,waterPolygons);
-  const parking=parkingAreaFromOsm(e,p,HALF);
+  const parking=targetOnly?null:parkingAreaFromOsm(e,p,HALF);
   if(parking)paintParkingArea(parkings,parking.points,top,quad);
   // Point-of-interest nodes have coordinates, not a way geometry.
   // Keep their OSM position as the ground-level anchor.
@@ -477,6 +481,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    if(name){const label={kind:'building',osmType:e.type,osmId:e.id,osmVersion:e.version??null,name,tags:{...tags},x:(minX+maxX)/2,z:(minZ+maxZ)/2,y:height+.9};labels.push(label);originalOrder.set(label,index);}
    buildingCount++;
   }
+  if(targetOnly)return;
   if(tags.highway&&!['construction','proposed'].includes(tags.highway)){
    const {pedestrian,width}=roadStyle(tags.highway);
    strip(pedestrian?walks:roads,p,width,pedestrian?0xc7c6b4:0x596570,pedestrian?.052:.047);

@@ -58,7 +58,8 @@ function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=
  const id=keyOf(building);
  const context=sharedContext??measureStartup('logo:swap-context',id,()=>localContext(map,building,origin));
  const result=measureStartup(remoteLogoOnly?'logo:swap-overlay-build':wallShellReadyLogos?'logo:swap-shell-build':'logo:swap-edit-build',id,()=>buildMap(context,{
-  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos,swapPreparation}));
+  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos,swapPreparation,
+  remoteTargetKey:remoteLogoOnly||wallShellReadyLogos?id:null}));
  return measureStartup('logo:swap-extract',id,()=>{
  const texturedFaces=result.texturedFaces.filter(face=>face.ownerKey===id);
  const feature=result.mapFeatures.find(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id)||null;

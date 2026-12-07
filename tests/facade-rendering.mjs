@@ -166,6 +166,34 @@ assert.equal(shellMixed.texturedFaces.filter(face=>face.texture==='isomaru').len
 assert.ok(south(scene([tenant(90102,'磯丸水産','0')])).some(([lo,hi])=>lo===3&&hi===12),'Ground storefront preserves upper walls');
 assert.ok(south(scene([tenant(90102,'磯丸水産','0;1')])).some(([lo,hi])=>lo===6&&hi===12),'Ground-plus-upper storefront preserves unoccupied upper walls');
 const neighbor=way(90104,[[0,-2],[24,-2],[24,-.3],[0,-.3]]);
+// A target-only remote rebuild must keep the same target geometry despite
+// surrounding obstruction, competing POIs and roads, without painting them.
+{
+ const road={type:'way',id:90105,tags:{highway:'residential'},
+  geometry:[coord(-10,25),coord(40,25)]};
+ const map={elements:[main,neighbor,road,remoteTopTenant,commonsTenant]};
+ const base={latitude:lat,longitude:lon,halfSize:200};
+ const target='way/'+main.id;
+ const extract=result=>{
+  const batch=result.displayBatches.find(b=>b.buildingSlices?.some(s=>s.osmKey===target));
+  const slice=batch?.buildingSlices.find(s=>s.osmKey===target);
+  const mesh=slice&&batch.meshes[slice.meshIndex];
+  return {geometry:mesh?['positions','normals','colors'].map(k=>mesh[k].slice(slice.start,slice.end)):null,
+   faces:result.texturedFaces.filter(face=>face.ownerKey===target),
+   roof:result.roofRemoteOwners.get(target)};
+ };
+ const preparation=new Map();
+ for(const mode of [{remoteLogoOnly:'Q90120'},{wallShellReadyLogos:new Set(['Q90120'])}]){
+  const full=buildMap(map,{...base,...mode});
+  const only=buildMap(map,{...base,...mode,remoteTargetKey:target,swapPreparation:preparation});
+  assert.deepEqual(extract(only),extract(full),'Remote target geometry preserves surrounding context');
+  assert.ok(only.mapFeatures.every(feature=>feature.type==='building'&&feature.osmId===main.id));
+  assert.ok(only.texturedFaces.every(face=>face.ownerKey===target));
+  assert.equal(only.counts.roads,0);
+  assert.equal(only.displayBatches[0].meshes[0].positions.length,0);
+ }
+}
+
 assert.deepEqual(south(scene([tenant(90102,'磯丸水産','0')],[neighbor])),[[0,12]],
  'Blocked ground facade retains its entire original wall');
 assert.deepEqual(south(scene([tenant(90102,'磯丸水産','0;1')],[neighbor])),[[0,3],[6,12]],
