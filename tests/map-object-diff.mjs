@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -15,3 +15,17 @@ await assert.rejects(compareMapElements(map([a,a]),newer),/duplicate/);
 await assert.rejects(compareMapElements(old,map([a,a])),/duplicate/);
 await assert.rejects(compareMapElements(old,{...newer,tile:{id:'1_0'}}),/incompatible/);
 console.log('map-object-diff PASS');
+
+const data={positions:[1,2,3,4,5,6,7,8,9],normals:Array(9).fill(0),colors:Array(9).fill(1)};
+const g=Object.freeze({...data,id:'one'});
+const other={meshes:[g],buildingSlices:new Map([['way/1',{meshIndex:0,start:0,end:9}]]),liveMeshes:new Map([['way/2',g]])};
+assert.equal(matchingBuildingGeometry(other,'way/1',data),g);
+assert.equal(matchingBuildingGeometry(other,'way/2',data),g);
+assert.equal(matchingBuildingGeometry(other,'way/3',data),null);
+assert.equal(matchingBuildingGeometry(other,'way/1',{...data,colors:Array(9).fill(0)}),null);
+other.buildingSlices.get('way/1').end=6;
+assert.equal(matchingBuildingGeometry(other,'way/1',data),null);
+other.liveMeshes.set('way/2',Object.freeze({...g,id:'edited',positions:Array(9).fill(9)}));
+assert.equal(matchingBuildingGeometry(other,'way/2',data),null);
+assert.equal(g.positions[0],1);
+console.log('building sharing PASS');

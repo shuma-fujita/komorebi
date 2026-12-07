@@ -31,3 +31,18 @@ export async function compareMapElements(oldMap,newMap,{budgetMs=3,shouldContinu
  counts.oldOnly=index.size;record();
  return {...counts,oldTotal:oldMap.elements.length,newTotal:newMap.elements.length,cpuMs,maxSliceMs,elapsedMs:performance.now()-start};
 }
+
+// Step 2-A: reuse only an exact whole-building geometry, never a slice.
+export function matchingBuildingGeometry(other,key,data){
+ if(!other||!data||!key)return null;
+ const span=other.buildingSlices?.get(key);
+ const candidate=span?other.meshes?.[span.meshIndex]:other.liveMeshes?.get(key);
+ if(!candidate||!Object.isFrozen(candidate)||!candidate.positions?.length)return null;
+ if(span&&(span.start!==0||span.end!==candidate.positions.length))return null;
+ for(const name of ['positions','normals','colors']){
+  const a=data[name],b=candidate[name];
+  if(!a||!b||a.length!==b.length)return null;
+  for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return null;
+ }
+ return candidate;
+}
