@@ -294,7 +294,7 @@ export function countMapGeometryKinds(worlds){
 // Step 2-K: bounded two-sided regroup. Compare individual building spans,
 // independent of the original batch boundaries. No source geometry is kept
 // across yields, and no cached/aliased geometry is replaced.
-export function* regroupCommonBuildingParts(old,newer,{createGeometry,isCached,isProtected=()=>false,onProtected=()=>{},report,maxPositions=6000,maxMeshes=4,maxExtent=160}){
+export function* regroupCommonBuildingParts(old,newer,{createGeometry,isCached,isProtected=()=>false,onProtected=()=>{},onRetired,report,maxPositions=6000,maxMeshes=4,maxExtent=160}){
  const names=['positions','normals','colors'],worlds=[old,newer];
  const indices=[new Map(),new Map()],seeds=[];
  for(let side=0;side<2;side++){
@@ -412,8 +412,39 @@ export function* regroupCommonBuildingParts(old,newer,{createGeometry,isCached,i
    if(residual[side])put(slots[1],residual[side]);
    removed+=slots.length-1-Number(!!residual[side]);
   }
+  // All original descriptors were exclusive and have now been detached.
+  if(onRetired)for(const gs of groups)for(const a of gs.values())onRetired(a.g);
   report?.('parts-shared',shared.geometry.vertexCount);
   return {vertices:shared.geometry.vertexCount,meshes:removed};
  }
  for(const key of seeds)yield candidate(key);
+}
+
+// The queue owns only retired descriptors, not active meshes. One attempt per
+// idle slice; B can refuse until its scene has reconciled, including hidden views.
+export function createRetiredGeometryQueue({renderers,worlds}){
+ const pending=new Set();
+ let released=0,vertices=0;
+ return {
+  get pending(){return pending.size;},get released(){return released;},get vertices(){return vertices;},
+  add(g){pending.add(g);},
+  step(){
+   const g=pending.values().next().value;
+   if(!g)return;
+   pending.delete(g);
+   // Recheck all map owners before touching either renderer.
+   for(const w of worlds()){
+    if(w.meshes.includes(g))return;
+    for(const x of w.liveMeshes.values())if(x===g)return;
+   }
+   let retained=false;
+   for(const r of renderers()){
+    if(!r||!rendererRetainsGeometry([r],g))continue;
+    if(typeof r.releaseGeometry==='function')r.releaseGeometry(g);
+    if(rendererRetainsGeometry([r],g))retained=true;
+   }
+   if(retained)pending.add(g);
+   else{released++;vertices+=g.vertexCount;}
+  }
+ };
 }

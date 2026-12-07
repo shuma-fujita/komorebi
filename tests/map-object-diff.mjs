@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds,regroupCommonBuildingParts} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds,regroupCommonBuildingParts,createRetiredGeometryQueue} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -174,3 +174,22 @@ for(const guard of [{isCached:g=>g===pa},{isProtected:k=>k==='x'}]){
 const aliasOld=partsOld(),aliasNew=partsNew();aliasNew.liveMeshes.set('alias',pa);
 [...regroupCommonBuildingParts(aliasOld,aliasNew,opts)];assert.equal(aliasOld.meshes[0],pa);
 console.log('independent building parts PASS');
+
+const retired=[], ro=partsOld(),rn=partsNew();
+[...regroupCommonBuildingParts(ro,rn,{...opts,onRetired:g=>{
+ assert.equal(ro.meshes.includes(g)||rn.meshes.includes(g),false);
+ retired.push(g);
+}})];
+assert.equal(retired.length,4);
+const fakeA={buffers:new Map(retired.map(g=>[g,{}])),releaseGeometry(g){return this.buffers.delete(g);}};
+let busy=true;
+const fakeB={geometries:new Map(retired.map(g=>[g,{}])),releaseGeometry(g){return !busy&&this.geometries.delete(g);}};
+const q=createRetiredGeometryQueue({renderers:()=>[fakeA,fakeB],worlds:()=>[ro,rn]});
+retired.forEach(g=>q.add(g));
+q.step();assert.equal(q.pending,4);assert.equal(fakeA.buffers.size,3);assert.equal(fakeB.geometries.size,4);
+busy=false;
+for(let j=0;j<4;j++)q.step();
+assert.equal(q.pending,0);assert.equal(q.released,4);assert.equal(fakeA.buffers.size,0);assert.equal(fakeB.geometries.size,0);
+const protectedGeometry=ro.meshes[0];fakeA.buffers.set(protectedGeometry,{});
+q.add(protectedGeometry);q.step();assert.equal(fakeA.buffers.has(protectedGeometry),true);
+console.log('retired geometry queue PASS');
