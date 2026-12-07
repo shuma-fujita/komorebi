@@ -148,7 +148,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -251,6 +251,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   try{return work();}finally{profile.record('prep:'+name,performance.now()-started);}
  };
  const featureQueue=measurePreparation('描画順序',()=>createFeatureWorkQueue(map.elements,xy,priorityX,priorityZ));
+ if(splitPreparation)yield {type:'preparation',phase:'order'};
  // Every batch contains only fully generated features. Keep the ground
  // in its own first batch so the helicopter always has visible terrain.
  const displayBatches=[{meshes:[floor],labels:[],mapFeatures:[],texturedFaces:[],start:-1,end:-1}];
@@ -278,8 +279,11 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   measurePreparation('飲食店紐付け',()=>matchFoodBuildings(map.elements,xy,HALF)),
   measurePreparation('ロゴ紐付け',()=>matchLogoBuildings(map.elements,xy,HALF))
  ]);
+ if(splitPreparation)yield {type:'preparation',phase:'stores'};
  const loveHotelBuildings=measurePreparation('ラブホテル紐付け',()=>matchLoveHotelBuildings(map.elements,xy,HALF));
+ if(splitPreparation)yield {type:'preparation',phase:'hotel'};
  const inferredTenantLevels=measurePreparation('階数推定',()=>inferBuildingLevelsFromTenants(map.elements,xy,HALF));
+ if(splitPreparation)yield {type:'preparation',phase:'levels'};
  // All buildings participate in common obstruction checks, regardless of brand.
  // Preproject them once rather than repeatedly scanning OSM geometry per wall.
  const buildingCells=new Map(),CELL=50;
@@ -302,6 +306,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
     }
   }
  });
+ if(splitPreparation)yield {type:'preparation',phase:'buildings'};
  const roadSegments=[];
  measurePreparation('道路情報整理',()=>{
  for(const way of map.elements){
@@ -310,6 +315,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    for(let i=1;i<pts.length;i++)roadSegments.push([pts[i-1],pts[i],style]);
   }
  });
+ if(splitPreparation)yield {type:'preparation',phase:'roads'};
  // Preserve distinct OSM identities even when names and positions match.
  // First valid occurrence in source order wins, independent of flight priority.
  const poiSourceByKey=new Map(),publishedPoiKeys=new Set();
@@ -324,6 +330,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    if(!poiSourceByKey.has(key))poiSourceByKey.set(key,e);
   }
  });
+ if(splitPreparation)yield {type:'preparation',phase:'labels'};
  const waterPolygons=measurePreparation('水面情報収集',()=>remoteLogoOnly||wallShellReadyLogos?[]:collectWaterPolygons(map.elements,xy));
  measurePreparation('地面・河岸生成',()=>{
  if(waterPolygons.length)paintExcavation(floor,waterPolygons,HALF,tri,quad,0x9fce8d);

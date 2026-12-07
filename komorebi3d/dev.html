@@ -2452,7 +2452,7 @@ async function loadMatsudoMapInBackground(){
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
     const profile=createMapBuildProfiler();
     const builder=createMapBuildSteps(map,{
-     halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,profile
+     halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,splitPreparation:true,profile
     });
     const displayed={meshes:[],texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
      sourceMap:map,tileFilename:map.tileFilename,
@@ -2464,11 +2464,24 @@ async function loadMatsudoMapInBackground(){
     refreshMapFilenameIndicators();
     const workStart=performance.now();
     let result,batchIndex=0,processedInSlice=0;
-    const preparationSpan=beginStartupSpan();
-    try{result=builder.next();}finally{endStartupSpan(preparationSpan,"map:preparation:"+source,"");}
+    let preparationMs=0,preparationSliceStart=performance.now();
+    // Keep synchronous generator steps and exclude paint waits from CPU timing.
+    do{
+     const started=performance.now(),span=beginStartupSpan();
+     try{result=builder.next();}finally{
+      endStartupSpan(span,"map:preparation:"+source,"");
+      const elapsed=performance.now()-started;
+      preparationMs+=elapsed;
+      profile.record('preparation',elapsed);
+     }
+     if(result.done||result.value?.type!=='preparation')break;
+     if(performance.now()-preparationSliceStart>=MAP_BUILD_BUDGET_MS){
+      await waitForMapPaint('wait-preparation-slice');
+      if(!isCurrentMatsudoMapRequest(token,controller))return;
+      preparationSliceStart=performance.now();
+     }
+    }while(true);
     let sliceStart=performance.now(),maxSliceMs=0,maxFeaturesInSlice=0,totalSlices=0;
-    const preparationMs=sliceStart-workStart;
-    profile.record('preparation',preparationMs);
      const prepKinds=profile.preparationKinds();
      onLog('事前準備内訳: '+name+' / 合計 '+preparationMs.toFixed(1)+'ms');
      for(const kind of prepKinds)onLog('事前準備: '+name+' / '+profile.format(kind));
@@ -2737,6 +2750,7 @@ async function loadMatsudoMapInBackground(){
     for(const kind of ['mesh','building-index','logo-candidates','data','labels-append','features-append','labels-init','labels-update','editor-restore','minimap'])
      onLog('画面反映内訳: '+name+' / '+profile.format('publish:'+kind));
     onLog('計測: '+name+' / '+profile.format('wait-preparation'));
+    onLog('計測: '+name+' / '+profile.format('wait-preparation-slice'));
     onLog('計測: '+name+' / '+profile.format('final-sort')+' / '+profile.format('final-poi'));
     onLog('計測: '+name+' / '+profile.format('final-batches')+' / '+profile.format('final-meshes')+' / '+profile.format('screen-reconcile'));
     onLog('計測: '+name+' / '+profile.format('wait-batch')+' / '+profile.format('wait-priority'));
@@ -2768,7 +2782,7 @@ async function loadMatsudoMapInBackground(){
     onLog('計測: '+name+' / Step5-G近場 '+displayStats.near+'バッチ / 遠方 '+displayStats.far
      +'バッチ / 画面反映 '+displayStats.groups+'回 / 2バッチ合流 '+displayStats.merged+'回 / 待機 '+batchIndex+'回');
     const measuredKinds=['preparation','feature','priority-work','batch-publish','distance-check','final-sort',
-     'final-poi','final-batches','final-meshes','screen-reconcile','wait-batch','wait-priority','wait-preparation'];
+     'final-poi','final-batches','final-meshes','screen-reconcile','wait-batch','wait-priority','wait-preparation','wait-preparation-slice'];
     // The unclassified remainder can include loop/log bookkeeping and browser work.
     // rAF/timer are subcategories of the wait buckets, not additional time.
     const unclassifiedMs=Math.max(0,performance.now()-workStart-measuredKinds.reduce((sum,kind)=>sum+profile.total(kind),0));

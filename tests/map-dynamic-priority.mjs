@@ -24,8 +24,8 @@ elements.push({...elements.at(-2),id:30003,tags:{shop:'convenience',name:'Buildi
 elements.push({...elements.at(-3),tags:{shop:'convenience',name:'Duplicate ID',level:'9'}});
 const map={source:'OpenStreetMap contributors',elements};
 
-function run(positions){
- const gen=createMapBuildSteps(map,{latitude:lat0,longitude:lon0,halfSize:500,priorityX:0,priorityZ:0,timeBatched:true});
+function run(positions,splitPreparation=false){
+ const gen=createMapBuildSteps(map,{latitude:lat0,longitude:lon0,halfSize:500,priorityX:0,priorityZ:0,timeBatched:true,splitPreparation});
  const eventPhases=[],batches=[],progress=[],published=[],features=[];
  let sawBothBeforeDone=false;
  let focus=positions.default??[0,0];
@@ -41,6 +41,10 @@ function run(positions){
    published.push(...item.batch.labels);features.push(...item.batch.mapFeatures);
    const shops=shopsInFocusedBuilding(features,published,'way:10005');
    if(item.processed<elements.length&&shops.some(x=>x.osmId===30001)&&shops.some(x=>x.osmId===30003))sawBothBeforeDone=true;
+   result=gen.next();
+  }else if(item.type==='preparation'){
+   assert.equal(progress.length,0,'preparation must precede features');
+   assert.equal(batches.length,0,'preparation must precede publication');
    result=gen.next();
   }else if(item.type==='priority'){
    eventPhases.push(item.phase);
@@ -66,6 +70,8 @@ function run(positions){
 }
 
 const stable=run({default:[0,0]});
+const split=run({default:[0,0]},true);
+assert.deepEqual(split.final,stable.final,'preparation scheduling must preserve complete geometry and identity');
 const moved=run({1:[400,0],default:[400,0]});
 assert.ok(moved.eventPhases.includes('done'),'400m movement must reprioritize');
 const earlyLabels=moved.batches.slice(1,4).flatMap(b=>b.labels.map(l=>l.name));
