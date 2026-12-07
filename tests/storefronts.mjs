@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import {buildMap} from '../komorebi3d/maps/map-builder.js?v=remove-hidakaya-20261206';
+import {buildMap} from '../komorebi3d/maps/map-builder.js?v=startup-direct-20261207';
 import {identifyLogoBrand,matchLogoBuildings,contiguousLogoGroups} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
-import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js?v=remove-hidakaya-20261206';
+import {hasLocalFacadePng} from '../komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {matchFoodBuildings} from '../komorebi3d/objects/buildings/food/osm-adapter.js';
 import {applySavedOsmTagChangesToMap} from '../komorebi3d/maps/osm-pending-changes.js';
 import {patchLiveGeofabrikMap} from '../komorebi3d/maps/map-live-osm-changes.js?v=remove-hidakaya-20261206';
