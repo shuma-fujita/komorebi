@@ -7,8 +7,7 @@ on:
     inputs:
       b_run_id:
         description: 'Successful Matsudo B JSON workflow run ID'
-        required: false
-        default: '44661761547'
+        required: true
         type: string
   workflow_run:
     workflows:
@@ -44,7 +43,10 @@ jobs:
           TRIGGERED_B_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          run_id="${TRIGGERED_B_RUN_ID:-${REQUESTED_B_RUN_ID:-44661761547}}"
+          run_id="${TRIGGERED_B_RUN_ID:-${REQUESTED_B_RUN_ID:-}}"
+          test -n "$run_id"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" > "$RUNNER_TEMP/b-run.json"
+          jq -e '.conclusion == "success" and .path == ".github/workflows/geofabrik-matsudo-2km-manual.yml" and .head_branch == "main"' "$RUNNER_TEMP/b-run.json" >/dev/null
           mkdir -p "$RUNNER_TEMP/matsudo-new"
           gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
             --name matsudo-2km-geofabrik-json --dir "$RUNNER_TEMP/matsudo-new"
@@ -74,14 +76,15 @@ jobs:
               buildings=sum(bool(e.get("tags",{}).get("building")) and e.get("type")=="way" for e in doc["elements"])
               roads=sum(bool(e.get("tags",{}).get("highway")) and e.get("type")=="way" for e in doc["elements"])
               assert buildings>=10 and roads>=10,(buildings,roads)
-          target.mkdir(parents=True,exist_ok=True)
-          for old in target.glob("tile_*.json"):
-              old.unlink()
-          for tile_name in idx["tiles"].values():
-              shutil.copy2(source/tile_name,target/tile_name)
-          shutil.copy2(source/"index.json",target/"index.json")
-          shutil.copy2(source/"validation-report.json",target/"validation-report.json")
-          print("Verified and staged both tiles",idx["tiles"])
+          # The in-flight Step 1 artifact predates provenance metadata.
+          # Only that explicitly identified run may bootstrap without it.
+          run=json.loads((Path(os.environ["RUNNER_TEMP"])/"b-run.json").read_text())
+          if "pbfDownloadedAt" not in idx or "pbfSha256" not in idx:
+              assert run["id"]==47766381997, "Missing PBF provenance"
+          idx["bRunId"]=run["id"]
+          idx["bRunCreatedAt"]=run["created_at"]
+          (source/"index.json").write_text(json.dumps(idx)+"\n")
+          print("Verified both tiles",idx["tiles"])
           PY
 
       - name: Publish only Geofabrik comparison map (preserve legacy map)
@@ -90,16 +93,14 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          temp="$(mktemp -d)"
-          trap 'rm -rf "$temp"' EXIT
-          cp -a komorebi3d/maps/data/tiles-2km-geofabrik/. "$temp/"
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard origin/main
-            mkdir -p komorebi3d/maps/data/tiles-2km-geofabrik
-            find komorebi3d/maps/data/tiles-2km-geofabrik -maxdepth 1 -type f -name 'tile_*.json' -delete
-            cp -a "$temp/." komorebi3d/maps/data/tiles-2km-geofabrik/
+            python3 komorebi3d/maps/rotate-geofabrik-generations.py "$RUNNER_TEMP/matsudo-new" komorebi3d/maps/data
             git add -A -- komorebi3d/maps/data/tiles-2km-geofabrik
+            if [ -d komorebi3d/maps/data/tiles-2km-geofabrik-previous ]; then
+              git add -A -- komorebi3d/maps/data/tiles-2km-geofabrik-previous
+            fi
             if git diff --cached --quiet; then
               echo "Geofabrik comparison JSON already published."
               exit 0

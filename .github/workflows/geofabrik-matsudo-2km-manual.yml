@@ -121,6 +121,10 @@ jobs:
           for name in other["tiles"].values():
               shutil.copy2(ueno/name,dest/name)
           idx["tiles"].update(other["tiles"])
+          import hashlib
+          pbf=root/"geofabrik"
+          idx["pbfSha256"]=(pbf/"SHA256SUMS").read_text().split()[0]
+          idx["pbfDownloadedAt"]=next(line.split(": ",1)[1] for line in (pbf/"SOURCE.txt").read_text().splitlines() if line.startswith("Downloaded at (UTC): "))
           (dest/"index.json").write_text(json.dumps(idx)+"\n")
           report=json.loads((dest/"validation-report.json").read_text())
           report["additional_tiles"]={"-6_-4":json.loads((ueno/"validation-report.json").read_text())}
