@@ -2501,6 +2501,13 @@ async function loadMatsudoMapInBackground(){
      return {waitMs:ended-started,rafMs:frameAt-started,timerMs:ended-frameAt};
     }
 
+    // P3-B: preparation and first publication must not occupy one frame.
+    const preparationWait=await waitForMapPaint('wait-preparation');
+    if(!isCurrentMatsudoMapRequest(token,controller))return;
+    sliceStart=performance.now();
+    processedInSlice=0;
+    onLog('事前準備後待機: '+name+' / '+preparationWait.waitMs.toFixed(1)+'ms');
+
     // Step 5-G: conservative distance check on actual feature geometry.
     // Roads whose bounding boxes reach the helicopter are always near.
     const nearSq=300*300;
@@ -2533,11 +2540,16 @@ async function loadMatsudoMapInBackground(){
      const start=performance.now(),entries=pendingDisplay.splice(0),allLabels=[],allMapFeatures=[];
      displayStats.groups++;
      if(entries.length>1)displayStats.merged++;
+     const publishPart=(kind,work)=>{
+      const started=performance.now();
+      try{return measureStartup('map:publish-'+kind+':'+source,'batch '+batchIndex,work);}
+      finally{profile.record('publish:'+kind,performance.now()-started);}
+     };
      for(const entry of entries){
       const {batch,index,quarterStats}=entry;
       const meshStart=performance.now();
       const meshOffset=displayed.meshes.length;
-      for(let i=0;i<batch.meshes.length;i++){
+      publishPart('mesh',()=>{for(let i=0;i<batch.meshes.length;i++){
        const mesh=batch.meshes[i];
        // Vertex count is a geometry-size indicator, not measured GPU/RAM usage.
        const vertices=mesh.positions.length/3;
@@ -2548,43 +2560,54 @@ async function loadMatsudoMapInBackground(){
         positions:mesh.positions,normals:mesh.normals,colors:mesh.colors
        }));
       }
+      });
+      publishPart('building-index',()=>{
       displayed.texturedFaces.push(...(batch.texturedFaces||[]));
       for(const slice of batch.buildingSlices||[])
        displayed.buildingSlices.set(slice.osmKey,{
         meshIndex:meshOffset+slice.meshIndex,start:slice.start,end:slice.end
        });
+      });
+      publishPart('logo-candidates',()=>{
       for(const candidate of batch.genericLogoCandidates||[])
        enqueueMapLogoCandidate(source,displayed,candidate);
       // Registry may have arrived after the initial OSM match snapshot.
       // Enqueue each newly published building now, not after the whole map.
       for(const candidate of displayed.registryLogoIndex?.candidates(batch.mapFeatures)||[])
        enqueueMapLogoCandidate(source,displayed,candidate,{registryOnly:true});
+      });
       quarterStats.meshCount+=batch.meshes.length;
       displayStats.meshTotal+=batch.meshes.length;
       quarterStats.meshMs+=performance.now()-meshStart;
+      publishPart('data',()=>{
       displayed.labels.push(...batch.labels);
       displayed.mapFeatures.push(...batch.mapFeatures);
       allLabels.push(...batch.labels);
       allMapFeatures.push(...batch.mapFeatures);
       quarterStats.labelCount+=batch.labels.length;
+      });
      }
      const labelStart=performance.now();
      for(const screen of ['A','B'])if(screenConfigs[screen].map===source){
       const layer=matsudoLabels[screen];
-      if(layer){layer.appendLabels(allLabels);layer.appendBuildingFeatures(allMapFeatures);}
-      else applyMatsudoScreenLabels(screen);
+      if(layer){
+       publishPart('labels-append',()=>layer.appendLabels(allLabels));
+       publishPart('features-append',()=>layer.appendBuildingFeatures(allMapFeatures));
+      }else publishPart('labels-init',()=>applyMatsudoScreenLabels(screen));
       const current=matsudoLabels[screen];
       if(current){
-       const pose=cameraRig.getPose({x:game.x,z:game.z},0);
-       current.update({...pose,fovDegrees:45},{x:game.x,y:flightAltitude,z:game.z});
+       publishPart('labels-update',()=>{
+        const pose=cameraRig.getPose({x:game.x,z:game.z},0);
+        current.update({...pose,fovDegrees:45},{x:game.x,y:flightAltitude,z:game.z});
+       });
       }
      }
      // Reopen as soon as the edited building and tenant are BOTH published.
      // Waiting for the complete 2km map leaves the ordinary A/B game visible.
-     tryRestoreOsmEditor(source);
+     publishPart('editor-restore',()=>tryRestoreOsmEditor(source));
      q.labelMs+=performance.now()-labelStart;
      const miniMapStart=performance.now();
-     if(miniMapVisible&&(batchIndex%4===0||processed===total))paintDebugMap();
+     if(miniMapVisible&&(batchIndex%4===0||processed===total))publishPart('minimap',()=>paintDebugMap());
      q.miniMapMs+=performance.now()-miniMapStart;
      const publishMs=performance.now()-start;
      profile.record('batch-publish',publishMs);
@@ -2716,6 +2739,9 @@ async function loadMatsudoMapInBackground(){
     onLog('計測: '+name+' / '+profile.format('feature'));
     onLog('計測: '+name+' / '+profile.format('priority-work'));
     onLog('計測: '+name+' / '+profile.format('batch-publish'));
+    for(const kind of ['mesh','building-index','logo-candidates','data','labels-append','features-append','labels-init','labels-update','editor-restore','minimap'])
+     onLog('画面反映内訳: '+name+' / '+profile.format('publish:'+kind));
+    onLog('計測: '+name+' / '+profile.format('wait-preparation'));
     onLog('計測: '+name+' / '+profile.format('final-sort')+' / '+profile.format('final-poi'));
     onLog('計測: '+name+' / '+profile.format('final-batches')+' / '+profile.format('final-meshes')+' / '+profile.format('screen-reconcile'));
     onLog('計測: '+name+' / '+profile.format('wait-batch')+' / '+profile.format('wait-priority'));
@@ -2747,7 +2773,7 @@ async function loadMatsudoMapInBackground(){
     onLog('計測: '+name+' / Step5-G近場 '+displayStats.near+'バッチ / 遠方 '+displayStats.far
      +'バッチ / 画面反映 '+displayStats.groups+'回 / 2バッチ合流 '+displayStats.merged+'回 / 待機 '+batchIndex+'回');
     const measuredKinds=['preparation','feature','priority-work','batch-publish','distance-check','final-sort',
-     'final-poi','final-batches','final-meshes','screen-reconcile','wait-batch','wait-priority'];
+     'final-poi','final-batches','final-meshes','screen-reconcile','wait-batch','wait-priority','wait-preparation'];
     // The unclassified remainder can include loop/log bookkeeping and browser work.
     // rAF/timer are subcategories of the wait buckets, not additional time.
     const unclassifiedMs=Math.max(0,performance.now()-workStart-measuredKinds.reduce((sum,kind)=>sum+profile.total(kind),0));
