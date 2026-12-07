@@ -201,29 +201,32 @@ export function rendererRetainsGeometry(renderers,geometry){
 }
 
 // Safari fallback: independent, opportunistic frame sampling, no forced deadline.
-export function scheduleMapIdleFallback(step,{raf,timer,now,current,eligible}){
- // Sample a few consecutive frames, not the game's frame loop.
+export function scheduleMapIdleFallback(step,{raf,timer,now,current,eligible,pauseReason=()=> 'paused',delay=160}){
  timer(()=>{
   if(!current())return;
-  if(!eligible()){step(null);return;}
+  if(!eligible()){step(null,pauseReason());return;}
   let previous=null;const gaps=[];
   function sample(t){
    if(!current())return;
-   if(!eligible()){step(null);return;}
+   if(!eligible()){step(null,pauseReason());return;}
    if(previous!==null)gaps.push(t-previous);
    previous=t;
-   if(gaps.length<3){raf(sample);return;}
-   const low=Math.min(...gaps),high=Math.max(...gaps);
-   // Conservative estimate for stable 60/30 Hz and faster displays.
-   // Reject slow or irregular frames rather than forcing progress.
-   if(low<4||high>35||high-low>4){step(null);return;}
-   const frameEnd=t+Math.min(low,33.3)-5;
+   if(gaps.length<4){raf(sample);return;}
+   const sorted=[...gaps].sort((a,b)=>a-b),low=sorted[0],high=sorted[3],median=(sorted[1]+sorted[2])/2;
+   const observed={low,high,median};
+   // Permit ordinary refresh-rate jitter; never infer slack from a dropped frame.
+   if(low<4||high>40||high-low>Math.max(5,median*.3)){step(null,'frame-jitter',observed);return;}
+   // rAF timestamps may be offset from performance.now() on Safari.
+   // Anchor the estimate to callback entry, subtract elapsed callback/timer time.
+   const entered=now(),frameEnd=entered+Math.min(low,16.7)-4;
    timer(()=>{
     if(!current())return;
-    if(!eligible()||frameEnd-now()<3){step(null);return;}
-    step({timeRemaining:()=>Math.max(0,frameEnd-now())});
+    if(!eligible()){step(null,pauseReason(),observed);return;}
+    const remaining=frameEnd-now();
+    if(remaining<2){step(null,'timer-slack',{...observed,lag:now()-entered});return;}
+    step({timeRemaining:()=>Math.max(0,frameEnd-now())},null,{...observed,lag:now()-entered});
    },0);
   }
   raf(sample);
- },80);
+ },delay);
 }

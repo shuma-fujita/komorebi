@@ -102,19 +102,20 @@ assert.equal(rendererRetainsGeometry([{}],ib),true);
 assert.equal(rendererRetainsGeometry([{buffers:new Map()}],ib),false);
 console.log('idle cross-batch regroup PASS');
 
-function simulate(gaps,{eligible=true,lag=1,cancel=false}={}){
+function simulateG(gaps,{eligible=true,lag=1,cancel=false,offset=0}={}){
  let clock=0,idx=0,out=[],queue=[],alive=true;
  const timer=(fn,ms)=>queue.push(()=>{clock+=ms===0?lag:ms;fn();});
- const raf=fn=>queue.push(()=>{clock+=gaps[idx++]??16.7;fn(clock);});
- scheduleMapIdleFallback(d=>out.push(d?.timeRemaining()??null),{raf,timer,now:()=>clock,current:()=>alive,eligible:()=>eligible});
+ const raf=fn=>queue.push(()=>{clock+=gaps[idx++]??16.7;fn(clock+offset);});
+ scheduleMapIdleFallback((d,reason)=>out.push({remaining:d?.timeRemaining()??null,reason}),{raf,timer,now:()=>clock,current:()=>alive,eligible:()=>eligible,pauseReason:()=> 'input'});
  if(cancel)alive=false;
  while(queue.length)queue.shift()();
  return out;
 }
-assert.ok(simulate([16.7,16.7,16.7,16.7])[0]>3);
-assert.ok(simulate([33.3,33.3,33.3,33.3])[0]>3);
-assert.equal(simulate([16,16,40,16])[0],null);
-assert.equal(simulate([16,16,16,16],{lag:20})[0],null);
-assert.equal(simulate([16,16,16,16],{eligible:false})[0],null);
-assert.deepEqual(simulate([16,16,16,16],{cancel:true}),[]);
+assert.ok(simulateG([16,16,19,17,16],{offset:-1000})[0].remaining>=2);
+assert.ok(simulateG([8,8,9,8,8])[0].remaining>=2);
+assert.ok(simulateG([33,33,34,32,33])[0].remaining>=2);
+assert.equal(simulateG([16,16,50,16,16])[0].reason,'frame-jitter');
+assert.equal(simulateG([16,16,16,16,16],{lag:20})[0].reason,'timer-slack');
+assert.equal(simulateG([16],{eligible:false})[0].reason,'input');
+assert.deepEqual(simulateG([16],{cancel:true}),[]);
 console.log('idle scheduler fallback PASS');
