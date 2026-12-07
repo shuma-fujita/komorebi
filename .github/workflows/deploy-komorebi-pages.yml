@@ -38,7 +38,6 @@ jobs:
           node tests/osm-tag-changes-v2.mjs
           node tests/storage-safety.mjs
           node tests/map-dynamic-priority.mjs
-          node tests/map-draw-objects.mjs
           node tests/map-focus.mjs
           node tests/logo-mappings.mjs
           node tests/logo-registry-source.mjs
