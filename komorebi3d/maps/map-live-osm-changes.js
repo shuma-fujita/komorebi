@@ -1,5 +1,6 @@
 // Scene-only update for successfully saved production OSM tags.
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
+import {measureStartup} from './startup-profile.js?v=registry-batch-20261207';
 import {buildMap} from './map-builder.js?v=startup-direct-20261207';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {matchLogoBuildings} from '../objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
@@ -54,9 +55,11 @@ function localContext(map,raw,origin){
  return {tile:map.tile,elements};
 }
 function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null){
- const result=buildMap(localContext(map,building,origin),{
-  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos});
  const id=keyOf(building);
+ const context=measureStartup('logo:swap-context',id,()=>localContext(map,building,origin));
+ const result=measureStartup(remoteLogoOnly?'logo:swap-overlay-build':wallShellReadyLogos?'logo:swap-shell-build':'logo:swap-edit-build',id,()=>buildMap(context,{
+  halfSize:1000,enabledGenericLogos,remoteLogoOnly,coveredRegistryDomains,wallShellReadyLogos}));
+ return measureStartup('logo:swap-extract',id,()=>{
  const texturedFaces=result.texturedFaces.filter(face=>face.ownerKey===id);
  const feature=result.mapFeatures.find(f=>f.type==='building'&&f.osmType+'/'+f.osmId===id)||null;
  const label=result.labels.find(l=>l.kind==='building'&&l.osmType+'/'+l.osmId===id)||null;
@@ -72,6 +75,7 @@ function rebuildOne(map,building,origin,enabledGenericLogos=null,remoteLogoOnly=
  }
  return {data:null,feature,label,texturedFaces,
   roofRemoteOwner:result.roofRemoteOwners?.get(id)??null};
+ });
 }
 function removeOriginalTriangles(world,key,createMeshGeometry){
  const span=world.buildingSlices.get(key);
@@ -171,7 +175,7 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
 export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  if(!world?.sourceMap||(!world.buildingSlices?.has(id)&&
    ![...(world.liveMeshes||new Map()).keys()].some(key=>key===id||key.startsWith(id+'|logo:'))))return false;
- const building=world.sourceMap.elements.find(e=>keyOf(e)===id);
+ const building=measureStartup('logo:swap-find-building',id,()=>world.sourceMap.elements.find(e=>keyOf(e)===id));
  if(!building||!ids?.length)return false;
  const previous=world.genericReady?.get(id)||new Set();
  const wanted=[...new Set(ids)].filter(candidate=>!previous.has(candidate));
@@ -203,8 +207,8 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  const newlyCovered=new Set([...incoming.keys()].filter(candidate=>candidate.startsWith('registry:'))
   .map(keyDomain));
  if(newlyCovered.size){
-  const context=localContext(world.sourceMap,building,origin);
-  const tenants=matchLogoBuildings(context.elements,point=>projected(point,origin),1000).get(building.id)||[];
+  const context=measureStartup('logo:swap-context',id,()=>localContext(world.sourceMap,building,origin));
+  const tenants=measureStartup('logo:swap-registry-match',id,()=>matchLogoBuildings(context.elements,point=>projected(point,origin),1000).get(building.id)||[]);
   const linkedQids=new Set(tenants.filter(store=>newlyCovered.has(store.brand?.registryDomain))
    .map(store=>store.brand?.wikidataId).filter(Boolean));
   for(const candidate of previous)if(linkedQids.has(candidate))
@@ -212,20 +216,21 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  }
  const nextGeometry=new Map();
  for(const [candidate,part] of incoming)if(part.data?.positions.length)
-  nextGeometry.set(candidate,createMeshGeometry({
+  nextGeometry.set(candidate,measureStartup('logo:swap-overlay-geometry',id,()=>createMeshGeometry({
    id:'matsudo:remote-tenant:'+id+':'+candidate+':'+ ++revision,...part.data
-  }));
+  })));
  // Stage the wall-shell replacement BEFORE modifying the live scene.
  // The same paintLogoBuilding() / imageWallExclusions() path is used for
  // PNG, Wiki and Registry, including ground-floor glass backing.
  const shell=rebuildOne(world.sourceMap,building,origin,null,null,null,accepted);
- const shellGeometry=shell.data?.positions.length?createMeshGeometry({
+ const shellGeometry=shell.data?.positions.length?measureStartup('logo:swap-shell-geometry',id,()=>createMeshGeometry({
   id:'matsudo:facade-wall:'+id+':'+ ++revision,...shell.data
- }):null;
+ })):null;
  const replaced=new Set(incoming.keys());
  // Remove the original building slice only after all replacement geometry
  // has been built successfully. The scene keeps ordinary walls on failure.
- removeOriginalTriangles(world,id,createMeshGeometry);
+ measureStartup('logo:swap-cut-original',id,()=>removeOriginalTriangles(world,id,createMeshGeometry));
+ measureStartup('logo:swap-publish',id,()=>{
  if(shellGeometry)world.liveMeshes.set(id,shellGeometry);
  else world.liveMeshes.delete(id);
  world.texturedFaces=(world.texturedFaces||[]).filter(face=>
@@ -246,6 +251,7 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
   return {...face,roofPositions:owned?face.roofCandidatePositions:[]};
  });
  world.genericReady.set(id,accepted);
+ });
  return true;
 }
 
