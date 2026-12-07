@@ -148,7 +148,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,diagnoseMeshKinds=false,independentPlainBuildings=false,independentTransport=false,independentSurfaces=false}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,independentPlainBuildings=false,independentTransport=false,independentSurfaces=false}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -265,7 +265,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
  if(splitPreparation)yield {type:'preparation',phase:'order'};
  // Every batch contains only fully generated features. Keep the ground
  // in its own first batch so the helicopter always has visible terrain.
- const displayBatches=[{meshes:[floor],...(independentSurfaces?{transportKeys:['terrain:ground']}:{ }),...(diagnoseMeshKinds?{meshKinds:['terrain']}:{}),labels:[],mapFeatures:[],texturedFaces:[],start:-1,end:-1}];
+ const displayBatches=[{meshes:[floor],...(independentSurfaces?{transportKeys:['terrain:ground']}:{ }),labels:[],mapFeatures:[],texturedFaces:[],start:-1,end:-1}];
  const batchSize=Math.max(1,Math.ceil(featureQueue.total/24));
  let batchStart=0,processed=0,lastLabelIndex=0,lastFeatureIndex=0,lastPoiIndex=0;
  // Track the REAL processed order, not the initially predicted distance rank.
@@ -278,7 +278,6 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    genericLogoCandidates,texturedFaces};
   const transportByMesh=new Map(transportMeshes.map(t=>[t.mesh,t]));
   if(independentTransport||independentSurfaces)batch.transportKeys=meshes.map(m=>transportByMesh.get(m)?.key||null);
-  if(diagnoseMeshKinds)batch.meshKinds=meshes.map(m=>transportByMesh.get(m)?.kind||(buildings.includes(m)?'building':m===roads?'road':m===walks?'walk':m===rails?'rail':m===parkings?'parking':'terrain'));
   if(meshes.length||batch.labels.length||batch.mapFeatures.length){
    displayBatches.push(batch);
    for(let i=batchStart;i<=end;i++)completedBatchByIndex[processedIndices[i]]=batch;
@@ -367,14 +366,14 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    if(independentSurfaces&&kind&&kind!=='water'){
     const mesh=builder();
     paintTerrain(mesh,e,xy,HALF,tri,waterPolygons);
-    if(mesh.positions.length)transportMeshes.push({mesh,kind:'terrain',key:'terrain:'+e.type+'/'+e.id});
+    if(mesh.positions.length)transportMeshes.push({mesh,key:'terrain:'+e.type+'/'+e.id});
    }else if(!independentSurfaces)paintTerrain(terrain,e,xy,HALF,tri,waterPolygons);
   }
   const parking=targetOnly?null:parkingAreaFromOsm(e,p,HALF);
   if(parking){
    const mesh=independentSurfaces?builder():parkings;
    paintParkingArea(mesh,parking.points,top,quad);
-   if(independentSurfaces&&mesh.positions.length)transportMeshes.push({mesh,kind:'parking',key:'parking:'+e.type+'/'+e.id});
+   if(independentSurfaces&&mesh.positions.length)transportMeshes.push({mesh,key:'parking:'+e.type+'/'+e.id});
   }
   // Point-of-interest nodes have coordinates, not a way geometry.
   // Keep their OSM position as the ground-level anchor.
@@ -522,13 +521,13 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
    const kind=pedestrian?'walk':'road';
    const mesh=independentTransport?builder():pedestrian?walks:roads;
    strip(mesh,p,width,pedestrian?0xc7c6b4:0x596570,pedestrian?.052:.047);
-   if(independentTransport&&mesh.positions.length)transportMeshes.push({mesh,kind,key:kind+':'+e.type+'/'+e.id});
+   if(independentTransport&&mesh.positions.length)transportMeshes.push({mesh,key:kind+':'+e.type+'/'+e.id});
    {const feature={type:'road',points:p};mapFeatures.push(feature);originalOrder.set(feature,index);}
    roadCount++;
   }else if(tags.railway&&['rail','light_rail','tram'].includes(tags.railway)){
    const mesh=independentTransport?builder():rails;
    strip(mesh,p,3.1,0x806e65,.075);
-   if(independentTransport&&mesh.positions.length)transportMeshes.push({mesh,kind:'rail',key:'rail:'+e.type+'/'+e.id});
+   if(independentTransport&&mesh.positions.length)transportMeshes.push({mesh,key:'rail:'+e.type+'/'+e.id});
    {const feature={type:'rail',points:p};mapFeatures.push(feature);originalOrder.set(feature,index);}railCount++;
   }
 

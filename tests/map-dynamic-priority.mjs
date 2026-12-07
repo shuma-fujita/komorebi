@@ -95,7 +95,7 @@ console.log('Dynamic priority PASS: movement, no duplicate or missing geometry/l
  function buildIndependent(focus,flushEvery,independent){
   const gen=createMapBuildSteps(map,{latitude:lat0,longitude:lon0,halfSize:500,
    priorityX:focus,priorityZ:0,timeBatched:true,plainBuildingReuse:()=>null,
-   independentPlainBuildings:independent,diagnoseMeshKinds:true});
+   independentPlainBuildings:independent});
   let r=gen.next();
   while(!r.done){
    const v=r.value;
@@ -112,7 +112,6 @@ console.log('Dynamic priority PASS: movement, no duplicate or missing geometry/l
    if(independent&&s.plainInput){
     assert.equal(s.start,0);
     assert.equal(s.end,g.positions.length);
-    assert.equal(batch.meshKinds[s.meshIndex],'building');
    }
    out.set(s.osmKey,['positions','normals','colors'].map(n=>g[n].slice(s.start,s.end)));
   }
@@ -140,24 +139,22 @@ console.log('Dynamic priority PASS: movement, no duplicate or missing geometry/l
   {type:'way',id:3,tags:{railway:'rail'},geometry:[point(70,0),point(80,0)]}
  ]};
  function transportRun(focus,independent,flush){
-  const gen=createMapBuildSteps(transportMap,{latitude:lat0,longitude:lon0,halfSize:500,timeBatched:true,priorityX:focus,independentTransport:independent,diagnoseMeshKinds:true});
+  const gen=createMapBuildSteps(transportMap,{latitude:lat0,longitude:lon0,halfSize:500,timeBatched:true,priorityX:focus,independentTransport:independent});
   let r=gen.next();while(!r.done)r=gen.next(r.value.type==='feature'?{flush,playerX:focus,playerZ:0}:undefined);
   return r.value;
  }
  const normal=transportRun(0,false,false);
  const a=transportRun(0,true,true),b=transportRun(100,true,false);
- function assets(result){
-  const out=new Map();
-  for(const batch of result.displayBatches)for(let i=0;i<batch.meshes.length;i++){
-   const kind=batch.meshKinds[i];if(!['road','walk','rail'].includes(kind))continue;
-   assert.ok(!out.has(kind));out.set(kind,batch.meshes[i]);
-   if(batch.transportKeys)assert.equal(batch.transportKeys[i],kind+':way/'+({road:1,walk:2,rail:3}[kind]));
-  }
-  return out;
- }
  for(const result of [a,b]){
-  assert.deepEqual(assets(result),assets(normal));
-  assert.equal(assets(result).size,3);
+  function triangles(result){
+   const out=[];
+   for(const batch of result.displayBatches)for(const m of batch.meshes){
+    for(let i=0;i<m.positions.length;i+=9)out.push(JSON.stringify(['positions','normals','colors'].map(n=>m[n].slice(i,i+9))));
+   }
+   return out.sort();
+  }
+  assert.deepEqual(triangles(result),triangles(normal));
+  assert.deepEqual(result.displayBatches.flatMap(batch=>batch.transportKeys||[]).filter(Boolean).sort(),['rail:way/3','road:way/1','walk:way/2']);
   assert.deepEqual(result.counts,normal.counts);
   assert.deepEqual(result.mapFeatures,normal.mapFeatures);
  }
@@ -175,7 +172,7 @@ console.log('Transport priority and geometry PASS');
   {type:'way',id:44,tags:{amenity:'parking'},geometry:rect(100,100,30,30)}
  ]};
  function runSurface(focus,independent,flush){
-  const gen=createMapBuildSteps(surfaceMap,{latitude:lat0,longitude:lon0,halfSize:500,timeBatched:true,priorityX:focus,diagnoseMeshKinds:true,independentSurfaces:independent});
+  const gen=createMapBuildSteps(surfaceMap,{latitude:lat0,longitude:lon0,halfSize:500,timeBatched:true,priorityX:focus,independentSurfaces:independent});
   let r=gen.next();while(!r.done)r=gen.next(r.value.type==='feature'?{flush,playerX:focus,playerZ:0}:undefined);
   return r.value;
  }
@@ -183,7 +180,7 @@ console.log('Transport priority and geometry PASS');
   const out=[];
   for(const b of result.displayBatches)for(let j=0;j<b.meshes.length;j++){
    const m=b.meshes[j];
-   for(let i=0;i<m.positions.length;i+=9)out.push(JSON.stringify([b.meshKinds[j],...['positions','normals','colors'].map(n=>m[n].slice(i,i+9))]));
+   for(let i=0;i<m.positions.length;i+=9)out.push(JSON.stringify(['positions','normals','colors'].map(n=>m[n].slice(i,i+9))));
   }
   return out.sort();
  }

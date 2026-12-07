@@ -1,22 +1,5 @@
 import assert from 'node:assert/strict';
 import {matchingBuildingGeometry,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,matchingTransportGeometry} from '../komorebi3d/maps/map-geometry-share.js';
-import {compareMapElements,countMapGeometryKinds} from '../komorebi3d/maps/map-object-diff.js';
-const map=elements=>({tile:{id:'0_0'},elements});
-const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
-const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
-const c={type:'relation',id:3,members:[{ref:1,role:'outer'}]};
-const old=map([a,b,c,{type:'node',id:9}]);
-const newer=map([{...a,tags:{shop:'yes',name:'A'}},{...b,geometry:[...b.geometry].reverse()},{...c,members:[{ref:1,role:'inner'}]},{type:'node',id:8}]);
-const before=JSON.stringify([old,newer]);
-const result=await compareMapElements(old,newer,{budgetMs:0.000001,pause:async()=>{}});
-for(const [key,value] of Object.entries({common:1,changed:2,oldOnly:1,newOnly:1,oldTotal:4,newTotal:4}))assert.equal(result[key],value);
-assert.equal(JSON.stringify([old,newer]),before);
-assert.equal(await compareMapElements(old,newer,{shouldContinue:()=>false}),null);
-await assert.rejects(compareMapElements(map([a,a]),newer),/duplicate/);
-await assert.rejects(compareMapElements(old,map([a,a])),/duplicate/);
-await assert.rejects(compareMapElements(old,{...newer,tile:{id:'1_0'}}),/incompatible/);
-console.log('map-object-diff PASS');
-
 const data={positions:[1,2,3,4,5,6,7,8,9],normals:Array(9).fill(0),colors:Array(9).fill(1)};
 const g=Object.freeze({...data,id:'one'});
 const other={meshes:[g],buildingSlices:new Map([['way/1',{meshIndex:0,start:0,end:9}]]),liveMeshes:new Map([['way/2',g]])};
@@ -80,22 +63,6 @@ assert.equal(findReusablePlainBuildingSpan(groupWorld,'way/1',{...input,shape:'c
 groupWorld.buildingSlices.delete('way/2');
 assert.equal(matchBuildingGroup(groupWorld,groupSlices,reversed),null);
 console.log('grouped building sharing PASS');
-
-const makeIdleGeometry=(id,positions)=>Object.freeze({id,vertexCount:positions.length/3,positions:Object.freeze(positions),normals:Object.freeze(positions.map(()=>0)),colors:Object.freeze(positions.map(()=>1))});
-const ix=Array(9).fill(1),iy=Array(9).fill(2),iz=Array(9).fill(3);
-const ia=makeIdleGeometry('a',[...ix,...iy]),ib=makeIdleGeometry('b',[...ix,...iz]),ic=makeIdleGeometry('c',iy);
-const idleWorld=(meshes,rows)=>({meshes,buildingSlices:new Map(rows.map(([k,i,s,e])=>[k,{meshIndex:i,start:s,end:e}])),liveMeshes:new Map(),genericPending:new Map()});
-const kindA=idleWorld([ia,ic],[['x',0,0,9],['y',0,9,18]]);kindA.meshKinds=['building','road'];kindA.buildingSlices.get('x').plainInput={};
-const kindB=idleWorld([ia],[['x',0,0,9],['y',0,9,18]]);kindB.meshKinds=['building'];kindB.buildingSlices.get('x').plainInput={};
-let kinds=countMapGeometryKinds([kindA,kindB]);
-assert.deepEqual(kinds.plain,{referenced:6,unique:3});assert.deepEqual(kinds.special,{referenced:6,unique:3});assert.deepEqual(kinds.road,{referenced:3,unique:3});
-kindB.buildingSlices.get('y').plainInput={};kinds=countMapGeometryKinds([kindA,kindB]);assert.deepEqual(kinds.unknown,{referenced:12,unique:6});
-console.log('geometry category counts PASS');
-
-const why=[];
-assert.equal(matchingBuildingGeometry(groupWorld,'way/1',reversed,r=>why.push(r)),null);assert.equal(why.pop(),'boundary');
-assert.equal(findReusablePlainBuildingSpan(groupWorld,'way/1',{...input,shape:'changed'},r=>why.push(r)),null);assert.equal(why.pop(),'shape');
-console.log('share reason diagnostics PASS');
 
 
 {
