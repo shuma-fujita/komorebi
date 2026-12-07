@@ -118,6 +118,19 @@ export class MeshRendererB {
     this.lastFrameId=snapshot.frameId;
   }
 
+  // A descriptor still attached to any scene mesh cannot be released.
+  // The caller can retry after a render has reconciled its replacement.
+  releaseGeometry(descriptor) {
+    const geometry=this.geometries.get(descriptor);
+    if(!geometry)return false;
+    for(const mesh of this.meshes.values()){
+      if(mesh.geometry===geometry||mesh.userData.geometryDescriptor===descriptor)return false;
+    }
+    geometry.dispose();
+    this.geometries.delete(descriptor);
+    return true;
+  }
+
   dispose() {
     for(const mesh of this.meshes.values()){
       this.scene?.remove(mesh);mesh.material.dispose();

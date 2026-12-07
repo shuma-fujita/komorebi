@@ -185,6 +185,17 @@ export class MeshRendererA {
     this.lastFrameId=snapshot.frameId;
   }
 
+  // Release a retired descriptor only. Caller owns scene lifetime and must not
+  // request eviction of a temporarily hidden object. No per-frame cache sweep.
+  releaseGeometry(geometry) {
+    if(!this.gl)return false;
+    const entry=this.buffers.get(geometry);
+    if(!entry)return false;
+    for(const buffer of Object.values(entry.buffers))this.gl.deleteBuffer(buffer);
+    this.buffers.delete(geometry);
+    return true;
+  }
+
   dispose() {
     if(!this.gl)return;
     for(const item of this.buffers.values()){
