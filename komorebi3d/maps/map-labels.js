@@ -34,6 +34,11 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  const viewports=[...host.querySelectorAll('.view-panel > canvas')].map((canvas,i)=>({canvas,screen:i===0?'A':'B',items:[]})).filter(viewport=>screen===null||viewport.screen===screen);
  let entries=[];
  let buildings=[];
+ const buildingByKey=new Map(),labelByKey=new Map();
+ function indexFirst(index,item){
+  const key=item.osmType+':'+item.osmId;
+  if(!index.has(key))index.set(key,item);
+ }
  // Cache OSM tag ordering while showing the map, before opening the editor.
  const tagOrderPromise=loadOsmTagOrder();
  let cachedTagOrderRules=[];
@@ -84,11 +89,14 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
 
  function appendBuildingFeatures(features){
   if(!features?.length)return;
-  for(const feature of features)if(feature.type==='building'&&feature.osmId!=null)buildings.push(feature);
+  for(const feature of features)if(feature.type==='building'&&feature.osmId!=null){
+   buildings.push(feature);indexFirst(buildingByKey,feature);
+  }
   lastFocusAt=-Infinity;shopIndexDirty=true;
  }
  function setBuildingFeatures(features){
   buildings=[];
+  buildingByKey.clear();
   focusedKey=null;focusedHit=null;pendingKey=null;pendingSince=0;
   tappedBuilding=null;
   appendBuildingFeatures(features);
@@ -880,13 +888,17 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  // Actual card DOM is still lazy-created only after entering the viewport.
  function appendLabels(labels){
   if(!labels.length)return;
-  for(const label of labels)entries.push({...label,source:label});
+  for(const label of labels){
+   const entry={...label,source:label};entries.push(entry);
+   if(entry.kind==='building')indexFirst(labelByKey,entry);
+  }
   for(const viewport of viewports)for(let i=0;i<labels.length;i++)viewport.items.push(null);
   shopIndexDirty=true;
  }
  function setLabels(labels){
   layer.replaceChildren(debugSvg);
   entries=[];
+  labelByKey.clear();
   for(const viewport of viewports){viewport.items=[];viewport.summary?.el.remove();viewport.summary=null;}
   appendLabels(labels);
  }
@@ -916,6 +928,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    viewport.items=after;
   }
   entries=next;
+  labelByKey.clear();
+  for(const entry of entries)if(entry.kind==='building')indexFirst(labelByKey,entry);
   shopIndexDirty=true;
   for(const viewport of viewports){viewport.summary?.el.remove();viewport.summary=null;}
  }
@@ -1168,15 +1182,15 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   }
   // Do not clear tagHidden when the camera turns to another building.
   const {key:selectedKey,hitPoint:selectedHit}=displayedSelection();
-  const index=selectedKey===null?-1:entries.findIndex(item=>item.kind==='building'&&item.osmType+':'+item.osmId===selectedKey);
-  const focusedBuilding=selectedKey===null?null:buildings.find(b=>b.osmType+':'+b.osmId===selectedKey);
+  const selectedEntry=selectedKey===null?null:labelByKey.get(selectedKey);
+  const focusedBuilding=selectedKey===null?null:buildingByKey.get(selectedKey);
   const shops=focusedBuilding?shopsForFocus(selectedKey):[];
-  const buildingEntry=index<0&&focusedBuilding?{
+  const buildingEntry=!selectedEntry&&focusedBuilding?{
    kind:'building',name:'建物（'+selectedKey+'）',osmType:focusedBuilding.osmType,osmId:focusedBuilding.osmId,
    x:(focusedBuilding.bounds[0]+focusedBuilding.bounds[1])/2,
    z:(focusedBuilding.bounds[2]+focusedBuilding.bounds[3])/2,
    y:focusedBuilding.height+.9,osmVersion:focusedBuilding.osmVersion,tags:focusedBuilding.tags||{},source:focusedBuilding
-  }:index>=0?entries[index]:null;
+  }:selectedEntry??null;
   // One building directory retains every matched OSM POI in a scrollable viewport.
   const ranked=buildingEntry?[{i:-1,item:{...buildingEntry,shopList:shops}}]:[];
   let inView=0,shown=0;
@@ -1295,5 +1309,5 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   openEditor(item,snapshot);
   return Boolean(editor);
  }
- return {restoreEditor,setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,dispose(){closeEditor();layer.remove();entries=[];}};
+ return {restoreEditor,setLabels,appendLabels,setBuildingFeatures,appendBuildingFeatures,reconcileLabels,replaceCanvas,setDebugAnchors,setPreviewActive,setTagHidden,isTagHidden,scrollPaneAt,selectTappedBuildingAt,clearTappedBuilding,refreshPendingTags(){refreshEditorPending?.();},refreshPendingTenants,update,hitTest,openHit,dispose(){closeEditor();layer.remove();entries=[];buildingByKey.clear();labelByKey.clear();}};
 }

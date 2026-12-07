@@ -80,6 +80,18 @@ function pickBuildingAlongRay(buildings,eye,dir,maxDistance){
  let best=null,bestDistance=maxDistance;
  for(const building of buildings){
   if(building.type!=='building'||building.osmId==null)continue;
+  // Conservative horizontal rejection before the full prism intersection.
+  // Invalid/missing bounds retain the original geometry fallback.
+  const bounds=building.bounds;
+  if(Number.isFinite(bestDistance)&&bounds&&
+     Number.isFinite(bounds[0])&&Number.isFinite(bounds[1])&&
+     Number.isFinite(bounds[2])&&Number.isFinite(bounds[3])&&
+     bounds[0]<=bounds[1]&&bounds[2]<=bounds[3]){
+   const endX=eye[0]+dir[0]*bestDistance,endZ=eye[2]+dir[2]*bestDistance;
+   const pad=EPS*Math.max(1,bestDistance);
+   if(bounds[1]<Math.min(eye[0],endX)-pad||bounds[0]>Math.max(eye[0],endX)+pad||
+      bounds[3]<Math.min(eye[2],endZ)-pad||bounds[2]>Math.max(eye[2],endZ)+pad)continue;
+  }
   const distance=intersectBuilding(building,eye,dir,bestDistance);
   if(distance<bestDistance){best=building;bestDistance=distance;}
  }

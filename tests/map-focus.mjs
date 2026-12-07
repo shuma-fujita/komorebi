@@ -25,4 +25,11 @@ assert.equal(screenTap([farCenter,nearSide],340,200),10,'nearest tap building in
 assert.equal(screenTap([nearSide,farCenter],200,0),null,'sky/background tap selects nothing');
 assert.equal(screenTap([nearSide,farCenter],-3,200),null,'outside viewport ignored');
 assert.equal(screenTap([building(23,-4,600),building(24,-4,50)],200,200),24,'nearer building wins');
+// A footprint crossing the range boundary must not be rejected by its center.
+assert.equal(focus([building(30,-4,199)],[0,5,0],[0,5,20]),30);
+assert.equal(focus([building(31,-4,201)],[0,5,0],[0,5,20]),null);
+assert.equal(screenTap([building(32,-4,600)],200,200),32,'unlimited tap remains unlimited');
+const noBounds=building(33,-4,10);delete noBounds.bounds;
+assert.equal(focus([noBounds],[0,5,0],[0,5,20]),33,'missing bounds fallback');
+assert.equal(focus([building(34,-4,10),building(35,-4,10)],[0,5,0],[0,5,20]),34,'equal distance retains first entry');
 console.log('Camera focus and screen tap geometry PASS');
