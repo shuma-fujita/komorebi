@@ -236,12 +236,20 @@ export function chooseFacadeCornerColor(pixels,fallback){
  return color??face.backgroundColor;
 }
 // One layer per canvas / active Engine renderer; no modifications to pinned Engine.
-export function createMapFacadeTextureLayer(renderer){
+export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
  const isThree=Boolean(renderer?.THREE);
  const THREE=renderer?.THREE;
  const gl=renderer?.gl;
  if(!isThree&&!gl)throw new Error('Map facade needs a ready A or B renderer');
  let disposed=false;
+ const workOwner={};
+ const runImageWork=work=>{
+ if(disposed)throw Error('Logo work cancelled');
+ return workQueue?workQueue.enqueue(workOwner,()=>{
+  if(disposed)throw Error('Logo work cancelled');
+  return work();
+ }):work();
+ };
  const cache=new Map(),resources=new Map(),solidMaterials=new Map();
  let scene=null,shader=null;
  if(isThree){
@@ -305,7 +313,11 @@ export function createMapFacadeTextureLayer(renderer){
     return true;
    }catch(error){resource.failed=true;console.warn('PNG facade upload failed:',name,error);return false;}
   };
-  image.onload=()=>{if(!resource.dynamicReady)measureStartup(isThree?"texture:three-mark":"texture:webgl-upload",name,()=>upload(image));};
+  image.onload=()=>{
+   const work=()=>{if(!disposed&&!resource.dynamicReady)measureStartup(isThree?"texture:three-mark":"texture:webgl-upload",name,()=>upload(image));};
+   if(workQueue)void runImageWork(work).catch(error=>{if(!disposed){resource.failed=true;console.warn('Facade upload queue failed:',name,error);}});
+   else work();
+  };
   // Mirror the candidate used by Chappy Devkit's Wikidata Logo Lab.
   // Sample the unmodified Commons image; only a broad opaque field can supply
   // a background color. Otherwise use white rather than a logo glyph color.
@@ -368,13 +380,12 @@ export function createMapFacadeTextureLayer(renderer){
     // Contain the remote logo in the existing sign rectangle, preserving aspect
     // without rebuilding the map or changing the shared facade wall selection.
     const width=image.naturalWidth||512,height=image.naturalHeight||512;
-    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
+    let canvas=null;
     // Fit the visible logo rather than transparent margins. If pixel reading
     // is blocked or the image is fully transparent, retain the original fit.
     let sx=0,sy=0,sw=remote.naturalWidth,sh=remote.naturalHeight;
     let cropStatus='未検出';
-    measureStartup('logo:crop:'+backend,name+' '+sw+'x'+sh,()=>{try{
+    await runImageWork(()=>measureStartup('logo:crop:'+backend,name+' '+sw+'x'+sh,()=>{try{
      const probe=document.createElement('canvas');
      probe.width=sw;probe.height=sh;
      const probeCtx=probe.getContext('2d',{willReadFrequently:true});
@@ -392,7 +403,7 @@ export function createMapFacadeTextureLayer(renderer){
        cropStatus='検出成功';
       }else cropStatus='不透明画素なし';
      }
-    }catch(error){cropStatus='画素取得失敗: '+(error?.name||'Error');}});
+    }catch(error){cropStatus='画素取得失敗: '+(error?.name||'Error');}}));
     // The UV rectangle already has the Commons aspect when metadata prepared
     // successfully. Fill the square texture in that case: UV geometry restores
     // the original proportions. Otherwise preserve the old contain fallback.
@@ -406,7 +417,7 @@ export function createMapFacadeTextureLayer(renderer){
      Math.abs(actualAspect/remoteAspect-1)<.01;
     // The visible alpha bounds may have a DIFFERENT aspect from the full file.
     // Preserve that visible aspect too, even when padding/cropping is applied.
-    const corners=measureStartup("logo:background:"+backend,name,()=>inspectCommonsCorners(remote));
+    const corners=await runImageWork(()=>measureStartup("logo:background:"+backend,name,()=>inspectCommonsCorners(remote)));
     const padding=geometryMatchesCommons&&corners.transparent!==false ? .2 : 0;
     const fitted=fitFacadeLogoImage(width,height,sw,sh,actualAspect,padding);
     if(!fitted)throw Error('Invalid logo or facade aspect ratio');
@@ -415,18 +426,21 @@ export function createMapFacadeTextureLayer(renderer){
     // Explicit Registry display settings change only this sign texture.
     // Untouched P154, Registry and dedicated facades keep their original path.
     const styled=display&&(display.reversed===true||display.background!=='auto');
-    const prepared=styled?await prepareRemoteLogoDisplay(remote,registryLogoForId(registryId).url,display,{transparentReplacement:'#FFFFFF',profileBackend:backend,profileId:name}):null;
+    const prepared=styled?await prepareRemoteLogoDisplay(remote,registryLogoForId(registryId).url,display,{transparentReplacement:'#FFFFFF',profileBackend:backend,profileId:name,runImageWork}):null;
      if(disposed)return;
-    const reverse=!prepared&&signOverride?.reversed?measureStartup("logo:reverse-p154:"+backend,name,()=>reverseCommonsColors(remote)):null;
+    const reverse=!prepared&&signOverride?.reversed?await runImageWork(()=>measureStartup("logo:reverse-p154:"+backend,name,()=>reverseCommonsColors(remote))):null;
     const logoSource=prepared?.image??reverse?.image??remote;
-    measureStartup("logo:canvas:"+backend,name,()=>{if(prepared?.vector){
+    await runImageWork(()=>measureStartup("logo:canvas:"+backend,name,()=>{
+     canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
+     if(prepared?.vector){
       // Use the full vector viewBox; original pixel crop coordinates do not
       // necessarily match the decoded transformed SVG dimensions.
       const vectorFit=fitFacadeLogoImage(width,height,logoSource.naturalWidth,logoSource.naturalHeight,actualAspect,padding);
       if(!vectorFit)throw Error('Invalid vector logo aspect ratio');
       ctx.drawImage(logoSource,vectorFit.x,vectorFit.y,vectorFit.width,vectorFit.height);
-     }else ctx.drawImage(logoSource,sx,sy,sw,sh,fitted.x,fitted.y,fitted.width,fitted.height);});
-    if(measureStartup(isThree?"texture:three-mark":"texture:webgl-upload",name,()=>upload(canvas))){
+     }else ctx.drawImage(logoSource,sx,sy,sw,sh,fitted.x,fitted.y,fitted.width,fitted.height);}));
+    if(await runImageWork(()=>measureStartup(isThree?"texture:three-mark":"texture:webgl-upload",name,()=>upload(canvas)))){
      resource.commonsCornerColor=prepared?.background??signOverride?.background??reverse?.background??corners.color;
      if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
@@ -434,7 +448,7 @@ export function createMapFacadeTextureLayer(renderer){
     }
     else throw Error('Texture upload did not complete');
    }).catch(error=>{
-    resource.failed=true;
+    if(!disposed)resource.failed=true;
     if(wikidataId)reportWikidataLogoStage(wikidataId,backend,disposed?'cancelled':'failed',error?.message||error);
     console.warn('Remote logo unavailable:',name,error?.message||error);
    });
@@ -589,6 +603,7 @@ export function createMapFacadeTextureLayer(renderer){
   dispose(){
    if(disposed)return;
    disposed=true;
+   workQueue?.cancel(workOwner);
    for(const res of resources.values()){
     res.image.onload=null;res.image.onerror=null;
    }

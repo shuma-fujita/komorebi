@@ -1,5 +1,28 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import {createLogoWorkQueue} from '../komorebi3d/maps/logo-work-queue.js';
+{
+ const turns=[],calls=[],a={},b={};
+ const queue=createLogoWorkQueue(work=>turns.push(work));
+ const first=queue.enqueue(a,()=>{calls.push('a');return 1;});
+ const cancelled=queue.enqueue(b,()=>calls.push('cancelled'));
+ const rejected=assert.rejects(cancelled,/cancelled/);
+ const last=queue.enqueue(a,()=>{calls.push('last');return 2;});
+ queue.cancel(b);
+ assert.equal(turns.length,1);
+ turns.shift()();
+ assert.deepEqual(calls,['a'],'only one operation per scheduled turn');
+ assert.equal(await first,1);
+ await rejected;
+ turns.shift()();
+ assert.equal(await last,2);
+ assert.deepEqual(calls,['a','last']);
+ const failed=assert.rejects(queue.enqueue(a,()=>{throw Error('test error');}),/test error/);
+ const next=queue.enqueue(a,()=>3);
+ turns.shift()();await failed;
+ turns.shift()();assert.equal(await next,3,'failure must not block remaining work');
+}
+
 import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspectRatio} from '../komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
 import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=roof-facade-color-20261206';
 import {buildMap} from '../komorebi3d/maps/map-builder.js?v=startup-direct-20261207';
