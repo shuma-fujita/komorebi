@@ -787,7 +787,7 @@ import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-o
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=osm-base-changes-20261206";
 import {createRegistryRefreshQueue} from "./maps/registry-refresh-queue.js?v=registry-batch-20261207";
 import {measureStartup,beginStartupSpan,endStartupSpan,startStartupProfile,cancelStartupProfile,finishStartupProfile,startupFrame,startupCheckpoint} from "./maps/startup-profile.js?v=registry-batch-20261207";
-import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=shared-transport-20261207";
+import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=startup-direct-20261207";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscribeLogoRegistryEntries} from "./maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205";
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
@@ -2294,8 +2294,6 @@ function createMapBuildProfiler(){
 }
 let mapLoadToken=0;
 const mapSessions=new Map();
-const sharedTransportPool=new Map();
-let sharedMeshDescriptors=new WeakMap();
 let mapFrameProbe=null; // Step 5-F: existing game rAF frame cadence only.
 // Keep a readable recent tail, a persistent acquisition/result summary, and a bounded full copy log.
 const mapDebugLog=[];
@@ -2434,7 +2432,6 @@ function cancelMatsudoMapRequest(){
  mapFrameProbe=null;
  for(const session of mapSessions.values()){session.controller.abort();session.wake?.();}
  mapSessions.clear();
- sharedTransportPool.clear();sharedMeshDescriptors=new WeakMap();
  ++mapLoadToken;
 }
 function isCurrentMatsudoMapRequest(token,controller){
@@ -2543,10 +2540,8 @@ async function loadMatsudoMapInBackground(source){
     }
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
     const profile=createMapBuildProfiler();
-    const transportStats={hits:0,misses:0,vertices:0};
     const builder=createMapBuildSteps(map,{
-     halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,splitPreparation:true,profile,
-     transportPool:sharedTransportPool,transportStats
+     halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,splitPreparation:true,profile
     });
     const displayed={meshes:[],texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
      sourceMap:map,tileFilename:map.tileFilename,
@@ -2663,14 +2658,10 @@ async function loadMatsudoMapInBackground(source){
        const vertices=mesh.positions.length/3;
        quarterStats.vertexCount+=vertices;
        displayStats.vertexTotal+=vertices;
-       let geometry=sharedMeshDescriptors.get(mesh);
-       if(!geometry){
-        geometry=createMeshGeometry({
-         id:'matsudo:'+source+':batch'+index+':'+i,
-         positions:mesh.positions,normals:mesh.normals,colors:mesh.colors
-        });
-        sharedMeshDescriptors.set(mesh,geometry);
-       }
+       const geometry=createMeshGeometry({
+        id:'matsudo:'+source+':batch'+index+':'+i,
+        positions:mesh.positions,normals:mesh.normals,colors:mesh.colors
+       });
        mapMeshSphere(geometry);
        displayed.meshes.push(geometry);
       }
@@ -2890,7 +2881,6 @@ async function loadMatsudoMapInBackground(source){
     const unclassifiedMs=Math.max(0,performance.now()-workStart-measuredKinds.reduce((sum,kind)=>sum+profile.total(kind),0));
     onLog('計測: '+name+' / 未分類 '+unclassifiedMs.toFixed(1)+'ms / rAF待ちには描画スケジューリング含む');
     onLog('分割生成: '+name+' / '+batchIndex+'表示回 / '+totalSlices+'予算超過回 / 最大片 '+maxSliceMs.toFixed(1)+'ms・'+maxFeaturesInSlice+'件 / 事前準備 '+preparationMs.toFixed(1)+'ms / 全体 '+(performance.now()-workStart).toFixed(0)+'ms');
-    onLog('共通道路・鉄道: '+name+' / 再利用 '+transportStats.hits+' / 新規 '+transportStats.misses+' / 頂点 '+transportStats.vertices);
     onLog('地図生成: 完了 / '+name+' / 建物'+next.counts.buildings+' 道路'+next.counts.roads+' 鉄道'+next.counts.rails+' ラベル'+next.labels.length);
     onLog('表示準備: 完了 / '+name);
     startupCheckpoint(addMapDebug,name+' 完了時点');
