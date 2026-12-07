@@ -77,7 +77,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    tappedBuilding=null;
    for(const viewport of viewports)
     if(viewport.summary?.el)viewport.summary.el.style.display='none';
-   debugSvg.replaceChildren();
+   hideDebugAnchors();
   }
  }
  function isTagHidden(){return tagHidden;}
@@ -89,6 +89,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
  function setBuildingFeatures(features){
   buildings=[];
+  hideDebugAnchors();
   focusedKey=null;focusedHit=null;pendingKey=null;pendingSince=0;
   tappedBuilding=null;
   appendBuildingFeatures(features);
@@ -98,25 +99,60 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  debugSvg.setAttribute('aria-hidden','true');
  debugSvg.style.cssText='position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;display:block';
  layer.appendChild(debugSvg);
+ function hideDebugAnchor(viewport){
+  const anchor=viewport.debugAnchor;
+  if(anchor&&anchor.group.style.display!=='none')anchor.group.style.display='none';
+ }
+ function hideDebugAnchors(){
+  for(const viewport of viewports)hideDebugAnchor(viewport);
+ }
  function setDebugAnchors(value){
   debugAnchors=Boolean(value);
-  // Keep the connector visible; show extra OSM IDs only in debug mode.
+  if(!debugAnchors)for(const viewport of viewports){
+   const text=viewport.debugAnchor?.text;
+   if(text)text.style.display='none';
+  }
  }
- function drawDebugAnchor(item,rect,hostRect,x,y,labelX,labelY){
+ function drawDebugAnchor(viewport,item,rect,hostRect,x,y,labelX,labelY){
   const ns='http://www.w3.org/2000/svg',ox=rect.left-hostRect.left,oy=rect.top-hostRect.top;
   const element=(tag,attrs)=>{
    const node=document.createElementNS(ns,tag);
    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
    return node;
   };
+  let anchor=viewport.debugAnchor;
+  if(!anchor){
+   const group=element('g',{});
+   const line=element('line',{stroke:'#7bead8','stroke-width':1.5});
+   const circle=element('circle',{r:3.5,fill:'#7bead8',stroke:'rgba(23,40,56,.45)','stroke-width':2});
+   group.append(line,circle);
+   debugSvg.appendChild(group);
+   anchor=viewport.debugAnchor={group,line,circle,text:null,values:{}};
+  }
+  const write=(node,key,value)=>{
+   const cacheKey=node===anchor.line?'line:'+key:node===anchor.circle?'circle:'+key:'text:'+key;
+   if(anchor.values[cacheKey]!==value){
+    node.setAttribute(key,String(value));anchor.values[cacheKey]=value;
+   }
+  };
   const ax=ox+x,ay=oy+y,sx=ox+labelX,sy=oy+labelY;
-  debugSvg.appendChild(element('line',{x1:sx,y1:sy,x2:ax,y2:ay,stroke:'#7bead8','stroke-width':1.5}));
-  debugSvg.appendChild(element('circle',{cx:ax,cy:ay,r:3.5,fill:'#7bead8',stroke:'rgba(23,40,56,.45)','stroke-width':2}));
-  if(!debugAnchors)return;
-  const right=ax+85>ox+rect.width;
-  const text=element('text',{x:right?ax-8:ax+8,y:Math.max(oy+12,ay-8),'text-anchor':right?'end':'start',fill:'#fff5a8','font-size':10,'font-weight':700,stroke:'#14251d','stroke-width':3,'paint-order':'stroke'});
-  text.textContent=(item.kind==='building'?'building':'poi')+' '+item.osmType+'/'+item.osmId;
-  debugSvg.appendChild(text);
+  write(anchor.line,'x1',sx);write(anchor.line,'y1',sy);
+  write(anchor.line,'x2',ax);write(anchor.line,'y2',ay);
+  write(anchor.circle,'cx',ax);write(anchor.circle,'cy',ay);
+  if(debugAnchors){
+   if(!anchor.text){
+    anchor.text=element('text',{fill:'#fff5a8','font-size':10,'font-weight':700,stroke:'#14251d','stroke-width':3,'paint-order':'stroke'});
+    anchor.group.appendChild(anchor.text);
+   }
+   const right=ax+85>ox+rect.width;
+   write(anchor.text,'x',right?ax-8:ax+8);
+   write(anchor.text,'y',Math.max(oy+12,ay-8));
+   write(anchor.text,'text-anchor',right?'end':'start');
+   const content=(item.kind==='building'?'building':'poi')+' '+item.osmType+'/'+item.osmId;
+   if(anchor.values.content!==content){anchor.text.textContent=content;anchor.values.content=content;}
+   if(anchor.text.style.display==='none')anchor.text.style.display='';
+  }else if(anchor.text&&anchor.text.style.display!=='none')anchor.text.style.display='none';
+  if(anchor.group.style.display==='none')anchor.group.style.display='';
  }
 
  // JSON edit/confirm, with strictly isolated OSM development-server level test.
@@ -130,7 +166,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   layer.style.display=previewActive?'none':'';
   if(previewActive){
    for(const viewport of viewports)if(viewport.summary?.el)viewport.summary.el.style.display='none';
-   debugSvg.replaceChildren();
+   hideDebugAnchors();
   }
  }
  function closeEditor(){
@@ -885,6 +921,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   shopIndexDirty=true;
  }
  function setLabels(labels){
+  hideDebugAnchors();
   layer.replaceChildren(debugSvg);
   entries=[];
   for(const viewport of viewports){viewport.items=[];viewport.summary?.el.remove();viewport.summary=null;}
@@ -916,6 +953,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
    viewport.items=after;
   }
   entries=next;
+  hideDebugAnchors();
   shopIndexDirty=true;
   for(const viewport of viewports){viewport.summary?.el.remove();viewport.summary=null;}
  }
@@ -1137,24 +1175,24 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
  }
   function update(camera,player){
   const empty={total:entries.length,inRange:0,inView:0,shown:0};
-  if(!camera||!layer.isConnected)return empty;
+  if(!camera||!layer.isConnected){hideDebugAnchors();return empty;}
   if(editor||previewActive){
    for(const viewport of viewports){if(viewport.summary?.el)viewport.summary.el.style.display='none';}
-   debugSvg.replaceChildren();
+   hideDebugAnchors();
    return empty;
   }
   lastCamera=camera;
   const [ex,ey,ez]=camera.eye,[tx,ty,tz]=camera.target;
   const px=player?.x??tx,py=player?.y??ty,pz=player?.z??tz;
   let fx=tx-ex,fy=ty-ey,fz=tz-ez,fl=Math.hypot(fx,fy,fz);
-  if(!fl)return empty;
+  if(!fl){hideDebugAnchors();return empty;}
   fx/=fl;fy/=fl;fz/=fl;
   let rx=-fz,rz=fx,rl=Math.hypot(rx,rz);
   if(rl<1e-6){rx=1;rz=0;rl=1;}
   rx/=rl;rz/=rl;
   const ux=-fy*rz,uy=fx*rz-fz*rx,uz=fy*rx;
   const tanHalf=Math.tan((camera.fovDegrees??45)*Math.PI/360);
-  if(!(tanHalf>0))return empty;
+  if(!(tanHalf>0)){hideDebugAnchors();return empty;}
   // Select the frontmost actual building along the camera's center ray.
   // A short dwell avoids rapid label flicker when the crosshair crosses an edge.
   const now=performance.now();
@@ -1181,9 +1219,8 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
   const ranked=buildingEntry?[{i:-1,item:{...buildingEntry,shopList:shops}}]:[];
   let inView=0,shown=0;
   const hostRect=host.getBoundingClientRect();
-  debugSvg.replaceChildren();
   for(const viewport of viewports){
-   const hide=()=>{if(viewport.summary?.el.style.display==='flex')viewport.summary.el.style.display='none';};
+   const hide=()=>{if(viewport.summary?.el.style.display==='flex')viewport.summary.el.style.display='none';hideDebugAnchor(viewport);};
    const rect=viewport.canvas.getBoundingClientRect();
    if(rect.width<1||rect.height<1||!ranked.length){hide();continue;}
    // The directory stays near the top center of this game screen.
@@ -1242,7 +1279,7 @@ export function createMapLabels(host,{screen=null,mapSource='old',onEditorStateC
     // Measure after display:flex; hidden panels report zero clientHeight.
     syncShopPane(el);
    }
-   drawDebugAnchor(measured,rect,hostRect,x,y,rect.width/2,topInset+measured.height);
+   drawDebugAnchor(viewport,measured,rect,hostRect,x,y,rect.width/2,topInset+measured.height);
    shown++;
   }
   return {total:entries.length,inRange:ranked.length,inView,shown};
