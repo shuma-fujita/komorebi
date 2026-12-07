@@ -2594,13 +2594,8 @@ async function loadMatsudoMapInBackground(){
        publishPart('labels-append',()=>layer.appendLabels(allLabels));
        publishPart('features-append',()=>layer.appendBuildingFeatures(allMapFeatures));
       }else publishPart('labels-init',()=>applyMatsudoScreenLabels(screen));
-      const current=matsudoLabels[screen];
-      if(current){
-       publishPart('labels-update',()=>{
-        const pose=cameraRig.getPose({x:game.x,z:game.z},0);
-        current.update({...pose,fovDegrees:45},{x:game.x,y:flightAltitude,z:game.z});
-       });
-      }
+      // The game frame updates all label layers before rendering.
+      // Publishing only appends data; avoid a second HUD/layout pass here.
      }
      // Reopen as soon as the edited building and tenant are BOTH published.
      // Waiting for the complete 2km map leaves the ordinary A/B game visible.
