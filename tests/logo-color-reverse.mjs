@@ -42,6 +42,20 @@ assert.equal(twoTone.result.background,0x008838);
 assert.deepEqual(rgb(twoTone.pixels,24,14,5),[255,255,255]);
 assert.deepEqual(rgb(twoTone.pixels,24,5,5),yellow.slice(0,3));
 assert.deepEqual(rgb(twoTone.pixels,24,0,0),green.slice(0,3));
+// Independently specified color exchange and first-seen tie behavior.
+// Opaque white corners, two equally frequent distinct foreground bins.
+const tied=sample(6,4,(x,y)=>y===1&&x===1?[0,60,140,255]:
+ y===1&&x===2?[255,195,0,255]:[255,255,255,255]);
+const tie=apply(reverseCommonsColors,tied);
+assert.equal(tie.result.background,0x003c8c);
+assert.deepEqual(rgb(tie.pixels,6,1,1),[255,255,255]);
+assert.deepEqual(rgb(tie.pixels,6,2,1),[255,195,0]);
+assert.deepEqual(rgb(tie.pixels,6,0,0),[0,60,140]);
+const soft=sample(6,4,(x,y)=>y===1&&x===1?[0,60,140,255]:
+ y===1&&x===2?[0,60,140,16]:[255,255,255,0]);
+const edge=apply(reverseCommonsColors,soft);
+assert.deepEqual(Array.from(edge.pixels.slice(32,36)),[128,158,198,255]);
+assert.equal(apply(reverseCommonsColors,sample(3,3,()=>[255,255,255,0])).result,null);
 // The P154 per-QID flags and the Registry JSON share a boolean name.
 // Do not reintroduce an unrelated `reverse` field by mistake.
 for(const options of Object.values(WIKIDATA_SIGN_OVERRIDES)){

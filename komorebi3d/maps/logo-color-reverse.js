@@ -13,46 +13,49 @@ export function reverseCommonsColors(image){
  const transparent=corners.every(p=>p[3]<32);
  const background=transparent?[255,255,255]:
   [0,1,2].map(c=>Math.round(corners.reduce((sum,p)=>sum+p[c],0)/4));
- const distance=(p,q)=>Math.sqrt([0,1,2].reduce((sum,c)=>sum+(p[c]-q[c])**2,0));
+ // RGB distances are integral squared values; strict integer thresholds
+ // are exactly equivalent to the original square-root comparisons.
+ const distanceSq=(r,g,b,q)=>{
+  const dr=r-q[0],dg=g-q[1],db=b-q[2];
+  return dr*dr+dg*dg+db*db;
+ };
  const bins=new Map(),step=Math.max(1,Math.floor(Math.max(w,h)/512));
  for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
-  const p=read(x,y);
-  if(p[3]<224||(!transparent&&distance(p,background)<55))continue;
-  const key=((p[0]>>5)<<6)|((p[1]>>5)<<3)|(p[2]>>5);
-  const bin=bins.get(key)||{count:0,sum:[0,0,0]};
-  bin.count++;for(let c=0;c<3;c++)bin.sum[c]+=p[c];
-  bins.set(key,bin);
+  const i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2];
+  if(data[i+3]<224||(!transparent&&distanceSq(r,g,b,background)<3025))continue;
+  const key=((r>>5)<<6)|((g>>5)<<3)|(b>>5);
+  let bin=bins.get(key);
+  if(!bin){bin={count:0,sum:[0,0,0]};bins.set(key,bin);}
+  bin.count++;bin.sum[0]+=r;bin.sum[1]+=g;bin.sum[2]+=b;
  }
- const dominant=[...bins.values()].sort((a,b)=>b.count-a.count)[0];
+ // Map insertion order preserves the original stable-sort tie rule.
+ let dominant=null;
+ for(const bin of bins.values())if(!dominant||bin.count>dominant.count)dominant=bin;
  if(!dominant)return null;
  const primary=dominant.sum.map(sum=>Math.round(sum/dominant.count));
- // Transparent Commons logos: swap their dominant lettering with the
- // transparent (white) field; secondary accent colors remain unchanged.
- // Opaque logos: exchange their dominant foreground with the corner field.
  const targetBackground=primary,targetLetter=background;
- // Classify the whole dominant color family, not only pixels close to its
- // average RGB. This handles antialiased and shaded glyphs without converting
- // a differently hued accent (for example, a red swoosh) into white.
- const chroma=p=>{const mean=(p[0]+p[1]+p[2])/3;return p.map(v=>v-mean);};
- const dominantChroma=chroma(primary);
- const dominantLength=Math.hypot(...dominantChroma);
- const sameColorFamily=p=>{
-  if(distance(p,primary)<85)return true;
-  const v=chroma(p),length=Math.hypot(...v);
-  if(length<12||dominantLength<12)return false;
-  const similarity=v.reduce((sum,c,i)=>sum+c*dominantChroma[i],0)/(length*dominantLength);
+ // Keep the original hue-family arithmetic and thresholds, without allocating
+ // temporary arrays per pixel. Retain Math.hypot and summation order.
+ const mean=(primary[0]+primary[1]+primary[2])/3;
+ const dc0=primary[0]-mean,dc1=primary[1]-mean,dc2=primary[2]-mean;
+ const dominantLength=Math.hypot(dc0,dc1,dc2);
+ const sameColorFamily=(r,g,b)=>{
+  if(distanceSq(r,g,b,primary)<7225)return true;
+  if(dominantLength<12)return false;
+  const m=(r+g+b)/3,v0=r-m,v1=g-m,v2=b-m;
+  const length=Math.hypot(v0,v1,v2);
+  if(length<12)return false;
+  const similarity=((0+v0*dc0)+v1*dc1+v2*dc2)/(length*dominantLength);
   return similarity>0.88;
  };
  for(let i=0;i<data.length;i+=4){
-  const p=[data[i],data[i+1],data[i+2]],alpha=data[i+3]/255;
-  const isLetter=alpha>0&&sameColorFamily(p);
-  const isBackground=!transparent&&distance(p,background)<55;
-  for(let c=0;c<3;c++){
-   const color=isLetter?targetLetter[c]:isBackground?targetBackground[c]:p[c];
-   // Preserve soft alpha only at the boundary of the detected color family.
-   const coverage=isLetter?Math.min(1,alpha*8):alpha;
-   data[i+c]=Math.round(color*coverage+targetBackground[c]*(1-coverage));
-  }
+  const r=data[i],g=data[i+1],b=data[i+2],alpha=data[i+3]/255;
+  const isLetter=alpha>0&&sameColorFamily(r,g,b);
+  const isBackground=!transparent&&distanceSq(r,g,b,background)<3025;
+  const coverage=isLetter?Math.min(1,alpha*8):alpha,rest=1-coverage;
+  data[i]=Math.round((isLetter?targetLetter[0]:isBackground?targetBackground[0]:r)*coverage+targetBackground[0]*rest);
+  data[i+1]=Math.round((isLetter?targetLetter[1]:isBackground?targetBackground[1]:g)*coverage+targetBackground[1]*rest);
+  data[i+2]=Math.round((isLetter?targetLetter[2]:isBackground?targetBackground[2]:b)*coverage+targetBackground[2]*rest);
   data[i+3]=255;
  }
  ctx.putImageData(pixels,0,0);
