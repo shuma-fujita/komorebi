@@ -2466,9 +2466,9 @@ async function loadMatsudoMapInBackground(source){
   session.wake=null;
  }
  const detailedProfile=new URLSearchParams(location.search).get('profile')==='detail';
+ const onLog=line=>{if(isCurrentMatsudoMapRequest(token,controller))addMapDebug(line);};
  if(first){startStartupProfile({detailed:detailedProfile});
  mapDebugLog.length=0;mapDebugSummary.length=0;addMapDebug(activeWorld==='free'?'開始 / フリー（上野） / タイル '+FREE_TILE_ID:'開始 / 旧2km(A)・新2km Geofabrik(B) / タイル '+TEST_TILE_ID);
- const onLog=line=>{if(isCurrentMatsudoMapRequest(token,controller))addMapDebug(line);};
  onLog('計測モード: '+(detailedProfile?'詳細':'通常（?profile=detail で詳細表示）'));
  const executed=[...(globalThis.__komorebiExecutedModules||[])].sort();
  const important=['dev.html','maps/map-builder.js','objects/buildings/store-matching.js','maps/startup-profile.js','maps/map-facade-textures.js','maps/registry-refresh-queue.js'];
