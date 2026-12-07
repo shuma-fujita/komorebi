@@ -163,3 +163,39 @@ console.log('Dynamic priority PASS: movement, no duplicate or missing geometry/l
  }
 }
 console.log('Transport priority and geometry PASS');
+
+{
+ // Ground excavation must remain a whole mesh; individual overlay and
+ // parking assets must retain exactly the original rendered triangles.
+ const rect=(x,z,w,h)=>[point(x,z),point(x+w,z),point(x+w,z+h),point(x,z+h),point(x,z)];
+ const surfaceMap={elements:[
+  {type:'way',id:41,tags:{natural:'water'},geometry:rect(-20,-20,40,40)},
+  {type:'way',id:42,tags:{landuse:'grass'},geometry:rect(-30,-30,60,60)},
+  {type:'way',id:43,tags:{natural:'wood'},geometry:rect(60,60,20,20)},
+  {type:'way',id:44,tags:{amenity:'parking'},geometry:rect(100,100,30,30)}
+ ]};
+ function runSurface(focus,independent,flush){
+  const gen=createMapBuildSteps(surfaceMap,{latitude:lat0,longitude:lon0,halfSize:500,timeBatched:true,priorityX:focus,diagnoseMeshKinds:true,independentSurfaces:independent});
+  let r=gen.next();while(!r.done)r=gen.next(r.value.type==='feature'?{flush,playerX:focus,playerZ:0}:undefined);
+  return r.value;
+ }
+ function triangles(result){
+  const out=[];
+  for(const b of result.displayBatches)for(let j=0;j<b.meshes.length;j++){
+   const m=b.meshes[j];
+   for(let i=0;i<m.positions.length;i+=9)out.push(JSON.stringify([b.meshKinds[j],...['positions','normals','colors'].map(n=>m[n].slice(i,i+9))]));
+  }
+  return out.sort();
+ }
+ const baseline=runSurface(0,false,false);
+ for(const result of [runSurface(0,true,true),runSurface(200,true,false)]){
+  assert.deepEqual(triangles(result),triangles(baseline));
+  assert.deepEqual(result.displayBatches[0].meshes,baseline.displayBatches[0].meshes);
+  assert.deepEqual(result.displayBatches[0].transportKeys,['terrain:ground']);
+  const keys=result.displayBatches.flatMap(b=>b.transportKeys||[]).filter(Boolean).sort();
+  assert.deepEqual(keys,['parking:way/44','terrain:ground','terrain:way/42','terrain:way/43']);
+  assert.deepEqual(result.counts,baseline.counts);
+  assert.deepEqual(result.mapFeatures,baseline.mapFeatures);
+ }
+}
+console.log('Surface and parking geometry PASS');

@@ -785,7 +785,7 @@ import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-o
 import {getOsmReviewStorageCheck} from "./maps/osm-review-storage-check.js?v=osm-base-changes-20261206";
 import {createRegistryRefreshQueue} from "./maps/registry-refresh-queue.js?v=registry-batch-20261207";
 import {measureStartup,beginStartupSpan,endStartupSpan,startStartupProfile,cancelStartupProfile,finishStartupProfile,startupFrame,startupCheckpoint} from "./maps/startup-profile.js?v=registry-batch-20261207";
-import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=transport-share-3a";
+import {createMapBuildSteps,createLateLogoCandidateIndex} from "./maps/map-builder.js?v=surface-share-4a";
 import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscribeLogoRegistryEntries} from "./maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205";
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
@@ -2300,17 +2300,18 @@ const mapShareParams=new URLSearchParams(location.search);
 const rawMapShareCase=mapShareParams.get('mapcase');
 const mapShareCase=['1','2','3','4'].includes(rawMapShareCase)?rawMapShareCase:null;
 const buildingShareMode=mapShareCase?'8':mapShareParams.get('mapshare');
-const buildingShareEnabled=['1','2','3','4','5','6','7','8','9','10'].includes(buildingShareMode);
-const buildingReuseEnabled=['2','3','4','5','6','7','8','9','10'].includes(buildingShareMode);
-const releaseBuildArrays=['3','4','5','6','7','8','9','10'].includes(buildingShareMode);
-const groupedBuildingShare=['4','5','6','7','8','9','10'].includes(buildingShareMode);
+const buildingShareEnabled=['1','2','3','4','5','6','7','8','9','10','11'].includes(buildingShareMode);
+const buildingReuseEnabled=['2','3','4','5','6','7','8','9','10','11'].includes(buildingShareMode);
+const releaseBuildArrays=['3','4','5','6','7','8','9','10','11'].includes(buildingShareMode);
+const groupedBuildingShare=['4','5','6','7','8','9','10','11'].includes(buildingShareMode);
 const idleBuildingShare=['5','6','7','8','9'].includes(buildingShareMode)&&(!mapShareCase||mapShareCase==='3'||mapShareCase==='4');
 const releaseRetiredBuildingShare=['8','9'].includes(buildingShareMode)&&(!mapShareCase||mapShareCase==='4');
-const useReleaseRenderer=['8','9','10'].includes(buildingShareMode)&&mapShareCase!=='1';
+const useReleaseRenderer=['8','9','10','11'].includes(buildingShareMode)&&mapShareCase!=='1';
 const diagnosticRetiredLimit=16;
-const independentBuildingShare=['7','8','9','10'].includes(buildingShareMode);
-const independentPlainBuildings=['9','10'].includes(buildingShareMode);
-const independentTransport=buildingShareMode==='10';
+const independentBuildingShare=['7','8','9','10','11'].includes(buildingShareMode);
+const independentPlainBuildings=['9','10','11'].includes(buildingShareMode);
+const independentTransport=['10','11'].includes(buildingShareMode);
+const independentSurfaces=buildingShareMode==='11';
 const interactiveIdleShare=buildingShareMode==='6'||independentBuildingShare;
 const diagnoseMeshKinds=interactiveIdleShare&&new URLSearchParams(location.search).get('mapkind')==='1';
 const diagnoseShareReasons=interactiveIdleShare&&new URLSearchParams(location.search).get('mapreason')==='1';
@@ -2726,12 +2727,14 @@ async function loadMatsudoMapInBackground(source){
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
     if(independentPlainBuildings&&activeWorld==='matsudo')onLog('MapShare: Step 2-O / 一般建物単位・生成時共有');
     if(independentTransport&&activeWorld==='matsudo')onLog('MapShare: Step 3-A / 道路・歩道・鉄道単位 / 余裕時再集約OFF');
+    if(independentSurfaces&&activeWorld==='matsudo')onLog('MapShare: Step 4-A / 地面全体・地表・駐車場共有');
     const profile=createMapBuildProfiler();
     const builder=createMapBuildSteps(map,{
      halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,splitPreparation:true,profile,
      diagnoseMeshKinds,
      independentPlainBuildings:independentPlainBuildings&&activeWorld==='matsudo',
      independentTransport:independentTransport&&activeWorld==='matsudo',
+     independentSurfaces:independentSurfaces&&activeWorld==='matsudo',
      plainBuildingReuse:buildingReuseEnabled&&activeWorld==='matsudo'?(key,input)=>{
       const other=matsudoMaps[source==='old'?'new':'old'];
       const shared=groupedBuildingShare?findReusablePlainBuildingSpan(other,key,input,shareReasonRecorder(displayed,'reuse')):findReusablePlainBuilding(other,key,input);
