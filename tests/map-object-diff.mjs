@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -137,3 +137,10 @@ assert.equal(simulateG([16,16,16,16,16],{lag:20})[0].reason,'timer-slack');
 assert.equal(simulateG([16],{eligible:false})[0].reason,'input');
 assert.deepEqual(simulateG([16],{cancel:true}),[]);
 console.log('idle scheduler fallback PASS');
+
+const kindA=idleWorld([ia,ic],[['x',0,0,9],['y',0,9,18]]);kindA.meshKinds=['building','road'];kindA.buildingSlices.get('x').plainInput={};
+const kindB=idleWorld([ia],[['x',0,0,9],['y',0,9,18]]);kindB.meshKinds=['building'];kindB.buildingSlices.get('x').plainInput={};
+let kinds=countMapGeometryKinds([kindA,kindB]);
+assert.deepEqual(kinds.plain,{referenced:6,unique:3});assert.deepEqual(kinds.special,{referenced:6,unique:3});assert.deepEqual(kinds.road,{referenced:3,unique:3});
+kindB.buildingSlices.get('y').plainInput={};kinds=countMapGeometryKinds([kindA,kindB]);assert.deepEqual(kinds.unknown,{referenced:12,unique:6});
+console.log('geometry category counts PASS');

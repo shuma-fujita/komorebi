@@ -231,3 +231,46 @@ export function scheduleMapIdleFallback(step,{raf,timer,now,current,eligible,pau
   raf(sample);
  },delay);
 }
+
+// Diagnostic only: count current mesh references and identity-distinct geometry.
+// Building spans retain their current offsets after cuts/regrouping. If shared
+// references disagree on category totals, classify the whole geometry as unknown.
+export function countMapGeometryKinds(worlds){
+ const names=['plain','special','live','road','walk','rail','parking','terrain','unknown'];
+ const result=Object.fromEntries(names.map(k=>[k,{referenced:0,unique:0}]));
+ const seen=new Map();
+ function add(g,counts){
+  if(!g)return;
+  const signature=names.map(k=>counts[k]||0).join(',');
+  const entry=seen.get(g);
+  if(entry){entry.refs++;if(entry.signature!==signature)entry.mixed=true;}
+  else seen.set(g,{counts,signature,refs:1,mixed:false});
+ }
+ for(const w of worlds){
+  if(!w)continue;
+  const spans=new Map();
+  for(const span of w.buildingSlices.values()){
+   let a=spans.get(span.meshIndex);if(!a)spans.set(span.meshIndex,a=[]);a.push(span);
+  }
+  for(let j=0;j<w.meshes.length;j++){
+   const g=w.meshes[j];if(!g)continue;
+   const kind=w.meshKinds?.[j];
+   if(kind!=='building'){add(g,{[names.includes(kind)?kind:'unknown']:g.vertexCount});continue;}
+   const a=spans.get(j)||[];a.sort((x,y)=>x.start-y.start);
+   let end=0,plain=0,special=0,valid=true;
+   for(const span of a){
+    if(span.start!==end||span.end<span.start||span.end%3!==0){valid=false;break;}
+    const n=(span.end-span.start)/3;
+    if(span.plainInput)plain+=n;else special+=n;
+    end=span.end;
+   }
+   add(g,valid&&end===g.vertexCount*3?{plain,special}:{unknown:g.vertexCount});
+  }
+  for(const g of w.liveMeshes.values())if(g)add(g,{live:g.vertexCount});
+ }
+ for(const [g,e] of seen){
+  const counts=e.mixed?{unknown:g.vertexCount}:e.counts;
+  for(const [k,n] of Object.entries(counts)){result[k].referenced+=n*e.refs;result[k].unique+=n;}
+ }
+ return result;
+}
