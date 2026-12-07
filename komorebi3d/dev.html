@@ -2294,6 +2294,27 @@ function createMapBuildProfiler(){
 }
 let mapLoadToken=0;
 const mapSessions=new Map();
+// MapDiff Step 1: opt-in diagnostic after both existing builds finish.
+// No prefetch, no generation changes, no cached comparison results.
+let mapDiffRun=null;
+function maybeRunMapDiff(){
+ if(new URLSearchParams(location.search).get('mapdiff')!=='1'||activeWorld!=='matsudo')return;
+ const old=matsudoMaps.old,newer=matsudoMaps.new;
+ if(!old?.ready||!newer?.ready||mapDiffRun?.old===old&&mapDiffRun?.newer===newer)return;
+ const run={old,newer};mapDiffRun=run;
+ const current=()=>mapDiffRun===run&&activeWorld==='matsudo'&&matsudoMaps.old===old&&matsudoMaps.new===newer;
+ void (async()=>{
+  try{
+   const {compareMapElements}=await import('./maps/map-object-diff.js?v=step1');
+   if(!current())return;
+   const result=await compareMapElements(old.sourceMap,newer.sourceMap,{shouldContinue:current});
+   if(!result||!current())return;
+   const pct=(n,total)=>total?(100*n/total).toFixed(2):'0.00';
+   addMapDebug('MapDiff: 完了 / 共通 '+result.common+' / 変更 '+result.changed+' / 旧専用 '+result.oldOnly+' / 新専用 '+result.newOnly+' / 旧一致率 '+pct(result.common,result.oldTotal)+'% / 新一致率 '+pct(result.common,result.newTotal)+'% / CPU '+result.cpuMs.toFixed(1)+'ms / 最大片 '+result.maxSliceMs.toFixed(1)+'ms / 全体 '+result.elapsedMs.toFixed(1)+'ms');
+  }catch(error){if(current())addMapDebug('MapDiff: 失敗 / '+String(error.message||error));}
+ })();
+}
+
 let mapFrameProbe=null; // Step 5-F: existing game rAF frame cadence only.
 // Keep a readable recent tail, a persistent acquisition/result summary, and a bounded full copy log.
 const mapDebugLog=[];
@@ -2428,6 +2449,7 @@ window.addEventListener('komorebi:local-storage-deleted',event=>{
 });
 // Matsudo owns the map request lifecycle. World switching only disposes the old session.
 function cancelMatsudoMapRequest(){
+ mapDiffRun=null;
  cancelStartupProfile();
  mapFrameProbe=null;
  for(const session of mapSessions.values()){session.controller.abort();session.wake?.();}
@@ -2898,7 +2920,7 @@ async function loadMatsudoMapInBackground(source){
   onLog('失敗: '+String(error.name||'Error')+' / '+String(error.message||error));
   publishRuntimeStatus('map-source-status','🗺️ 地図準備失敗：'+String(error.message||error));
  }finally{
-  if(mapSessions.get(source)===session){mapSessions.delete(source);if(!mapSessions.size)finishStartupProfile();}
+  if(mapSessions.get(source)===session){mapSessions.delete(source);if(!mapSessions.size){finishStartupProfile();maybeRunMapDiff();}}
  }
 }
 function applyMatsudoScreenLabels(screen){

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {compareMapElements} from '../komorebi3d/maps/map-object-diff.js';
+const map=elements=>({tile:{id:'0_0'},elements});
+const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
+const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
+const c={type:'relation',id:3,members:[{ref:1,role:'outer'}]};
+const old=map([a,b,c,{type:'node',id:9}]);
+const newer=map([{...a,tags:{shop:'yes',name:'A'}},{...b,geometry:[...b.geometry].reverse()},{...c,members:[{ref:1,role:'inner'}]},{type:'node',id:8}]);
+const before=JSON.stringify([old,newer]);
+const result=await compareMapElements(old,newer,{budgetMs:0.000001,pause:async()=>{}});
+for(const [key,value] of Object.entries({common:1,changed:2,oldOnly:1,newOnly:1,oldTotal:4,newTotal:4}))assert.equal(result[key],value);
+assert.equal(JSON.stringify([old,newer]),before);
+assert.equal(await compareMapElements(old,newer,{shouldContinue:()=>false}),null);
+await assert.rejects(compareMapElements(map([a,a]),newer),/duplicate/);
+await assert.rejects(compareMapElements(old,map([a,a])),/duplicate/);
+await assert.rejects(compareMapElements(old,{...newer,tile:{id:'1_0'}}),/incompatible/);
+console.log('map-object-diff PASS');
