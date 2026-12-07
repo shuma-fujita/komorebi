@@ -1,6 +1,6 @@
 // Map CPU geometry sharing during streaming publication.
 // No network, renderer cache mutation, or background scheduling.
-// Step 2-A: reuse only an exact whole-building geometry, never a slice.
+// reuse only an exact whole-building geometry, never a slice.
 export function matchingBuildingGeometry(other,key,data,report){
  const miss=reason=>{report?.(reason);return null;};
  if(!other||!data||!key)return miss('missing');
@@ -15,18 +15,6 @@ export function matchingBuildingGeometry(other,key,data,report){
   for(let i=0;i<a.length;i++)if(!Object.is(a[i],b[i]))return miss(name);
  }
  report?.('shared');return candidate;
-}
-
-// Step 2-B: only previously published, whole, plain building geometry.
-export function findReusablePlainBuilding(other,key,input){
- const span=other?.buildingSlices?.get(key);
- if(!span?.plainInput||!input)return null;
- const geometry=other.meshes?.[span.meshIndex];
- if(!geometry||!Object.isFrozen(geometry)||span.start!==0||span.end!==geometry.positions.length)return null;
- if(span.plainInput.shape!==input.shape)return null;
- // Conservative raw OSM equality (key-order differences may miss reuse).
- if(JSON.stringify(span.plainInput.element)!==JSON.stringify(input.element))return null;
- return geometry;
 }
 
 // Streaming caller only: consume raw geometry after publication; never touch frozen renderer arrays.
@@ -86,7 +74,7 @@ export function matchBuildingGroup(other,slices,data,report){
  report?.('shared');return {geometry,ranges};
 }
 
-// Step 3-A: compare a complete transport asset by source identity and all
+// compare a complete transport asset by source identity and all
 // rendered attributes. Store indices, not extra strong geometry references.
 export function matchingTransportGeometry(other,key,data){
  const index=other?.transportIndices?.get(key);
