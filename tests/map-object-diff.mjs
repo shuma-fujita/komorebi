@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -52,3 +52,28 @@ assert.deepEqual(batch.mapFeatures,[2]);
 const held=Object.freeze({...g,vertexCount:3});
 assert.deepEqual(countRetainedMapGeometry([{meshes:[held],liveMeshes:new Map()},{meshes:[held],liveMeshes:new Map()}]),{references:2,uniqueMeshes:1,referencedVertices:6,uniqueVertices:3,numericValues:27});
 console.log('published geometry release PASS');
+
+const groupGeometry=Object.freeze({
+ positions:Object.freeze([...data.positions,...data.positions.map(x=>x+10)]),
+ normals:Object.freeze([...data.normals,...data.normals]),
+ colors:Object.freeze([...data.colors,...data.colors.map(()=>0)]),
+ vertexCount:6
+});
+const groupWorld={meshes:[groupGeometry],buildingSlices:new Map([
+ ['way/1',{meshIndex:0,start:0,end:9,plainInput:input}],
+ ['way/2',{meshIndex:0,start:9,end:18}]
+])};
+const groupSlices=[{osmKey:'way/2',start:0,end:9},{osmKey:'way/1',start:9,end:18}];
+const reversed={positions:[...groupGeometry.positions.slice(9),...groupGeometry.positions.slice(0,9)],normals:Array(18).fill(0),colors:[...Array(9).fill(0),...Array(9).fill(1)]};
+const matched=matchBuildingGroup(groupWorld,groupSlices,reversed);
+assert.equal(matched.geometry,groupGeometry);
+assert.deepEqual(matched.ranges.map(r=>[r.start,r.end]),[[9,18],[0,9]]);
+assert.equal(groupSlices[0].start,0);
+assert.equal(matchBuildingGroup(groupWorld,groupSlices,{...reversed,colors:Array(18).fill(1)}),null);
+assert.equal(matchBuildingGroup(groupWorld,[groupSlices[0],{...groupSlices[1],start:10}],reversed),null);
+assert.equal(matchBuildingGroup(groupWorld,[groupSlices[0]],reversed),null);
+assert.deepEqual(findReusablePlainBuildingSpan(groupWorld,'way/1',input),{geometry:groupGeometry,start:0,end:9});
+assert.equal(findReusablePlainBuildingSpan(groupWorld,'way/1',{...input,shape:'changed'}),null);
+groupWorld.buildingSlices.delete('way/2');
+assert.equal(matchBuildingGroup(groupWorld,groupSlices,reversed),null);
+console.log('grouped building sharing PASS');

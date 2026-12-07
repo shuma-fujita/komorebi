@@ -396,8 +396,10 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
     ?{element:e,shape:JSON.stringify([p,height,tint])}:null;
    const reused=plainInput?plainBuildingReuse(e.type+'/'+e.id,plainInput):null;
    if(reused){
+    const geometry=reused.geometry||reused;
+    const start=reused.start??0,end=reused.end??geometry.positions.length;
     for(const name of ['positions','normals','colors'])
-     for(const value of reused[name])buildingMesh[name].push(value);
+     for(let i=start;i<end;i++)buildingMesh[name].push(geometry[name][i]);
    }else{
    const nearby=new Map();
    for(let x=Math.floor((minX-35)/CELL);x<=Math.floor((maxX+35)/CELL);x++)
