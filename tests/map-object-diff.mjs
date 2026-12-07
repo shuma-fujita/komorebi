@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds,regroupCommonBuildingParts,createRetiredGeometryQueue,matchingTransportGeometry} from '../komorebi3d/maps/map-object-diff.js';
+import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,matchingTransportGeometry} from '../komorebi3d/maps/map-geometry-share.js';
+import {compareMapElements,regroupIdleBuildings,rendererRetainsGeometry,scheduleMapIdleFallback,countMapGeometryKinds,regroupCommonBuildingParts,createRetiredGeometryQueue} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
