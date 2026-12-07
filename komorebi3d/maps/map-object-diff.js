@@ -58,3 +58,9 @@ export function findReusablePlainBuilding(other,key,input){
  if(JSON.stringify(span.plainInput.element)!==JSON.stringify(input.element))return null;
  return geometry;
 }
+
+// Streaming caller only: consume raw geometry after publication; never touch frozen renderer arrays.
+export function releasePublishedMeshData(batch){let released=0;for(const mesh of batch.meshes){for(const name of ['positions','normals','colors']){const a=mesh[name];if(!Array.isArray(a)||Object.isFrozen(a))throw Error('expected mutable build array');released+=a.length;mesh[name]=[];}}batch.meshes.length=0;return released;}
+
+// Count identity-distinct CPU geometry held by the two map mesh collections.
+export function countRetainedMapGeometry(worlds){const seen=new Set();let references=0,referencedVertices=0,uniqueVertices=0,numericValues=0;for(const world of worlds){if(!world)continue;for(const g of [...world.meshes,...world.liveMeshes.values()]){if(!g)continue;references++;referencedVertices+=g.vertexCount;if(seen.has(g))continue;seen.add(g);uniqueVertices+=g.vertexCount;for(const name of ['positions','normals','colors'])numericValues+=g[name].length;}}return {references,uniqueMeshes:seen.size,referencedVertices,uniqueVertices,numericValues};}

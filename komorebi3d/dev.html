@@ -779,7 +779,7 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
-import {matchingBuildingGeometry,findReusablePlainBuilding} from "./maps/map-object-diff.js?v=building-share-2b";
+import {matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry} from "./maps/map-object-diff.js?v=building-share-2c";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=osm-base-changes-20261206";
 import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
@@ -2299,8 +2299,9 @@ const mapSessions=new Map();
 // Step 2-A: opt-in, only exact whole-building immutable CPU geometry.
 // No extra geometry cache, no regrouping, no wait for the other map.
 const buildingShareMode=new URLSearchParams(location.search).get('mapshare');
-const buildingShareEnabled=buildingShareMode==='1'||buildingShareMode==='2';
-const buildingReuseEnabled=buildingShareMode==='2';
+const buildingShareEnabled=['1','2','3'].includes(buildingShareMode);
+const buildingReuseEnabled=['2','3'].includes(buildingShareMode);
+const releaseBuildArrays=buildingShareMode==='3';
 function shareBuildingGeometry(world,key,data){
  if(!buildingShareEnabled||activeWorld!=='matsudo')return null;
  const other=world===matsudoMaps.old?matsudoMaps.new:world===matsudoMaps.new?matsudoMaps.old:null;
@@ -2319,10 +2320,14 @@ function shareLiveBuildingGeometry(world,key){
  if(shared&&shared!==geometry)world.liveMeshes.set(key,shared);
 }
 function logBuildingShare(){
- if(!buildingShareEnabled||activeWorld!=='matsudo')return;
+ if(activeWorld!=='matsudo')return;
  const old=matsudoMaps.old,newer=matsudoMaps.new;
  if(!old?.ready||!newer?.ready)return;
  const a=old.buildingShareStats,b=newer.buildingShareStats;
+ const held=countRetainedMapGeometry([old,newer]);
+ addMapDebug('MapShare: 現存CPUメッシュ / 参照 '+held.references+' / 実体 '+held.uniqueMeshes+' / 参照頂点 '+held.referencedVertices+' / 実体頂点 '+held.uniqueVertices+' / 属性数 '+held.numericValues+'（map meshes/liveMeshesのみ、RAM実測ではない）');
+ if(releaseBuildArrays)addMapDebug('MapShare: 公開済み一時配列の参照解除 / 属性数 '+(a.released+b.released));
+ if(!buildingShareEnabled)return;
  addMapDebug('MapShare: 生成時共有 '+(a.hits+b.hits)+'回 / 頂点 '+(a.vertices+b.vertices)+'（累積・現存量ではない）');
  if(buildingReuseEnabled)addMapDebug('MapShare: 建物生成省略 '+(a.skipped+b.skipped)+'回 / 頂点 '+(a.skippedVertices+b.skippedVertices)+'（壁・屋根の生成省略、集約コピーあり）');
 }
@@ -2607,7 +2612,7 @@ async function loadMatsudoMapInBackground(source){
     });
     const displayed={meshes:[],texturedFaces:[],mapFeatures:[],labels:[],mapSpan:2000,
      sourceMap:map,tileFilename:map.tileFilename,
-     buildingShareStats:{hits:0,vertices:0,skipped:0,skippedVertices:0},buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),genericFallbacks:new Map(),
+     buildingShareStats:{hits:0,vertices:0,skipped:0,skippedVertices:0,released:0},buildingSlices:new Map(),liveMeshes:new Map(),genericPending:new Map(),genericReady:new Map(),genericFallbacks:new Map(),
      registryLogoIndex:null,
      genericLogoPriority:{centers:new Map(),focusX:game.x,focusZ:game.z,order:null,dirty:true},
      ready:false,deferredEdits:new Map(),deferredReviewKeys:new Set()};
@@ -2757,6 +2762,10 @@ async function loadMatsudoMapInBackground(source){
       allMapFeatures.push(...batch.mapFeatures);
       quarterStats.labelCount+=batch.labels.length;
       });
+      // Renderer geometry is already an independent frozen copy or shared reference.
+      // The generator retains batch records for final label/feature ordering,
+      // but the published raw geometry is no longer needed by this streaming caller.
+      if(releaseBuildArrays&&activeWorld==='matsudo')displayed.buildingShareStats.released+=releasePublishedMeshData(batch);
      }
      const labelStart=performance.now();
      for(const screen of ['A','B'])if(screenConfigs[screen].map===source){

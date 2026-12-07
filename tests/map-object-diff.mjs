@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding} from '../komorebi3d/maps/map-object-diff.js';
+import {compareMapElements,matchingBuildingGeometry,findReusablePlainBuilding,releasePublishedMeshData,countRetainedMapGeometry} from '../komorebi3d/maps/map-object-diff.js';
 const map=elements=>({tile:{id:'0_0'},elements});
 const a={type:'node',id:1,tags:{name:'A',shop:'yes'}};
 const b={type:'way',id:1,geometry:[{lat:1,lon:2},{lat:3,lon:4}]};
@@ -40,3 +40,15 @@ assert.equal(findReusablePlainBuilding(plain,'way/1',input),null);
 plain.buildingSlices.delete('way/1');
 assert.equal(findReusablePlainBuilding(plain,'way/1',input),null);
 console.log('plain building generation reuse PASS');
+
+const raw={positions:[...g.positions],normals:[...g.normals],colors:[...g.colors]};
+const batch={meshes:[raw],labels:[1],mapFeatures:[2]};
+assert.equal(releasePublishedMeshData(batch),27);
+assert.equal(batch.meshes.length,0);
+assert.equal(raw.positions.length,0);
+assert.equal(g.positions.length,9);
+assert.deepEqual(batch.labels,[1]);
+assert.deepEqual(batch.mapFeatures,[2]);
+const held=Object.freeze({...g,vertexCount:3});
+assert.deepEqual(countRetainedMapGeometry([{meshes:[held],liveMeshes:new Map()},{meshes:[held],liveMeshes:new Map()}]),{references:2,uniqueMeshes:1,referencedVertices:6,uniqueVertices:3,numericValues:27});
+console.log('published geometry release PASS');
