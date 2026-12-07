@@ -61,25 +61,27 @@ jobs:
           source=Path(os.environ["RUNNER_TEMP"])/"matsudo-new"
           target=Path("komorebi3d/maps/data/tiles-2km-geofabrik")
           idx=json.loads((source/"index.json").read_text())
-          assert sorted(idx["tiles"]) == ["0_0"], idx
-          tile_name=idx["tiles"]["0_0"]
-          assert tile_name.startswith("tile_0_0_") and tile_name.endswith(".json")
-          doc=json.loads((source/tile_name).read_text())
-          assert doc["source"]=="OpenStreetMap contributors"
-          assert doc["tile"]["id"]=="0_0"
-          assert doc["tile"]["gridX"]==doc["tile"]["gridY"]==0
-          assert doc["tile"]["sizeM"]==2000
-          assert len(doc["elements"])>=1000
-          buildings=sum(bool(e.get("tags",{}).get("building")) and e.get("type")=="way" for e in doc["elements"])
-          roads=sum(bool(e.get("tags",{}).get("highway")) and e.get("type")=="way" for e in doc["elements"])
-          assert buildings>=10 and roads>=10,(buildings,roads)
+          assert set(idx["tiles"]) == {"0_0","-6_-4"}, idx
+          import re
+          for tile_id,tile_name in idx["tiles"].items():
+              assert re.fullmatch(r"tile_"+re.escape(tile_id)+r"_[0-9]{14}\.json",tile_name)
+              doc=json.loads((source/tile_name).read_text())
+              assert doc["source"]=="OpenStreetMap contributors"
+              assert doc["tile"]["id"]==tile_id
+              assert (doc["tile"]["gridX"],doc["tile"]["gridY"])==tuple(map(int,tile_id.split("_")))
+              assert doc["tile"]["sizeM"]==2000
+              assert len(doc["elements"])>=1000
+              buildings=sum(bool(e.get("tags",{}).get("building")) and e.get("type")=="way" for e in doc["elements"])
+              roads=sum(bool(e.get("tags",{}).get("highway")) and e.get("type")=="way" for e in doc["elements"])
+              assert buildings>=10 and roads>=10,(buildings,roads)
           target.mkdir(parents=True,exist_ok=True)
-          for old in target.glob("tile_0_0_*.json"):
+          for old in target.glob("tile_*.json"):
               old.unlink()
-          shutil.copy2(source/tile_name,target/tile_name)
+          for tile_name in idx["tiles"].values():
+              shutil.copy2(source/tile_name,target/tile_name)
           shutil.copy2(source/"index.json",target/"index.json")
           shutil.copy2(source/"validation-report.json",target/"validation-report.json")
-          print("Verified and staged",tile_name,len(doc["elements"]),"elements")
+          print("Verified and staged both tiles",idx["tiles"])
           PY
 
       - name: Publish only Geofabrik comparison map (preserve legacy map)
@@ -95,7 +97,7 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             mkdir -p komorebi3d/maps/data/tiles-2km-geofabrik
-            find komorebi3d/maps/data/tiles-2km-geofabrik -maxdepth 1 -type f -name 'tile_0_0_*.json' -delete
+            find komorebi3d/maps/data/tiles-2km-geofabrik -maxdepth 1 -type f -name 'tile_*.json' -delete
             cp -a "$temp/." komorebi3d/maps/data/tiles-2km-geofabrik/
             git add -A -- komorebi3d/maps/data/tiles-2km-geofabrik
             if git diff --cached --quiet; then

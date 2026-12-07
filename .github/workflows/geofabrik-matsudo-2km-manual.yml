@@ -25,10 +25,10 @@ concurrency:
 
 jobs:
   generate:
-    name: Generate and validate Matsudo tile 0_0
+    name: Generate and validate Matsudo and Ueno tiles
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout Komorebi
         uses: actions/checkout@v4
@@ -99,13 +99,33 @@ jobs:
           )
           test -s "$RUNNER_TEMP/geofabrik/kanto-latest.osm.pbf"
           ls -lh "$RUNNER_TEMP/geofabrik/kanto-latest.osm.pbf"
-      - name: Export only Matsudo 2km x 2km JSON
+      - name: Export Matsudo and Ueno 2km JSON
         shell: bash
         run: |
           set -euo pipefail
           python komorebi3d/maps/export-geofabrik-matsudo-2km.py \
             --pbf "${RUNNER_TEMP}/geofabrik/kanto-latest.osm.pbf" \
             --output-dir "${RUNNER_TEMP}/matsudo-2km"
+          python komorebi3d/maps/export-geofabrik-matsudo-2km.py \
+            --pbf "${RUNNER_TEMP}/geofabrik/kanto-latest.osm.pbf" \
+            --tile=-6_-4 --output-dir "${RUNNER_TEMP}/ueno-2km"
+          python - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          dest=root/"matsudo-2km"
+          ueno=root/"ueno-2km"
+          idx=json.loads((dest/"index.json").read_text())
+          other=json.loads((ueno/"index.json").read_text())
+          assert set(idx["tiles"])=={"0_0"} and set(other["tiles"])=={"-6_-4"}
+          for name in other["tiles"].values():
+              shutil.copy2(ueno/name,dest/name)
+          idx["tiles"].update(other["tiles"])
+          (dest/"index.json").write_text(json.dumps(idx)+"\n")
+          report=json.loads((dest/"validation-report.json").read_text())
+          report["additional_tiles"]={"-6_-4":json.loads((ueno/"validation-report.json").read_text())}
+          (dest/"validation-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+          PY
 
       - name: Upload verified Matsudo JSON and index (no commit)
         uses: actions/upload-artifact@v4

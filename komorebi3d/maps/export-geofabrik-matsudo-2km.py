@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export only the existing Komorebi Matsudo tile 0_0 from Geofabrik Kanto PBF.
+"""Export a selected Komorebi 2km tile from Geofabrik Kanto PBF.
 
 Keep the canonical grid rules in split-map-tiles.py. This script creates a
 staging tile and index only; it never alters the currently deployed map.
@@ -74,10 +74,10 @@ def way_tiles(element):
 def polygon_shape(area, factory):
     return wkb.loads(factory.create_multipolygon(area), hex=True)
 
-def intersects_tile(shape):
+def intersects_tile(shape, tile=TILE):
     projected = transform(tile_grid.TRANSFORM.transform, shape)
     half = tile_grid.TILE_M / 2
-    east, north = tile_grid.E0, tile_grid.N0
+    east, north = tile_grid.E0 + tile[0] * tile_grid.TILE_M, tile_grid.N0 + tile[1] * tile_grid.TILE_M
     return projected.intersects(box(east-half, north-half, east+half, north+half))
 
 def polygon_records(shape):
@@ -96,7 +96,7 @@ def relation_record(r, tags):
             ]}
 
 
-def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minimum_counts=(10, 10, 1)):
+def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minimum_counts=(10, 10, 1), tile=TILE):
     if not pbf.is_file() or pbf.stat().st_size < minimum_pbf_bytes:
         raise ValueError("Kanto PBF is missing or unexpectedly small")
     if destination.exists():
@@ -106,7 +106,8 @@ def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minim
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     generated = datetime.strptime(stamp, "%Y%m%d%H%M%S").replace(
         tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
-    filename = f"tile_0_0_{stamp}.json"
+    tile_id = f"{tile[0]}_{tile[1]}"
+    filename = f"tile_{tile_id}_{stamp}.json"
     tile_path = stage / filename
     selected_nodes = set()
     legacy_selected_ways = set()
@@ -125,7 +126,7 @@ def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minim
                 "source": "OpenStreetMap contributors",
                 "license": "ODbL-1.0",
                 "tile": {
-                    "id": "0_0", "gridX": 0, "gridY": 0,
+                    "id": tile_id, "gridX": tile[0], "gridY": tile[1],
                     "sizeM": 2000, "generatedAt": generated,
                 },
             }
@@ -157,7 +158,7 @@ def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minim
                         "type": "node", "id": n.id, "version": n.version,
                         "tags": tags, "lat": n.location.lat, "lon": n.location.lon,
                     }
-                    if TILE in tile_grid.assigned_tiles(element):
+                    if tile in tile_grid.assigned_tiles(element):
                         selected_nodes.add(n.id)
                         emit(element, element)
 
@@ -176,8 +177,8 @@ def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minim
                         "type": "way", "id": w.id, "version": w.version,
                         "tags": tags, "geometry": geometry,
                     }
-                    old_hit = legacy_way(tags) and TILE in tile_grid.assigned_tiles(element)
-                    if old_hit or (terrain_way(tags) and TILE in way_tiles(element)):
+                    old_hit = legacy_way(tags) and tile in tile_grid.assigned_tiles(element)
+                    if old_hit or (terrain_way(tags) and tile in way_tiles(element)):
                         if old_hit:
                             legacy_selected_ways.add(w.id)
                         emit(element, element if old_hit else None)
@@ -210,7 +211,7 @@ def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minim
                             counts["terrain_invalid_areas"] += 1
                             return
                         assembled_areas.add(a.orig_id())
-                        if intersects_tile(shape):
+                        if intersects_tile(shape, tile):
                             selected_areas[a.orig_id()] = polygon_records(shape)
                     except (RuntimeError, ValueError, GEOSException):
                         counts["terrain_area_errors"] += 1
@@ -230,11 +231,11 @@ def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minim
         # deployed index and JSON are never touched.
         with tile_path.open("r", encoding="utf-8") as stream:
             result = json.load(stream)
-        assert result["tile"]["id"] == "0_0"
+        assert result["tile"]["id"] == tile_id
         assert result["tile"]["sizeM"] == 2000
         assert result["source"] == "OpenStreetMap contributors"
         assert result["license"] == "ODbL-1.0"
-        assert result["tile"]["gridX"] == result["tile"]["gridY"] == 0
+        assert (result["tile"]["gridX"], result["tile"]["gridY"]) == tile
         assert tile_grid.LAT == 35.78444 and tile_grid.LON == 139.90061
         elements = result["elements"]
         buildings = sum(e["type"] == "way" and bool(e["tags"].get("building"))
@@ -243,26 +244,26 @@ def export(pbf: Path, destination: Path, *, minimum_pbf_bytes=100_000_000, minim
                     and len(e.get("geometry", [])) >= 2 for e in elements)
         facilities = sum(any(e["tags"].get(k) for k in FACILITY_KEYS) for e in elements)
         if buildings < minimum_counts[0] or roads < minimum_counts[1] or facilities < minimum_counts[2]:
-            raise ValueError(f"Insufficient Matsudo map data: buildings={buildings}, "
+            raise ValueError(f"Insufficient map data: buildings={buildings}, "
                              f"roads={roads}, facilities={facilities}")
         for e in elements:
-            if e["type"] == "node" and TILE not in tile_grid.assigned_tiles(e) or (
-                    e["type"] == "way" and TILE not in way_tiles(e)
-                    and TILE not in tile_grid.assigned_tiles(e)):
+            if e["type"] == "node" and tile not in tile_grid.assigned_tiles(e) or (
+                    e["type"] == "way" and tile not in way_tiles(e)
+                    and tile not in tile_grid.assigned_tiles(e)):
                 raise ValueError(f"Element outside tile: {e['type']}/{e['id']}")
         size = tile_path.stat().st_size
         if size >= MAX_BYTES:
             raise ValueError(f"Tile exceeds safe size: {size:,} bytes")
 
-        index = {"generatedAt": generated, "tiles": {"0_0": filename}}
+        index = {"generatedAt": generated, "tiles": {tile_id: filename}}
         (stage / "index.json").write_text(
             json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n",
             encoding="utf-8")
         report = {
             "pbf_source": "https://download.geofabrik.de/asia/japan/kanto-latest.osm.pbf",
             "center_wgs84_lat_lon": [tile_grid.LAT, tile_grid.LON],
-            "tile_id": "0_0", "tile_size_m": 2000,
-            "komorebi_spawn_local_x_z_m": [-42, 28],
+            "tile_id": tile_id, "tile_size_m": 2000,
+            **({"komorebi_spawn_local_x_z_m": [-42, 28]} if tile == TILE else {}),
             "elements": len(elements), "buildings": buildings, "roads": roads,
             "facilities": facilities, "counts": dict(counts),
             "json_bytes": size,
@@ -289,8 +290,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pbf", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--tile", choices=("0_0", "-6_-4"), default="0_0")
     args = parser.parse_args()
-    export(args.pbf, args.output_dir)
+    export(args.pbf, args.output_dir, tile=tuple(map(int, args.tile.split("_"))))
 
 
 if __name__ == "__main__":
