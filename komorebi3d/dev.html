@@ -2231,19 +2231,6 @@ function productRenderSnapshot(screen,frameId){
 }
 // Matsudo A/B comparison uses two saved 2km snapshots (no Overpass).
 const MAP_BUILD_BUDGET_MS=6; // Tune after real-device performance measurements.
-// P5-A1: reusable task channel only for ordinary map batches.
-// Keep rAF and an asynchronous task boundary, not a microtask-only yield.
-const mapBatchTaskChannel=typeof MessageChannel==='function'?new MessageChannel():null;
-const mapBatchTasks=[];
-if(mapBatchTaskChannel)mapBatchTaskChannel.port1.onmessage=()=>{
- const task=mapBatchTasks.shift();
- if(task)task();
-};
-function scheduleMapBatchTask(task){
- if(!mapBatchTaskChannel){setTimeout(task,0);return;}
- mapBatchTasks.push(task);
- mapBatchTaskChannel.port2.postMessage(0);
-}
 // Step 5: aggregate only, keeping the 32-line map log limit unchanged.
 function createMapBuildProfiler(){
  const stats=new Map();
@@ -2463,7 +2450,6 @@ async function loadMatsudoMapInBackground(){
      onLog(freeOpeningApplied?'初期視点: 上野駅ビル上空200m / アメ横方面':'初期視点: 対象建物が見つからず既定位置を使用');
     }
     onLog('地図生成: 開始 / '+name+' / 生成予算 '+MAP_BUILD_BUDGET_MS+'ms');
-    onLog('地図生成: バッチ待機方式 / '+(mapBatchTaskChannel?'rAF + MessageChannel':'rAF + setTimeout'));
     const profile=createMapBuildProfiler();
     const builder=createMapBuildSteps(map,{
      halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,splitPreparation:true,profile
@@ -2512,17 +2498,14 @@ async function loadMatsudoMapInBackground(){
     const frameProbe=source==='new'?{token,quarter:0,lastT:null,quarters:progressQuarters}:null;
     if(frameProbe)mapFrameProbe=frameProbe;
     let quarterFeatureRecorded=0;
-    // Keep rAF for every yield. Only ordinary batch continuation uses the
-    // task channel; preparation and priority retain the original timer.
+    // Existing rAF -> setTimeout(0) scheduling is preserved.
     // rAF latency includes browser scheduling/rendering, not GPU-only time.
-    // wait-timer remains the comparable post-rAF task latency metric.
     async function waitForMapPaint(kind){
      const started=performance.now();
      let frameAt=started;
      await new Promise(resolve=>requestAnimationFrame(()=>{
       frameAt=performance.now();
-      if(kind==='wait-batch')scheduleMapBatchTask(resolve);
-      else setTimeout(resolve,0);
+      setTimeout(resolve,0);
      }));
      const ended=performance.now();
      profile.record(kind,ended-started);
