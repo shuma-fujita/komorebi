@@ -332,12 +332,12 @@
       "placement": {
         "anchor": "top",
         "floors": 2,
-        "walls": "upper"
+        "walls": "fourDirections"
       },
       "facade": {
         "topLine": true,
         "bottomLine": true,
-        "lineHeight": 0.15,
+        "lineHeight": 0.3,
         "color": "#0055CC"
       }
     }

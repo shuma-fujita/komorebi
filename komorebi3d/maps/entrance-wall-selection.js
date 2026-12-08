@@ -286,3 +286,35 @@ export function selectLogoWalls(polygon,roads=[],otherBuildings=[],blockedWalls=
  });
  return uniqueLogoDirections(candidates);
 }
+
+
+// Four building-relative directions, independent of street frontage and
+// ground-level obstruction. Upper signs must not inherit door-level blocking.
+// Length-weighted fourth angular harmonic identifies orthogonal facade axes.
+export function selectFourDirectionLogoWalls(polygon,assessment=null){
+ if(!Array.isArray(polygon)||polygon.length<3||!polygon.every(p=>p?.length===2&&p.every(Number.isFinite)))return [];
+ const area=polygon.reduce((s,a,i)=>{const b=polygon[(i+1)%polygon.length];return s+a[0]*b[1]-b[0]*a[1];},0);
+ if(Math.abs(area)<1e-8)return [];
+ const sign=Math.sign(area),edges=[];
+ let c=0,s=0,total=0;
+ for(let i=0;i<polygon.length;i++){
+  const a=polygon[i],b=polygon[(i+1)%polygon.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  if(len<1e-7)continue;
+  const angle=Math.atan2(-sign*dx,sign*dz);
+  edges.push({i,len,angle});
+  c+=len*Math.cos(4*angle);s+=len*Math.sin(4*angle);total+=len;
+ }
+ if(!edges.length)return [];
+ const longest=edges.slice().sort((a,b)=>b.len-a.len||a.i-b.i)[0];
+ const axis=Math.hypot(c,s)>total*.15?Math.atan2(s,c)/4:longest.angle;
+ const ranks=new Map((assessment??[]).map(e=>[e.i,facadeRoadRank(e)]));
+ const groups=[[],[],[],[]];
+ for(const edge of edges){
+  if(edge.len<Math.max(1.2,longest.len*.12))continue;
+  const delta=edge.angle-axis,step=Math.round(delta/(Math.PI/2));
+  if(Math.abs(delta-step*Math.PI/2)>Math.PI/6+1e-8)continue;
+  groups[(step%4+4)%4].push(edge);
+ }
+ return groups.filter(g=>g.length).map(g=>g.sort((a,b)=>
+  Math.abs(b.len-a.len)>1e-7?b.len-a.len:(ranks.get(b.i)??0)-(ranks.get(a.i)??0)||a.i-b.i)[0].i).sort((a,b)=>a-b);
+}

@@ -65,7 +65,7 @@ export function resolveImageBrandPaint(stores,tags,height,inferredLevels=null,br
 // floor, but never appropriates a different known tenant's floor or an ambiguous
 // multi-tenant building. The existing wall selector remains authoritative.
 export function resolveTopLogoPlacement(stores,tags,height,inferredLevels,brandId,placement){
- if(!placement||placement.anchor!=='top'||placement.walls!=='upper'||
+ if(!placement||placement.anchor!=='top'||!['upper','fourDirections'].includes(placement.walls)||
     !Number.isSafeInteger(placement.floors)||placement.floors<1||
     !Number.isFinite(height)||height<=0||'min_height' in tags||'building:min_level' in tags)return [];
  const owners=(stores||[]).filter(s=>s.brand?.id===brandId);

@@ -80,8 +80,8 @@ export function parseEmission(value){
 export function parseLogoPlacement(value){
  if(!isPlain(value)||Object.keys(value).some(k=>!['anchor','floors','walls'].includes(k))||
     value.anchor!=='top'||!Number.isSafeInteger(value.floors)||value.floors<1||
-    value.walls!=='upper')throw Error('ロゴ配置設定が不正です');
- return {anchor:'top',floors:value.floors,walls:'upper'};
+    !['upper','fourDirections'].includes(value.walls))throw Error('ロゴ配置設定が不正です');
+ return {anchor:'top',floors:value.floors,walls:value.walls};
 }
 export function parseFacadeLines(value){
  if(!isPlain(value)||Object.keys(value).some(k=>!['topLine','bottomLine','lineHeight','color'].includes(k))||

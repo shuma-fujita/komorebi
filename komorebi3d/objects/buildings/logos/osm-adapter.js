@@ -71,7 +71,7 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
     ...options,texture:registerRegistryFacade(choice.id),
     logoAspectRatio:choice.ratio,backgroundColor:0xffffff,
     ...(target.placement?{fitUpperRegion:true}:{}),
-    facadeLines:target.facade
+    facadeLines:target.facade,logoWallMode:target.placement?.walls
    });
    if(painted&&target.emission&&options.texturedFaces)for(const face of options.texturedFaces.slice(start))face.emission=target.emission;
    return painted;

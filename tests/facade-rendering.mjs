@@ -465,3 +465,20 @@ import {resolveTopLogoPlacement} from '../komorebi3d/objects/buildings/store-lev
  assert.ok(size(large)>size(normal));
  assert.ok(large.positions.every((v,i)=>i%3!==1||v>=32&&v<=40));
 }
+
+import {selectFourDirectionLogoWalls} from '../komorebi3d/maps/entrance-wall-selection.js?v=shared-facade-priority-v1-20261128';
+
+{
+ const rect=[[0,0],[24,0],[24,16],[0,16]];
+ const chamfer=[[0,0],[22,0],[24,2],[24,16],[0,16]];
+ const rotate=(p,t)=>p.map(([x,z])=>[x*Math.cos(t)-z*Math.sin(t),x*Math.sin(t)+z*Math.cos(t)]);
+ assert.deepEqual(selectFourDirectionLogoWalls(rect),[0,1,2,3]);
+ for(const angle of [0,.37,1.1,2.8]){
+  assert.deepEqual(selectFourDirectionLogoWalls(rotate(chamfer,angle)),[0,2,3,4]);
+  assert.deepEqual(selectFourDirectionLogoWalls(rotate(chamfer,angle).reverse()),[0,1,3,4]);
+ }
+ const split=[[0,0],[8,0],[24,0],[24,16],[0,16]];
+ assert.deepEqual(selectFourDirectionLogoWalls(split),[1,2,3,4]);
+ assert.ok(selectFourDirectionLogoWalls([[0,0],[20,0],[0,15]]).length<4);
+ console.log('Four direction facade selection PASS');
+}
