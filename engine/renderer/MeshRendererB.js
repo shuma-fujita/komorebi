@@ -9,6 +9,8 @@ import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBacke
 import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 import { EMISSION_GLSL, GLOW_GLSL } from "./SurfaceEmission.js";
+import {wantsBloom} from "./ScreenBloom.js";
+import {createThreeBloom} from "./ThreeScreenBloom.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereUniforms,syncAtmosphere} from "./Atmosphere.js";
 
@@ -315,6 +317,10 @@ export class MeshRendererB {
       this.scene.remove(mesh);mesh.material.dispose();this.meshes.delete(id);
     }
     this.renderer.render(this.scene,this.camera);
+    if(!this.bloomFailed&&wantsBloom(this.nightEmissionEnabled,surfaces)){
+      try{this.bloom??=createThreeBloom(this.THREE,this.renderer);this.bloom.render();}
+      catch(error){this.bloomFailed=true;this.bloom?.dispose();this.bloom=null;console.warn('Optional screen bloom unavailable',error);}
+    }
     this.lastFrameId=snapshot.frameId;
   }
 
@@ -338,6 +344,7 @@ export class MeshRendererB {
     this.meshes.clear();
     for(const geometry of this.geometries.values())geometry.dispose();
     this.geometries.clear();
+    this.bloom?.dispose();this.bloom=null;
     this.renderer?.dispose();
     if(this.sun){this.scene?.remove(this.sun);this.sun.geometry.dispose();this.sun.material.dispose();this.sun=null;}
     if(this.moon){this.scene?.remove(this.moon);this.moon.geometry.dispose();this.moon.material.dispose();this.moon=null;}
