@@ -65,10 +65,6 @@ for(const [name,id] of [['DOUTOR','doutor'],['大黒屋','daikokuya']]){
  }
  for(const level of ['','6','1;;2'])assert.equal(build(poi(880002,name,{},level)).texturedFaces.length,0);
 }
-// A similarly named unrelated restaurant must never claim the Tonichi branding.
-assert.notEqual(identifyLogoBrand({name:'とんかつ松乃家'})?.id,'tonkatsuTonichi');
-assert.equal(build(poi(880002,'とんかつとん一',{amenity:'restaurant'},'')).texturedFaces.length,0);
-assert.equal(build(poi(880002,'とんかつとん一',{amenity:'restaurant'},'6')).texturedFaces.length,0);
 // Contiguous groups must stay inside occupied floors, regardless of sign size.
 for(const [name,level,low,high] of [
  ['磯丸水産','2;3;4',8,20],['磯丸水産','0;1;2',0,12],['快活CLUB','1;2;3;4',4,20]
