@@ -25,7 +25,6 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
  <text data-day-time x="100" y="100" text-anchor="middle" dominant-baseline="central" fill="currentColor" style="font-size:27px;font-weight:700;font-variant-numeric:tabular-nums">12:00</text>
  </svg>
  <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center" aria-label="時刻ショートカット">${[0,360,720,1080].map(v=>'<button type="button" data-day-preset="'+v+'" style="border:1px solid currentColor;border-radius:6px;padding:6px;background:transparent;color:inherit;font:inherit;font-size:12px">'+String(v/60).padStart(2,'0')+':00</button>').join('')}</div>
- <small style="font-size:11px;text-align:center;opacity:.75">つまみを回して時刻を調整 · 2周で24時間</small>
  <div id="engine-help-overlay" class="panel-help-overlay" role="tooltip" hidden><div class="panel-help-label">⚙️ Engineパネル</div></div>`;
  reserve.append(panel);
  const dial=panel.querySelector('[data-day-dial]'),ticks=panel.querySelector('[data-day-ticks]'),knob=panel.querySelector('[data-day-knob]'),ring=panel.querySelector('[data-day-ring]');
@@ -41,6 +40,25 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
    label.textContent=String(i/5||12);ticks.append(label);
   }
  }
+ // Embedded iOS WebViews may scroll even with touch-action:none.
+ // Guard only touches that start on this dial, including moves outside its bounds.
+ const dialTouchIds=new Set();
+ dial.addEventListener('touchstart',event=>{
+  for(const touch of event.changedTouches)dialTouchIds.add(touch.identifier);
+ },{passive:true});
+ doc.addEventListener('touchmove',event=>{
+  if(!event.cancelable||!dialTouchIds.size)return;
+  for(const touch of event.changedTouches){
+   if(dialTouchIds.has(touch.identifier)){event.preventDefault();return;}
+  }
+ },{capture:true,passive:false});
+ const endTouch=event=>{
+  for(const touch of event.changedTouches)dialTouchIds.delete(touch.identifier);
+ };
+ for(const name of ['touchend','touchcancel'])doc.addEventListener(name,endTouch,{capture:true,passive:true});
+ const clearGestures=()=>{dialTouchIds.clear();drag=null;};
+ doc.defaultView?.addEventListener('blur',clearGestures);
+ doc.defaultView?.addEventListener('pagehide',clearGestures);
  let minutes=720,drag=null;
  function setMinutes(value,notify=true){
   if(!Number.isFinite(value))return;
@@ -72,6 +90,7 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
  });
  dial.addEventListener('pointermove',event=>{
   if(drag?.id!==event.pointerId)return;
+  if(event.cancelable)event.preventDefault();
   const next=angle(event);if(next===null)return;
   drag.value+=dialDelta(drag.angle,next)*2;drag.angle=next;setMinutes(drag.value);
  });
