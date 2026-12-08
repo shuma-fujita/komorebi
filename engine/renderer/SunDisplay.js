@@ -3,12 +3,12 @@ import {ATMOSPHERE_GLSL} from './Atmosphere.js';
 // The disc is deliberately enlarged for readability.
 const radius=Math.tan(.85*Math.PI/180);
 // Shared visual style for both rendering backends.
-export const SUN_HALO=2.4;
+export const SUN_HALO=4.2;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{const m=Math.hypot(...a);return m>1e-9?a.map(v=>v/m):null;};
 export function projectSun(camera,aspect,light,halo=1){
- return projectCelestial(camera,aspect,light.direction,radius,halo,halo===SUN_HALO_RICH?1.02:1);
+ return projectCelestial(camera,aspect,light.direction,radius,halo,halo===SUN_HALO?1.02:1);
 }
 export function projectCelestial(camera,aspect,direction,radius,halo=1,coreEdge=1){
  if(!(aspect>0))return null;
@@ -33,30 +33,13 @@ const HORIZON_GLSL=`
  uniform float uVisible;
  bool belowHorizon(){return dot(uHorizon.xy,vCorner)+uHorizon.z<0.0;}
 `;
-export const SUN_FRAGMENT=`
- precision mediump float;
- varying vec2 vCorner;
- uniform float uHalo;
- uniform vec3 uSky;
- ${ATMOSPHERE_GLSL}
- ${HORIZON_GLSL}
- void main(){
-  if(belowHorizon())discard;
-  float r=length(vCorner);
-  if(r>1.0)discard;
-  float core=1.0-smoothstep(.96/uHalo,1.0/uHalo,r);
-  float glow=(1.0-smoothstep(1.0/uHalo,1.0,r))*.30;
-  float amount=uHalo>1.0?max(core,glow*uVisible):1.0;
-  gl_FragColor=vec4(mix(atmosphereSky(uSky),vec3(1.0,.96,.78),amount),1.0);
- }`;
 export function skyRgb(hex="#c0d6c5"){
  const n=parseInt(hex.slice(1),16);
  return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];
 }
 
-// B-only artistic sun profile; A retains the shared baseline unchanged.
-export const SUN_HALO_RICH=4.2;
-export const SUN_FRAGMENT_RICH=`
+// Common artistic sun profile (originally used by Three.js).
+export const SUN_FRAGMENT=`
  precision mediump float;
  varying vec2 vCorner;
  uniform float uHalo;

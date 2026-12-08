@@ -6,7 +6,7 @@
 import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
-import { projectSun, skyRgb, SUN_HALO_RICH, SUN_FRAGMENT_RICH } from "./SunDisplay.js";
+import { projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereUniforms,syncAtmosphere} from "./Atmosphere.js";
@@ -78,12 +78,12 @@ export class MeshRendererB {
     const material=new T.ShaderMaterial({
       uniforms:{...atmosphereUniforms(T),uCenter:{value:new T.Vector2()},uSize:{value:new T.Vector2()},
        uHorizon:{value:new T.Vector3()},uVisible:{value:1},
-        uHalo:{value:SUN_HALO_RICH},uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
+        uHalo:{value:SUN_HALO},uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
       vertexShader:`
        uniform vec2 uCenter,uSize;
        varying vec2 vCorner;
        void main(){vCorner=position.xy;gl_Position=vec4(uCenter+position.xy*uSize,0.0,1.0);}
-      `,fragmentShader:SUN_FRAGMENT_RICH,depthTest:false,depthWrite:false,toneMapped:false
+      `,fragmentShader:SUN_FRAGMENT,depthTest:false,depthWrite:false,toneMapped:false
     });
     this.sun=new T.Mesh(geometry,material);
     this.sun.frustumCulled=false;this.sun.renderOrder=-100000;this.sun.visible=false;
@@ -91,7 +91,7 @@ export class MeshRendererB {
   }
   updateSun(camera){
     if(!this.sun)return;
-    const p=this.lighting===DEFAULT_LIGHTING?null:projectSun(camera,this.camera.aspect,this.lighting.directional,SUN_HALO_RICH);
+    const p=this.lighting===DEFAULT_LIGHTING?null:projectSun(camera,this.camera.aspect,this.lighting.directional,SUN_HALO);
     this.sun.visible=Boolean(p);
     if(p){
       this.sun.material.uniforms.uCenter.value.set(...p.center);
