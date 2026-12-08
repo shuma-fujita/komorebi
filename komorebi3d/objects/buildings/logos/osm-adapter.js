@@ -4,9 +4,10 @@ import {LOGO_BRANDS} from './brands/index.js?v=remove-hidakaya-20261206';
 import {getCustomFacadeOptions,hasCustomWikidataFacade} from './wikidata-sign-config.js?v=logo-reversed-bool-v2-20261205';
 import {matchLogoFootprints} from './matching.js?v=dual-tag-store-levels-20261206';
 import {resolveLogoLevels} from './levels.js?v=storey-height-20261206';
+import {resolveTopLogoPlacement} from '../store-levels.js?v=storey-height-20261206';
 import {paintImageFacade} from './facade.js?v=roof-facade-color-20261206';
 import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=startup-direct-20261207';
-import {resolveMappedLogoDomain,resolveMappedLogoDisplay,resolveMappedLogoEmission,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=emission-settings-20261208';
+import {resolveMappedLogoDomain,resolveMappedLogoDisplay,resolveMappedLogoEmission,resolveMappedLogoPlacement,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=emission-settings-20261208';
 import {imageFacadeMode} from '../brand-facade.js?v=roof-facade-color-20261206';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
@@ -17,13 +18,14 @@ export function identifyLogoBrand(tags={},element=null){
  const linkedDomain=resolveMappedLogoDomain(tags,element);
  const registryDisplay=linkedDomain?resolveMappedLogoDisplay(tags,element):null;
  const registryEmission=linkedDomain?resolveMappedLogoEmission(tags,element):null;
+ const registryPlacement=linkedDomain?resolveMappedLogoPlacement(tags,element):null;
  const raw=String(tags['brand:wikidata']??'').trim();
  const qid=/^Q[1-9]\d*$/.test(raw)&&!isIgnoredWikidataLogo(raw)?raw:null;
  if(linkedDomain){
   // The existing generic P154 pipeline stays authoritative, even if a legacy
   // local PNG brand matches by its old name. Registry is only its fallback.
-  if(qid)return {id:'wikidata:'+qid,names:[],wikidataId:qid,registryDomain:linkedDomain,registryDisplay,registryEmission};
-  return {id:'registry:'+linkedDomain,names:[],registryDomain:linkedDomain,registryDisplay,registryEmission};
+  if(qid)return {id:'wikidata:'+qid,names:[],wikidataId:qid,registryDomain:linkedDomain,registryDisplay,registryEmission,registryPlacement};
+  return {id:'registry:'+linkedDomain,names:[],registryDomain:linkedDomain,registryDisplay,registryEmission,registryPlacement};
  }
  if(raw&&!qid)return null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
@@ -53,6 +55,7 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
  const genericIds=[...new Set((stores||[]).map(s=>s.brand?.wikidataId).filter(id=>id&&enabledGenericLogos?.has(id)))];
  const registryEntries=registryLogoTargets(stores).map(target=>({
   registryDomain:target.domain,
+  placement:target.placement,
   brand:{id:target.brandId},
   // Keep different store-scoped styles separate without changing UV geometry.
   stores:(stores||[]).map(store=>target.stores.includes(store)
@@ -65,7 +68,8 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
    const start=options.texturedFaces?.length??0;
    const painted=paintImageFacade(quad,mesh,polygon,{
     ...options,texture:registerRegistryFacade(choice.id),
-    logoAspectRatio:choice.ratio,backgroundColor:0xffffff
+    logoAspectRatio:choice.ratio,backgroundColor:0xffffff,
+    ...(target.placement?{fitUpperRegion:true}:{})
    });
    if(painted&&target.emission&&options.texturedFaces)for(const face of options.texturedFaces.slice(start))face.emission=target.emission;
    return painted;
@@ -86,16 +90,16 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
    return Boolean(entry.registryDomain)&&remoteOnlyId.startsWith('registry:'+entry.registryDomain+':');
   return entry.brand.id==='wikidata:'+remoteOnlyId;
  });
- for(const {brand,paint,stores:entryStores=stores} of entries){
+ for(const {brand,paint,placement,stores:entryStores=stores} of entries){
   // Keep the same occupied-floor policy for Commons and Registry candidates.
   // Registry suppresses the P154 sign only for tenants linked to its domain.
   const eligible=remoteOnlyId&&!remoteOnlyId.startsWith('registry:')&&coveredRegistryDomains
    ?(entryStores||[]).filter(store=>!coveredRegistryDomains.has(store.brand?.registryDomain)):entryStores;
-  const spans=resolveLogoLevels(eligible,tags,height,inferredLevels,brand.id);
+  const spans=placement?resolveTopLogoPlacement(eligible,tags,height,inferredLevels,brand.id,placement):resolveLogoLevels(eligible,tags,height,inferredLevels,brand.id);
   for(const group of contiguousLogoGroups(spans)){
    if(occupied.some(other=>group.bottom<other.top-1e-8&&group.top>other.bottom+1e-8))continue;
    const ground=spans.find(span=>Math.abs(span.bottom)<1e-8);
-   const groundGlassTop=group.bottom<1e-8&&ground?ground.top:null;
+   const groundGlassTop=!placement&&group.bottom<1e-8&&ground?ground.top:null;
    if(paint(quad,mesh,polygon,{bottom:group.bottom,top:group.top,texturedFaces,ownerKey,
     groundGlassTop,entranceEdgeIndex,blockedWalls,logoWallIndices,facadeAssessment})){
     occupied.push(group);count++;

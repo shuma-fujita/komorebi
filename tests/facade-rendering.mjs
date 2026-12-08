@@ -450,3 +450,18 @@ import {glowLayout,blurGlowPixels,paddedGlowGeometry} from '../komorebi3d/maps/l
  }
  console.log('Local glow blur and padded outward geometry PASS');
 }
+
+import {resolveTopLogoPlacement} from '../komorebi3d/objects/buildings/store-levels.js?v=storey-height-20261206';
+{
+ const brand={id:'hotel'},owner={brand,level:null},placement={anchor:'top',floors:2,walls:'upper'};
+ const range=(stores,count,height)=>resolveTopLogoPlacement(stores,{'building:levels':String(count)},height,null,brand.id,placement).map(({bottom,top})=>[bottom,top]);
+ assert.deepEqual(range([owner],10,40),[[32,40]]);
+ assert.deepEqual(range([owner],1,4),[[0,4]]);
+ assert.deepEqual(range([owner,{brand:{id:'other'},level:'9'}],10,40),[]);
+ assert.deepEqual(range([owner,{brand:{id:'other'},level:'0'}],10,40),[[32,40]]);
+ const options={bottom:32,top:40,logoWallIndices:[0,2]};
+ const normal=draw(paintSampleFacade,options).face,large=draw(paintSampleFacade,{...options,fitUpperRegion:true}).face;
+ const size=face=>{const ys=face.positions.filter((_,i)=>i%3===1);return Math.max(...ys)-Math.min(...ys);};
+ assert.ok(size(large)>size(normal));
+ assert.ok(large.positions.every((v,i)=>i%3!==1||v>=32&&v<=40));
+}

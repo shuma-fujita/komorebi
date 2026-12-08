@@ -77,9 +77,15 @@ export function parseEmission(value){
   throw Error('発光設定が不正です');
  return {enabled:value.enabled,mode:value.mode,color:value.color==='original'?'original':value.color.toUpperCase(),intensity:value.intensity};
 }
+export function parseLogoPlacement(value){
+ if(!isPlain(value)||Object.keys(value).some(k=>!['anchor','floors','walls'].includes(k))||
+    value.anchor!=='top'||!Number.isSafeInteger(value.floors)||value.floors<1||
+    value.walls!=='upper')throw Error('ロゴ配置設定が不正です');
+ return {anchor:'top',floors:value.floors,walls:'upper'};
+}
 function entryFrom(value,store=false){
  if(!isPlain(value)||!validLogoDomain(value.domain))throw Error('ロゴ設定JSONのドメインが不正です');
- const allowed=store?['domain','horizontal','symbol','emission']:['domain','match','horizontal','symbol','emission'];
+ const allowed=store?['domain','horizontal','symbol','emission','placement']:['domain','match','horizontal','symbol','emission','placement'];
  if(Object.keys(value).some(k=>!allowed.includes(k)))throw Error('ロゴ設定JSONに未知の項目があります');
  const entry={domain:value.domain};
  if(!store){
@@ -94,6 +100,7 @@ function entryFrom(value,store=false){
   if(config)entry[type]=config;
  }
  if(Object.hasOwn(value,'emission'))entry.emission=parseEmission(value.emission);
+ if(Object.hasOwn(value,'placement'))entry.placement=parseLogoPlacement(value.placement);
  return entry;
 }
 // Read legacy v1 without dropping mappings, but always return canonical v2.

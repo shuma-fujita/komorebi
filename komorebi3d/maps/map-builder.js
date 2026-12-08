@@ -12,6 +12,7 @@ import {matchFoodBuildings,resolveFoodPaint} from '../objects/buildings/food/osm
 import {matchLogoBuildings,paintLogoBuilding,contiguousLogoGroups} from '../objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
 import {registryLogoChoice,registryLogoTargets,getLogoRegistryCatalog} from './logo-registry-source.js?v=emission-settings-20261208';
 import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=storey-height-20261206';
+import {resolveTopLogoPlacement} from '../objects/buildings/store-levels.js?v=storey-height-20261206';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
 import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
@@ -89,10 +90,10 @@ export function describeRemoteLogoCandidate(stores,tags,height,inferredLevels,os
  for(const target of registryLogoTargets(stores)){
   const eligible=(stores||[]).map(store=>target.stores.includes(store)
    ?{...store,brand:{...store.brand,id:target.brandId}}:store);
-  const spans=resolveLogoLevels(eligible,tags,height,inferredLevels,target.brandId);
+  const spans=target.placement?resolveTopLogoPlacement(eligible,tags,height,inferredLevels,target.brandId,target.placement):resolveLogoLevels(eligible,tags,height,inferredLevels,target.brandId);
   const ground=spans.find(span=>Math.abs(span.bottom)<1e-8);
   const variants=[...new Set(contiguousLogoGroups(spans).map(group=>{
-   const groundOnly=ground&&group.bottom<1e-8&&group.top<=ground.top+1e-8;
+   const groundOnly=!target.placement&&ground&&group.bottom<1e-8&&group.top<=ground.top+1e-8;
    return registryLogoChoice(target.domain,!groundOnly,target.display)?.id;
   }).filter(Boolean))];
   ids.push(...variants);

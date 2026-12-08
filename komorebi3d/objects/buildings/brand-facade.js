@@ -16,12 +16,12 @@ const WALL_COLOR_OFFSET_M=WALL_IMAGE_OFFSET_M;
 const MAX_UPPER_LOGO_HEIGHT_M=2.65;
 const LOGO_WALL_MARGIN_M=.35;
 const DENSE_LOGO_FRACTION=.8;
-export function suppressDenseLogoWalls(polygon,indices,aspectRatio,assessment=null){
+export function suppressDenseLogoWalls(polygon,indices,aspectRatio,assessment=null,maxHeight=MAX_UPPER_LOGO_HEIGHT_M){
  const n=polygon.length;
  if(indices.length<2||!Number.isFinite(aspectRatio)||aspectRatio<=0)return indices.slice();
  const widths=polygon.map((p,i)=>Math.hypot(polygon[(i+1)%n][0]-p[0],polygon[(i+1)%n][1]-p[1]));
  const dense=new Set(indices.filter(i=>widths[i]>0&&
-  Math.min(MAX_UPPER_LOGO_HEIGHT_M*aspectRatio,Math.max(0,widths[i]-LOGO_WALL_MARGIN_M))/widths[i]>=DENSE_LOGO_FRACTION));
+  Math.min(maxHeight*aspectRatio,Math.max(0,widths[i]-LOGO_WALL_MARGIN_M))/widths[i]>=DENSE_LOGO_FRACTION));
  // Only contiguous dense selected walls compete. Separate or spacious
  // directions retain their signs. A chain of dense faces is one cluster.
  const ranks=new Map((assessment??[]).map(edge=>[edge.i,facadeRoadRank(edge)]));
@@ -54,7 +54,7 @@ export function imageFacadeMode({bottom,top,groundGlassTop}={}){
  return top>groundGlassTop+1e-8?'ground-and-upper':'ground-only';
 }
 
-export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=null,ownerKey=null,texture,backgroundColor,drawFallbackLogo=null,logoAspectRatio=1,backgroundUV=[.04,.04],backgroundSample='corners',groundGlassTop=null,entranceEdgeIndex=null,logoOnGroundFasciaOnly=false,blockedWalls=null,logoWallIndices=null,facadeAssessment=null,sideBands=null,logoVerticalRange=null,logoSidePadding=0,bandsAcrossLogo=false}={}){
+export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=null,ownerKey=null,texture,backgroundColor,drawFallbackLogo=null,logoAspectRatio=1,backgroundUV=[.04,.04],backgroundSample='corners',groundGlassTop=null,entranceEdgeIndex=null,logoOnGroundFasciaOnly=false,blockedWalls=null,logoWallIndices=null,facadeAssessment=null,sideBands=null,logoVerticalRange=null,logoSidePadding=0,bandsAcrossLogo=false,fitUpperRegion=false}={}){
  if(!Array.isArray(polygon)||polygon.length<4||
   !Number.isFinite(bottom)||!Number.isFinite(top)||bottom<0||top-bottom<1.5||
   !polygon.every(p=>p.length===2&&p.every(Number.isFinite))||
@@ -95,7 +95,7 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   ?walls.filter(w=>w.i===entranceEdgeIndex)
   :logoOnGroundFasciaOnly&&withGroundGlass?[]:logoWalls;
  if(facadeMode==='upper-only'){
-  const retained=new Set(suppressDenseLogoWalls(polygon,facadeLogoWalls.map(w=>w.i),logoAspectRatio,facadeAssessment));
+  const retained=new Set(suppressDenseLogoWalls(polygon,facadeLogoWalls.map(w=>w.i),logoAspectRatio,facadeAssessment,fitUpperRegion?Math.max(0,top-bottom-.28):MAX_UPPER_LOGO_HEIGHT_M));
   facadeLogoWalls=facadeLogoWalls.filter(w=>retained.has(w.i));
  }
  // Keep decorative bands at one absolute height on every eligible wall,
@@ -110,7 +110,7 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   :null;
  const referenceHeight=bandReference?(referenceEntranceSize
   ?referenceEntranceSize.height
-  :Math.min(MAX_UPPER_LOGO_HEIGHT_M,referenceTop-logoAreaBottom-.28,
+  :Math.min(fitUpperRegion?Infinity:MAX_UPPER_LOGO_HEIGHT_M,referenceTop-logoAreaBottom-.28,
    (bandReference.length-LOGO_WALL_MARGIN_M)/logoAspectRatio)):0;
  const referenceBottom=withGroundGlass?logoAreaBottom:(logoAreaBottom+referenceTop-referenceHeight)/2;
  const bandHeight=withGroundGlass?groundGlassTop-logoAreaBottom:referenceHeight;
@@ -258,7 +258,7 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
    :null;
   const imageHeight=entranceSize
    ?entranceSize.height
-   :Math.min(MAX_UPPER_LOGO_HEIGHT_M,availableImageHeight-.28,(wall.length-LOGO_WALL_MARGIN_M)/logoAspectRatio);
+   :Math.min(fitUpperRegion?Infinity:MAX_UPPER_LOGO_HEIGHT_M,availableImageHeight-.28,(wall.length-LOGO_WALL_MARGIN_M)/logoAspectRatio);
   if(imageHeight<=0){solid(wall,0,wall.length,wallBottom,top);continue;}
   const imageWidth=entranceSize?entranceSize.width:imageHeight*logoAspectRatio;
   const left=(wall.length-imageWidth)/2,right=(wall.length+imageWidth)/2;

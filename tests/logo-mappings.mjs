@@ -144,3 +144,13 @@ try{
  assert.deepEqual(payload.stores,{});
 }finally{globalThis.fetch=savedFetch;}
 console.log('Logo mapping v2 migration, GitHub save, data protection and precedence: PASS');
+
+// Optional placement survives both mapping and emission saves.
+{
+ const source={version:2,logos:{Hotel:{domain:'hotel.example',match:['name'],placement:{anchor:'top',floors:2,walls:'upper'}}},stores:{}};
+ const item={tags:{name:'Hotel'}};
+ const expected=source.logos.Hotel.placement;
+ assert.deepEqual(parseLogoMappings(source).logos.Hotel.placement,expected);
+ assert.deepEqual(setLogoMapping(source,item,'name','hotel.example').logos.Hotel.placement,expected);
+ assert.throws(()=>parseLogoMappings({...source,logos:{Hotel:{...source.logos.Hotel,placement:{...expected,floors:0}}}}));
+}

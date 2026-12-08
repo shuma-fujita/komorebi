@@ -60,3 +60,28 @@ export function resolveStorePaint(stores,tags,height,inferredLevels=null){
 export function resolveImageBrandPaint(stores,tags,height,inferredLevels=null,brandId){
  return resolveStorePaint((stores||[]).filter(s=>s.brand?.id===brandId),tags,height,inferredLevels);
 }
+
+// Explicit roof-anchored sign placement is independent of the tenant's tagged
+// floor, but never appropriates a different known tenant's floor or an ambiguous
+// multi-tenant building. The existing wall selector remains authoritative.
+export function resolveTopLogoPlacement(stores,tags,height,inferredLevels,brandId,placement){
+ if(!placement||placement.anchor!=='top'||placement.walls!=='upper'||
+    !Number.isSafeInteger(placement.floors)||placement.floors<1||
+    !Number.isFinite(height)||height<=0||'min_height' in tags||'building:min_level' in tags)return [];
+ const owners=(stores||[]).filter(s=>s.brand?.id===brandId);
+ if(!owners.length)return [];
+ const count=positive(tags['building:levels']);
+ if(tags['building:levels']!==undefined&&!Number.isSafeInteger(count))return [];
+ const inferred=Number.isSafeInteger(inferredLevels)&&inferredLevels>0?inferredLevels:null;
+ const floors=count??inferred??Math.max(1,Math.ceil(height/DEFAULT_STOREY_HEIGHT_M-1e-8));
+ const floorHeight=count!==null||inferred!==null?height/floors:DEFAULT_STOREY_HEIGHT_M;
+ const bottom=Math.max(0,(floors-Math.min(floors,placement.floors))*floorHeight);
+ const other=(stores||[]).filter(s=>s.brand?.id!==brandId);
+ // Multiple facilities with no reliable level cannot be safely reassigned.
+ if(other.some(s=>s.level==null)||owners.some(s=>s.hasOtherFacilities)&&!other.length)return [];
+ for(const store of other){
+  const spans=resolveStorePaint([store],tags,height,inferredLevels);
+  if(!spans.length||spans.some(s=>s.bottom<height-1e-8&&s.top>bottom+1e-8))return [];
+ }
+ return bottom<height?[{bottom,top:height,brand:owners[0].brand}]:[];
+}

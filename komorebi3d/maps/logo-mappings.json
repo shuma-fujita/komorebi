@@ -328,6 +328,11 @@
         "mode": "logo",
         "color": "original",
         "intensity": 1.5
+      },
+      "placement": {
+        "anchor": "top",
+        "floors": 2,
+        "walls": "upper"
       }
     }
   },
