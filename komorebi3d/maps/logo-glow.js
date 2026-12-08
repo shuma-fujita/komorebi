@@ -2,8 +2,8 @@
 export function glowLayout(aspect){
  if(!Number.isFinite(aspect)||aspect<=0)return null;
  const w=Math.max(8,Math.round(256*Math.min(1,aspect))),h=Math.max(8,Math.round(256*Math.min(1,1/aspect)));
- const short=Math.min(w,h),sigma=Math.max(1.25,short*.065),margin=Math.ceil(sigma*3)+2;
- return {w,h,margin,sigma,width:w+2*margin,height:h+2*margin,padX:margin/w,padY:margin/h};
+ const short=Math.min(w,h),sigma=Math.max(1.25,short*.075),outerSigma=Math.max(2.5,short*.23),margin=Math.ceil(outerSigma*3)+2;
+ return {w,h,margin,sigma,outerSigma,width:w+2*margin,height:h+2*margin,padX:margin/w,padY:margin/h};
 }
 // Separable Gaussian over premultiplied color and coverage, zero outside the image.
 export function blurGlowPixels(input,width,height,sigma){
@@ -23,7 +23,7 @@ export function blurGlowPixels(input,width,height,sigma){
  return output;
 }
 export function createGlowCanvas(image,mask,layout,background){
- const {w,h,margin,sigma,width,height}=layout;
+ const {w,h,margin,sigma,outerSigma,width,height}=layout;
  const sample=document.createElement('canvas');sample.width=w;sample.height=h;
  const ctx=sample.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Glow canvas unavailable');
  ctx.fillStyle='#'+background.toString(16).padStart(6,'0');ctx.fillRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);
@@ -33,18 +33,27 @@ export function createGlowCanvas(image,mask,layout,background){
  const pixels=new Float32Array(width*height*4);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=(y*w+x)*4,j=((y+margin)*width+x+margin)*4,a=coverage?coverage[i]/255:1;
-  for(let c=0;c<3;c++)pixels[j+c]=colors[i+c]/255*a;
+  // Prefer saturated source pixels for the halo hue; white outlines must
+  // not dominate the color of a colored luminous glyph.
+  const r=colors[i]/255,g=colors[i+1]/255,b=colors[i+2]/255;
+  const peak=Math.max(r,g,b),low=Math.min(r,g,b),sat=peak>0?1-low/peak:0;
+  const weight=.12+.88*sat;
+  for(let c=0;c<3;c++)pixels[j+c]=colors[i+c]/255*a*weight;
   pixels[j+3]=a;
  }
  const blurred=blurGlowPixels(pixels,width,height,sigma);
+ const outer=blurGlowPixels(pixels,width,height,outerSigma);
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
  const out=canvas.getContext('2d');if(!out)throw Error('Glow output unavailable');
  const data=out.createImageData(width,height);
  for(let i=0;i<blurred.length;i+=4){
-  const a=blurred[i+3];if(a<1e-6)continue;
-  for(let c=0;c<3;c++)data.data[i+c]=Math.round(255*blurred[i+c]/a);
-  // Suppress glow over the bright core; keep the optical halo around it.
-  data.data[i+3]=Math.round(255*Math.max(0,a-.70*pixels[i+3]));
+  const a=blurred[i+3],b=outer[i+3];if(a+b<1e-6)continue;
+  const rgb=[0,1,2].map(c=>blurred[i+c]+outer[i+c]*1.6);
+  const peak=Math.max(...rgb);
+  if(peak>1e-8)for(let c=0;c<3;c++)data.data[i+c]=Math.round(255*rgb[c]/peak);
+  // Two spatial scales share one cached texture and one additive draw.
+  const halo=Math.max(0,a-.60*pixels[i+3])*.85+b*1.5;
+  data.data[i+3]=Math.round(255*Math.min(1,halo));
  }
  out.putImageData(data,0,0);return canvas;
 }

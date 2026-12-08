@@ -324,6 +324,8 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
      if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
      resource.logoAspect=actualAspect;
+     // Glow must sample the same fitted/styled pixels as the visible sign.
+     if(registryId)resource.glowSource=canvas;
      if(registryId)void prepareRegistryEmissionMask(registryId,remote,work=>runImageWork(()=>measureStartup('logo:emission-mask',name,work))).then(mask=>{
       if(!mask||disposed||!maskFit||['empty','uncertain'].includes(mask.method))return;
       return runImageWork(()=>{
@@ -374,7 +376,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
   const record={layout,texture:null};resource.glows.set(key,record);
   Promise.resolve().then(()=>runImageWork(()=>{
    if(disposed)return;
-   const canvas=createGlowCanvas(resource.image,full?null:resource.emissionAligned,layout,color);
+   const canvas=createGlowCanvas(resource.glowSource,full?null:resource.emissionAligned,layout,color);
    const texture=renderer.createSurfaceTexture({data:true});
    try{renderer.uploadSurfaceTexture(texture,canvas);record.texture=texture;}
    catch(error){renderer.releaseSurfaceTexture(texture);throw error;}

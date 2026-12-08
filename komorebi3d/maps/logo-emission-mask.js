@@ -32,7 +32,9 @@ export function extractEmissionMask(data,width,height){
  if(near<mask.length*.15||!contrast||max<32)return {width,height,mask,method:'uncertain'};
  for(let p=0;p<mask.length;p++){
   const d=distance(data,p*4,r,g,b);
-  mask[p]=Math.round(data[p*4+3]*Math.max(0,Math.min(1,(d-12)/(Math.max(32,max)-12))));
+  // Coverage is geometric, not relative brightness. Strong contrast is
+  // fully covered even when a brighter outline is also present.
+  mask[p]=Math.round(data[p*4+3]*Math.max(0,Math.min(1,(d-12)/36)));
  }
  return {width,height,mask,method:'background'};
 }

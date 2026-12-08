@@ -105,3 +105,11 @@ import {extractEmissionMask} from '../komorebi3d/maps/logo-emission-mask.js';
  assert.throws(()=>extractEmissionMask(new Uint8Array(3),1,1));
  console.log('Emission source mask alpha, opaque background, safe fallback and immutability: PASS');
 }
+
+// Contrasting colored interior and brighter outline are both fully covered.
+{
+ const pixels=new Uint8Array(12*8*4);
+ for(let y=0;y<8;y++)for(let x=0;x<12;x++)pixels.set(x>=3&&x<=8&&y>=2&&y<=5?(x===3?[255,255,255,255]:[15,85,200,255]):[5,20,45,255],(y*12+x)*4);
+ const result=extractEmissionMask(pixels,12,8);
+ assert.equal(result.method,'background');assert.equal(result.mask[3*12+3],255);assert.equal(result.mask[3*12+5],255);assert.equal(result.mask[0],0);
+}
