@@ -1,3 +1,4 @@
+import {mountEnginePanel} from './engine-panel.js?v=engine-panel-mock-20261208';
 // Mock-only UI demo. No engine, WebGL, map or 3D imports.
 import {mountTestControlsPanel,mountMockTouchInput} from './dev-panel-components.js?v=shop-list-desc-mock-20261119';
 /* Mock-only: reflect the display mode in the black game surface. */
@@ -43,7 +44,7 @@ function renderFauxGame(state){
 
 // The game mock is a simple black-green A/B placeholder; no OSM editor overlays.
 
-import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js?v=storage-four-slots-20261122';
+import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js?v=engine-panel-mock-20261208';
 import {mountLocalStorageManager} from './local-storage-panel.js?v=osm-base-changes-20261206';
 // Initialize the hidden optional panel before the layout parks it.
 mountLocalStorageManager(document,{readOnly:true});
@@ -67,6 +68,8 @@ mountLocalStorageManager(document,{readOnly:true});
   panel.append(title,help,toolbar,frame,overlay);reserve.append(panel);
  }
 }
+// Mock-first: mount the optional Engine panel before the layout parks it.
+mountEnginePanel(document);
 mountDefaultPanelLayoutEditor(document);
 mountMockTouchInput(document.querySelector('.landscape-game'));
 

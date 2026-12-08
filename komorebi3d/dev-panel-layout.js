@@ -1,11 +1,11 @@
-// Four visible slots, six available panel types. Unused panels remain parked until selected. Never imports Engine or Game API.
+// Four visible slots, seven available panel types. Unused panels remain parked until selected. Never imports Engine or Game API.
 // Panels are retained as DOM nodes (including their canvases and event subscriptions).
-export const PANEL_IDS=Object.freeze(['build','game','test','runtime','storage','devkit']);
+export const PANEL_IDS=Object.freeze(['build','game','test','runtime','storage','devkit','engine']);
 export const SLOT_IDS=Object.freeze(['top','left','right','bottom']);
 const LABELS=Object.freeze({
  build:'🧪 開発情報パネル',game:'🎮 ゲーム画面',
  test:'🧪 テスト操作パネル',runtime:'📊 実行ステータス',
- storage:'🗄️ localStorage管理',devkit:'🧰 Chappy Devkit'
+ storage:'🗄️ localStorage管理',devkit:'🧰 Chappy Devkit',engine:'⚙️ Engineパネル'
 });
 
 export function transitionPanelLayout(layout,action){
