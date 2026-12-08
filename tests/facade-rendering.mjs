@@ -429,3 +429,24 @@ console.log('Remote logo visible aspect and UV crop: PASS');
  }
 }
 console.log('P154 async ratio handoff and visual aspect: PASS');
+
+// Local glow data contract: symmetric bounded blur, exterior-facing padded UV geometry.
+import {glowLayout,blurGlowPixels,paddedGlowGeometry} from '../komorebi3d/maps/logo-glow.js';
+{
+ const layout=glowLayout(4);assert.ok(layout.padY>layout.padX&&layout.width>layout.w&&layout.height>layout.h);
+ const impulse=new Float32Array(9*9*4);impulse[(4*9+4)*4+3]=1;
+ const blurred=blurGlowPixels(impulse,9,9,1);
+ const alpha=(x,y)=>blurred[(y*9+x)*4+3];
+ assert.ok(alpha(4,4)>alpha(5,4)&&alpha(5,4)>alpha(7,4)&&alpha(7,4)>0);
+ assert.equal(alpha(3,4),alpha(5,4));assert.equal(alpha(4,3),alpha(4,5));
+ assert.ok(Math.abs(blurred.reduce((s,v)=>s+v,0)-1)<1e-5);
+ const p=[0,0,0,4,0,0,4,1,0,0,0,0,4,1,0,0,1,0];
+ for(const flip of [false,true]){
+  const uv=flip?[1,0,0,0,0,1,1,0,0,1,1,1]:[0,0,1,0,1,1,0,0,1,1,0,1];
+  const g=paddedGlowGeometry(p,uv,.1,.2);assert.equal(g.positions.length,18);
+  const x=g.positions.filter((_,i)=>i%3===0);assert.ok(Math.min(...x)<0&&Math.max(...x)>4);
+  assert.ok(g.positions.filter((_,i)=>i%3===2).every(z=>flip?z<0:z>0));
+  assert.equal(g.uvs.length,12);
+ }
+ console.log('Local glow blur and padded outward geometry PASS');
+}

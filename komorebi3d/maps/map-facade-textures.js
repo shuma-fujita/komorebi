@@ -1,3 +1,4 @@
+import {glowLayout,createGlowCanvas,paddedGlowGeometry} from './logo-glow.js';
 import {measureStartup} from './startup-profile.js?v=registry-batch-20261207';
 // Application-owned UV facade renderer for the pinned Komorebi Engine.
 // Opaque solid wall bands and PNG logo inlays share one facade plane.
@@ -322,6 +323,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
      resource.commonsCornerColor=prepared?.background??signOverride?.background??reverse?.background??corners.color;
      if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
+     resource.logoAspect=actualAspect;
      if(registryId)void prepareRegistryEmissionMask(registryId,remote,work=>runImageWork(()=>measureStartup('logo:emission-mask',name,work))).then(mask=>{
       if(!mask||disposed||!maskFit||['empty','uncertain'].includes(mask.method))return;
       return runImageWork(()=>{
@@ -337,7 +339,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
        const {sx,sy,sw,sh,dest}=maskFit,rx=mask.width/remote.naturalWidth,ry=mask.height/remote.naturalHeight;
        out.drawImage(source,sx*rx,sy*ry,sw*rx,sh*ry,dest.x,dest.y,dest.width,dest.height);
        const texture=renderer.createSurfaceTexture({data:true});
-       try{renderer.uploadSurfaceTexture(texture,aligned);resource.emissionMask=texture;}
+       try{renderer.uploadSurfaceTexture(texture,aligned);resource.emissionMask=texture;resource.emissionAligned=aligned;}
        catch(error){renderer.releaseSurfaceTexture(texture);throw error;}
       });
      }).catch(error=>{if(!disposed)console.warn('Optional emission texture unavailable:',name,error);});
@@ -363,8 +365,24 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
   const entry={wall:renderer.createSurface(face.backgroundPositions,null),logo:renderer.createSurface(face.positions,face.uvs),roof:renderer.createSurface(face.roofPositions||[],null),bands:(face.colorBands||[]).map(b=>({color:b.color,part:renderer.createSurface(b.positions,null)}))};
   cache.set(face,entry);return entry;
  }
+ function ensureGlow(resource,config,color){
+  if(!resource.dynamicReady||!config?.enabled||!(config.intensity>0))return null;
+  const full=config.mode==='full';if(!full&&!resource.emissionAligned)return null;
+  const key=full?'full':'logo';resource.glows??=new Map();
+  if(resource.glows.has(key))return resource.glows.get(key);
+  const layout=glowLayout(resource.logoAspect);if(!layout)return null;
+  const record={layout,texture:null};resource.glows.set(key,record);
+  Promise.resolve().then(()=>runImageWork(()=>{
+   if(disposed)return;
+   const canvas=createGlowCanvas(resource.image,full?null:resource.emissionAligned,layout,color);
+   const texture=renderer.createSurfaceTexture({data:true});
+   try{renderer.uploadSurfaceTexture(texture,canvas);record.texture=texture;}
+   catch(error){renderer.releaseSurfaceTexture(texture);throw error;}
+  })).catch(error=>{if(!disposed)console.warn('Optional logo glow unavailable:',resource.name,error);});
+  return record;
+ }
  function forget(face,entry){
-  for(const part of [entry.wall,entry.logo,entry.roof,...entry.bands.map(b=>b.part)])if(part)retired.push(part);
+  for(const part of [entry.wall,entry.logo,entry.roof,entry.glow,...entry.bands.map(b=>b.part)])if(part)retired.push(part);
   cache.delete(face);
  }
  return {
@@ -425,6 +443,14 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
      emission=entry.emission;
     }
     for(const [part,tint,texture] of [[entry.wall,color,null],[entry.logo,color,resource.ready?resource.texture:null],[entry.roof,color,null],...entry.bands.map(b=>[b.part,b.color,null])])if(part)items.push(renderer.surfaceItem(part,tint,texture,part===entry.logo?emission:null));
+    const glow=emission?ensureGlow(resource,config,color):null;
+    if(glow?.texture){
+     if(entry.glow===undefined){const g=paddedGlowGeometry(face.positions,face.uvs,glow.layout.padX,glow.layout.padY);entry.glow=renderer.createSurface(g.positions,g.uvs);}
+     if(entry.glow){
+      if(!entry.glowItem){const item=renderer.surfaceItem(entry.glow,0xffffff,glow.texture);const n=config.color==='original'?null:parseInt(config.color.slice(1),16);item.surface.glow={strength:config.intensity,tint:n===null?[-1,-1,-1]:[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]};entry.glowItem=item;}
+      items.push(entry.glowItem);
+     }
+    }
    }
    return items;
   },
@@ -437,7 +463,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     res.image.onload=null;res.image.onerror=null;
    }
    for(const [face,entry] of cache)forget(face,entry);
-   for(const res of resources.values()){renderer.releaseSurfaceTexture(res.texture);if(res.emissionMask)renderer.releaseSurfaceTexture(res.emissionMask);}
+   for(const res of resources.values()){renderer.releaseSurfaceTexture(res.texture);if(res.emissionMask)renderer.releaseSurfaceTexture(res.emissionMask);for(const glow of res.glows?.values()??[])if(glow.texture)renderer.releaseSurfaceTexture(glow.texture);}
    resources.clear();
    for(const part of retired.splice(0))renderer.releaseGeometry(part);
   }
