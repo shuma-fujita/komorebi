@@ -17,21 +17,19 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
  panel.innerHTML=`<h2 style="align-self:stretch;margin:0;padding-right:42px;font-size:14px">⚙️ Engine</h2>
  <button type="button" class="panel-help-button" aria-label="このエリアの名前：Engineパネル" aria-describedby="engine-help-overlay"><span>ⓘ</span></button>
  <strong style="font-size:13px">日照設定</strong>
- <svg data-day-dial viewBox="0 0 200 200" width="200" height="200" role="slider" tabindex="0" aria-label="日照時刻" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="720" style="display:block;width:min(100%,200px);height:auto;flex-shrink:0;touch-action:none;user-select:none;cursor:grab">
+ <svg data-day-dial viewBox="0 0 200 200" width="200" height="200" role="slider" tabindex="0" aria-label="日照時刻" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="720" style="display:block;width:min(100%,200px);height:auto;flex-shrink:0;touch-action:none;user-select:none;cursor:grab;outline:none;-webkit-tap-highlight-color:transparent">
  <circle cx="100" cy="100" r="88" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="9"/>
  <circle data-day-ring cx="100" cy="100" r="88" fill="none" stroke="#d4a74d" stroke-width="5"/>
  <g data-day-ticks fill="currentColor" text-anchor="middle" dominant-baseline="central"></g>
- <g data-day-hand stroke="#d4a74d"><line x1="100" y1="100" x2="100" y2="12" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="12" r="10" fill="#fff" stroke-width="2"/></g>
- <circle cx="100" cy="100" r="5" fill="currentColor"/>
+ <circle data-day-knob cx="100" cy="12" r="10" fill="#fff" stroke="#d4a74d" stroke-width="2"/>
+ <text data-day-time x="100" y="100" text-anchor="middle" dominant-baseline="central" fill="currentColor" style="font-size:27px;font-weight:700;font-variant-numeric:tabular-nums">12:00</text>
  </svg>
- <output data-day-time style="font-size:26px;font-weight:700;font-variant-numeric:tabular-nums">12:00</output>
- <span data-day-period style="font-size:12px">日中</span>
  <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center" aria-label="時刻ショートカット">${[0,360,720,1080].map(v=>'<button type="button" data-day-preset="'+v+'" style="border:1px solid currentColor;border-radius:6px;padding:6px;background:transparent;color:inherit;font:inherit;font-size:12px">'+String(v/60).padStart(2,'0')+':00</button>').join('')}</div>
- <small style="font-size:11px;text-align:center;opacity:.75">針を回して時刻を調整 · 2周で24時間</small>
+ <small style="font-size:11px;text-align:center;opacity:.75">つまみを回して時刻を調整 · 2周で24時間</small>
  <div id="engine-help-overlay" class="panel-help-overlay" role="tooltip" hidden><div class="panel-help-label">⚙️ Engineパネル</div></div>`;
  reserve.append(panel);
- const dial=panel.querySelector('[data-day-dial]'),ticks=panel.querySelector('[data-day-ticks]'),hand=panel.querySelector('[data-day-hand]'),ring=panel.querySelector('[data-day-ring]');
- const output=panel.querySelector('[data-day-time]'),period=panel.querySelector('[data-day-period]');
+ const dial=panel.querySelector('[data-day-dial]'),ticks=panel.querySelector('[data-day-ticks]'),knob=panel.querySelector('[data-day-knob]'),ring=panel.querySelector('[data-day-ring]');
+ const output=panel.querySelector('[data-day-time]');
  for(let i=0;i<60;i++){
   const a=i*Math.PI/30,major=i%5===0;
   const line=doc.createElementNS('http://www.w3.org/2000/svg','line');
@@ -48,12 +46,13 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
   if(!Number.isFinite(value))return;
   const next=wrapDayMinutes(value),changed=next!==minutes;minutes=next;
   const h=Math.floor(minutes/60),m=minutes%60,time=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
-  const label=h<5||h>=19?'夜間':h<9?'早朝':h<16?'日中':'夕方';
   const color=h>=6&&h<18?'#d4a74d':'#8196be';
-  hand.setAttribute('transform','rotate('+(minutes%720)/2+' 100 100)');
-  hand.setAttribute('stroke',color);ring.setAttribute('stroke',color);
-  output.textContent=time;period.textContent=label;
-  dial.setAttribute('aria-valuenow',String(minutes));dial.setAttribute('aria-valuetext',time+' '+label);
+  const rad=(minutes%720)*Math.PI/360;
+  knob.setAttribute('cx',100+Math.sin(rad)*88);
+  knob.setAttribute('cy',100-Math.cos(rad)*88);
+  knob.setAttribute('stroke',color);ring.setAttribute('stroke',color);
+  output.textContent=time;
+  dial.setAttribute('aria-valuenow',String(minutes));dial.setAttribute('aria-valuetext',time);
   for(const button of panel.querySelectorAll('[data-day-preset]'))button.setAttribute('aria-pressed',String(Number(button.dataset.dayPreset)===minutes));
   if(changed&&notify)onChange(minutes);
  }
@@ -65,7 +64,7 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
  dial.addEventListener('pointerdown',event=>{
   if(drag||(event.pointerType==='mouse'&&event.button!==0))return;
   const next=angle(event);if(next===null)return;
-  event.preventDefault();dial.focus({preventScroll:true});
+  event.preventDefault();dial.focus({preventScroll:true});knob.setAttribute('stroke-width','2');
   dial.setPointerCapture(event.pointerId);
   // Choose the nearest occurrence on the 12-hour dial, then accumulate signed turns.
   const start=minutes+dialDelta((minutes%720)/2,next)*2;
@@ -78,7 +77,11 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
  });
  function end(event){if(drag?.id===event.pointerId)drag=null;}
  for(const name of ['pointerup','pointercancel','lostpointercapture'])dial.addEventListener(name,end);
+ // A circular focus indicator for keyboard users, never a rectangular browser outline.
+ dial.addEventListener('focus',()=>{if(dial.matches(':focus-visible'))knob.setAttribute('stroke-width','4');});
+ dial.addEventListener('blur',()=>knob.setAttribute('stroke-width','2'));
  dial.addEventListener('keydown',event=>{
+  knob.setAttribute('stroke-width','4');
   const delta={ArrowRight:15,ArrowUp:15,ArrowLeft:-15,ArrowDown:-15,PageUp:60,PageDown:-60}[event.key];
   if(delta!==undefined){event.preventDefault();setMinutes(minutes+delta);}
   else if(event.key==='Home'||event.key==='End'){event.preventDefault();setMinutes(event.key==='Home'?0:1439);}
