@@ -8,7 +8,7 @@ import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
-import { EMISSION_GLSL } from "./SurfaceEmission.js";
+import { EMISSION_GLSL, GLOW_GLSL } from "./SurfaceEmission.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereUniforms,syncAtmosphere} from "./Atmosphere.js";
 
@@ -187,7 +187,35 @@ export class MeshRendererB {
     return geometry;
   }
 
+  makeGlowMesh(item){
+    const T=this.THREE,g=item.surface.glow;
+    const material=new T.ShaderMaterial({
+      uniforms:{uImage:{value:item.surface.texture},uGlowTint:{value:new T.Vector3(...g.tint)},uGlowStrength:{value:g.strength},...T.UniformsUtils.clone(T.UniformsLib.fog)},
+      vertexShader:`varying vec2 vGlowUv;
+        #include <fog_pars_vertex>
+        void main(){vGlowUv=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
+        }`,
+      fragmentShader:`uniform sampler2D uImage;uniform vec3 uGlowTint;uniform float uGlowStrength;varying vec2 vGlowUv;
+        #include <fog_pars_fragment>
+        ${GLOW_GLSL}
+        void main(){vec4 glow=surfaceGlow(texture2D(uImage,vGlowUv),uGlowTint,uGlowStrength);
+        #ifdef USE_FOG
+          #ifdef FOG_EXP2
+            glow.a*=exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
+          #else
+            glow.a*=1.0-clamp((vFogDepth-fogNear)/max(.0001,fogFar-fogNear),0.0,1.0);
+          #endif
+        #endif
+        gl_FragColor=glow;}`,
+      side:T.FrontSide,transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,fog:true
+    });
+    const mesh=new T.Mesh(this.geometryFor(item.geometry),material);mesh.frustumCulled=false;mesh.renderOrder=10000;
+    mesh.userData.localGlow=true;this.scene.add(mesh);return mesh;
+  }
+
   makeMesh(item) {
+    if(item.surface?.glow)return this.makeGlowMesh(item);
     const material=this.litMaterial({
       vertexColors:!item.surface,side:this.THREE.DoubleSide,transparent:false,
       depthWrite:true
@@ -264,6 +292,10 @@ export class MeshRendererB {
       }
       mesh.position.set(...item.position);
       mesh.rotation.set(0,item.yaw||0,0);
+      if(item.surface?.glow){
+        const g=item.surface.glow,u=mesh.material.uniforms;u.uImage.value=item.surface.texture;u.uGlowTint.value.set(...g.tint);u.uGlowStrength.value=g.strength;
+        mesh.visible=this.nightEmissionEnabled&&item.visible;continue;
+      }
       if(item.surface){const m=mesh.material,texture=item.surface.texture||null;
         if(m.map!==texture){m.map=texture;m.needsUpdate=true;}
         m.color.setHex(texture?0xffffff:item.surface.color);

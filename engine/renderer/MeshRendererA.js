@@ -8,7 +8,7 @@ import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
-import { EMISSION_GLSL } from "./SurfaceEmission.js";
+import { EMISSION_GLSL, GLOW_GLSL } from "./SurfaceEmission.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereLocations,bindAtmosphere} from "./Atmosphere.js";
 
@@ -85,6 +85,10 @@ export class MeshRendererA {
       uniform sampler2D uEmissionMask;
       uniform float uEmissionStrength,uEmissionFull;
       uniform vec3 uEmissionTint;
+      uniform bool uGlow;
+      uniform vec3 uGlowTint;
+      uniform float uGlowStrength;
+      ${GLOW_GLSL}
       ${EMISSION_GLSL}
       varying vec3 vColor;
       varying float vHaze;
@@ -96,6 +100,14 @@ export class MeshRendererA {
       uniform float uFogDensity;
       uniform vec3 uFogColor;
       void main() {
+        if(uGlow){
+          vec4 glow=surfaceGlow(texture2D(uImage,vUV),uGlowTint,uGlowStrength);
+          float fade=1.0;
+          if(uSharedFogMode<0.5)fade=1.0-vHaze;
+          else if(uSharedFogMode<1.5)fade=1.0-clamp((vFogDepth-uFogStart)/max(.0001,uFogEnd-uFogStart),0.0,1.0);
+          else if(uSharedFogMode<2.5)fade=exp(-pow(uFogDensity*vFogDepth,2.0));
+          gl_FragColor=vec4(glow.rgb,glow.a*fade);return;
+        }
         vec3 base=vColor;
         if(uUseImage){vec4 texel=texture2D(uImage,vUV);base=mix(base,texel.rgb,texel.a);}
         vec3 lit=base*illumination(vNormal*(gl_FrontFacing?1.0:-1.0));
@@ -126,6 +138,7 @@ export class MeshRendererA {
       color:gl.getAttribLocation(p,"aColor"),
       uv:gl.getAttribLocation(p,"aUV"),image:gl.getUniformLocation(p,"uImage"),useImage:gl.getUniformLocation(p,"uUseImage"),
       emissionMask:gl.getUniformLocation(p,"uEmissionMask"),emissionStrength:gl.getUniformLocation(p,"uEmissionStrength"),emissionFull:gl.getUniformLocation(p,"uEmissionFull"),emissionTint:gl.getUniformLocation(p,"uEmissionTint"),
+      glow:gl.getUniformLocation(p,"uGlow"),glowTint:gl.getUniformLocation(p,"uGlowTint"),glowStrength:gl.getUniformLocation(p,"uGlowStrength"),
       matrix:gl.getUniformLocation(p,"uViewProjection"),
       view:gl.getUniformLocation(p,"uView"),
       sharedFogMode:gl.getUniformLocation(p,"uSharedFogMode"),
@@ -266,7 +279,9 @@ export class MeshRendererA {
     gl.uniform3fv(l.offset,object.position);
     gl.uniform1f(l.yaw,object.yaw||0);
     gl.uniform1f(l.opacity,object.opacity);
-    const surface=object.surface;
+    const surface=object.surface,glow=surface?.glow;
+    gl.uniform1i(l.glow,glow?1:0);
+    if(glow){gl.uniform3fv(l.glowTint,glow.tint);gl.uniform1f(l.glowStrength,glow.strength);}
     gl.uniform1i(l.useImage,surface?.texture?1:0);
     gl.bindTexture(gl.TEXTURE_2D,surface?.texture||this.whiteTexture);
     const emission=this.nightEmissionEnabled?surface?.emission:null;
@@ -317,12 +332,18 @@ export class MeshRendererA {
     gl.depthMask(true);
     for(const obj of objects) {
       if(obj.shape!=="mesh")throw new TypeError("Renderer A supports mesh profile only");
-      if(obj.visible && obj.opacity>=.999)this.draw(obj);
+      if(obj.visible && obj.opacity>=.999&&!obj.surface?.glow)this.draw(obj);
     }
-    const alpha=objects.filter(o=>o.visible&&o.opacity>.005&&o.opacity<.999);
+    const alpha=objects.filter(o=>o.visible&&o.opacity>.005&&o.opacity<.999&&!o.surface?.glow);
     alpha.sort((a,b)=>distanceSquared(cam.eye,b.position)-distanceSquared(cam.eye,a.position));
     gl.depthMask(false);
     for(const obj of alpha)this.draw(obj);
+    if(this.nightEmissionEnabled){
+      const glows=surfaces.filter(o=>o.visible&&o.surface?.glow);
+      if(glows.length){gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+       try{for(const obj of glows)this.draw(obj);}finally{gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);}
+      }
+    }
     gl.depthMask(true);
     this.lastFrameId=snapshot.frameId;
   }

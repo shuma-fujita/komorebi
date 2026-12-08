@@ -1,5 +1,12 @@
 // Add independent emitted radiance in linear RGB, preserving the existing
 // display-space base color when emission is absent. Mask is sampled as raw data.
+// Local glow uses display-space additive blending in both backends.
+export const GLOW_GLSL=`
+ vec4 surfaceGlow(vec4 texel,vec3 tint,float strength){
+  vec3 color=mix(texel.rgb,tint,step(0.0,tint.r));
+  return vec4(color,min(0.85,texel.a*max(0.0,strength)*0.8));
+ }
+`;
 export const EMISSION_GLSL=`
  vec3 emissionSrgbToLinear(vec3 v){return mix(v/12.92,pow((v+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),v));}
  vec3 emissionLinearToSrgb(vec3 v){return mix(v*12.92,1.055*pow(max(v,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),v));}
