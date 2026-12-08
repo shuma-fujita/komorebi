@@ -327,7 +327,7 @@
         "enabled": true,
         "mode": "logo",
         "color": "original",
-        "intensity": 1.5
+        "intensity": 3
       },
       "placement": {
         "anchor": "top",
