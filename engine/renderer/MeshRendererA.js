@@ -4,11 +4,13 @@
  * Uses the shared MeshRenderSnapshot contract also consumed by Renderer B.
  */
 import { createRenderSettings } from "./RenderSettings.js";
+import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 
 export class MeshRendererA {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
+    this.lighting = DEFAULT_LIGHTING;
     this.canvas = null;
     this.gl = null;
     this.program = null;
@@ -16,13 +18,17 @@ export class MeshRendererA {
     this.lastFrameId = -1;
   }
 
+  setLighting(input) { this.lighting=createLighting(input); }
+  getLighting() { return this.lighting; }
+
   initialize({ canvas } = {}) {
     if (!canvas?.getContext) throw new TypeError("Renderer A needs a canvas");
     const gl=canvas.getContext("webgl",{antialias:true,alpha:false,depth:true});
     if (!gl) throw new Error("Renderer A: WebGL unavailable");
     this.canvas=canvas; this.gl=gl;
     const vs=`
-      attribute vec3 aPosition, aColor;
+      attribute vec3 aPosition, aNormal, aColor;
+      uniform vec3 uAmbientLight, uDirectionalLight, uLightDirection;
       uniform mat4 uViewProjection;
       uniform mat4 uView;
       uniform vec3 uOffset;
@@ -35,7 +41,9 @@ export class MeshRendererA {
         vec3 world=vec3(co*aPosition.x+si*aPosition.z,aPosition.y,
                         -si*aPosition.x+co*aPosition.z)+uOffset;
         gl_Position=uViewProjection*vec4(world,1.);
-        vColor=aColor;
+        vec3 normal=vec3(co*aNormal.x+si*aNormal.z,aNormal.y,-si*aNormal.x+co*aNormal.z);
+        float lambert=max(dot(normalize(normal),uLightDirection),0.);
+        vColor=aColor*(uAmbientLight+uDirectionalLight*lambert);
         vHaze=clamp((length(world.xz)-8.)/38.,0.,.24);
         vFogDepth=-(uView*vec4(world,1.)).z;
       }`;
@@ -65,6 +73,10 @@ export class MeshRendererA {
     const p=this.program;
     this.location={
       position:gl.getAttribLocation(p,"aPosition"),
+      normal:gl.getAttribLocation(p,"aNormal"),
+      ambientLight:gl.getUniformLocation(p,"uAmbientLight"),
+      directionalLight:gl.getUniformLocation(p,"uDirectionalLight"),
+      lightDirection:gl.getUniformLocation(p,"uLightDirection"),
       color:gl.getAttribLocation(p,"aColor"),
       matrix:gl.getUniformLocation(p,"uViewProjection"),
       view:gl.getUniformLocation(p,"uView"),
@@ -123,7 +135,7 @@ export class MeshRendererA {
     gl.uniform3fv(l.offset,object.position);
     gl.uniform1f(l.yaw,object.yaw||0);
     gl.uniform1f(l.opacity,object.opacity);
-    for(const key of ["position","color"]){
+    for(const key of ["position","normal","color"]){
       const attrib=l[key];
       gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffers[key]);
       gl.enableVertexAttribArray(attrib);
@@ -147,6 +159,10 @@ export class MeshRendererA {
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.location.matrix,false,matrix);
     gl.uniformMatrix4fv(this.location.view,false,view);
+    const {ambient,directional}=this.lighting;
+    gl.uniform3fv(this.location.ambientLight,hexRgb(ambient.color).map(v=>v*ambient.intensity));
+    gl.uniform3fv(this.location.directionalLight,hexRgb(directional.color).map(v=>v*directional.intensity));
+    gl.uniform3fv(this.location.lightDirection,directional.direction);
     const fog=this.renderSettings?.fog;
     const mode=!fog?0:fog.enabled===false?3:fog.mode==='exp2'?2:1;
     gl.uniform1f(this.location.sharedFogMode,mode);

@@ -4,11 +4,15 @@
  * Loads Three.js only when this backend is initialized.
  */
 import { createRenderSettings } from "./RenderSettings.js";
+import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 
 export class MeshRendererB {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
+    this.lighting = DEFAULT_LIGHTING;
+    this.ambientLight = null;
+    this.directionalLight = null;
     this.canvas = null;
     this.renderer = null;
     this.scene = null;
@@ -17,6 +21,23 @@ export class MeshRendererB {
     this.geometries = new Map();
     this.meshes = new Map();
     this.lastFrameId = -1;
+  }
+
+  setLighting(input) {
+    this.lighting=createLighting(input);
+    this.applyLighting();
+  }
+  getLighting() { return this.lighting; }
+  applyLighting() {
+    if(!this.ambientLight||!this.directionalLight)return;
+    const {ambient,directional}=this.lighting;
+    this.ambientLight.color.set(ambient.color);
+    // Native Lambert uses irradiance divided by PI. Compensate so neutral
+    // ambient=1 is the unlit reference, then use native linear lighting.
+    this.ambientLight.intensity=ambient.intensity*Math.PI;
+    this.directionalLight.color.set(directional.color);
+    this.directionalLight.intensity=directional.intensity*Math.PI;
+    this.directionalLight.position.set(...directional.direction);
   }
 
   async initialize({ canvas } = {}) {
@@ -32,6 +53,10 @@ export class MeshRendererB {
       : fog.enabled===false ? null
       : fog.mode==='exp2' ? new THREE.FogExp2(fog.color??'#c0d6c5',fog.density??.008)
       : new THREE.Fog(fog.color??'#c0d6c5',fog.start??1000,fog.end??2200);
+    this.ambientLight=new THREE.AmbientLight();
+    this.directionalLight=new THREE.DirectionalLight();
+    this.scene.add(this.ambientLight,this.directionalLight);
+    this.applyLighting();
     this.camera = new THREE.PerspectiveCamera(45,1,.1,150);
     this.resize();
     return this;
@@ -71,7 +96,7 @@ export class MeshRendererB {
   }
 
   makeMesh(item) {
-    const material=new this.THREE.MeshBasicMaterial({
+    const material=new this.THREE.MeshLambertMaterial({
       vertexColors:true,side:this.THREE.DoubleSide,transparent:false,
       depthWrite:true
     });
@@ -144,6 +169,7 @@ export class MeshRendererB {
     for(const geometry of this.geometries.values())geometry.dispose();
     this.geometries.clear();
     this.renderer?.dispose();
+    this.ambientLight=null;this.directionalLight=null;
     this.scene=null;this.renderer=null;this.camera=null;
     this.canvas=null;this.THREE=null;this.lastFrameId=-1;
   }
