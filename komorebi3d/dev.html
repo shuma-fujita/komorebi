@@ -776,6 +776,8 @@ import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=engine-panel-mock-20261208";
 import {mountEnginePanel} from "./engine-panel.js?v=engine-panel-mock-touch-20261208";
+import {createDaylightController} from "./daylight.js?v=daylight-step7-20261208";
+import {createSolarPathGuide} from "./solar-path-guide.js?v=daylight-step7-20261208";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
 import {matchingBuildingGeometry,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,matchingTransportGeometry} from "./maps/map-geometry-share.js?v=production-share-3";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=geofabrik-generations-20261207";
@@ -3081,6 +3083,8 @@ async function setWorld(name,{oauthPose=null}={}){
   throw error;
  }finally{warpInProgress=false;}
 }
+const daylight=createDaylightController();
+const updateSolarPathGuide=createSolarPathGuide(document);
 let rendererA=null,rendererB=null,loadingA=null,loadingB=null;
 let okA=false,okB=false,renderMode='B';
 let rendererGenerationA=0,rendererGenerationB=0;
@@ -3116,14 +3120,14 @@ function ensureScreen(screen){
   const fogStart=activeWorld!=='forest'?1000:120;
   const sharedSettings={fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:fogStart,end:maxFogDistance},background:{color:'#c0d6c5'}};
   const instance=await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
-  // Fixed Matsudo 2026-12-08 12:00 JST sun; x east, y up, z south.
-  // Approximate solar altitude 31.2 deg, azimuth 187.4 deg from true north.
-  instance.setLighting({ambient:{color:'#ffffff',intensity:.6},directional:{color:'#fff2df',intensity:.55,direction:[-0.1107958552868869,0.5182634351521433,0.8480137323390156]}});
+  daylight.apply(instance);
   try{await instance.initialize({canvas:isA?gameView.canvasA:gameView.canvasB});}
   catch(error){instance.dispose?.();throw error;}
   if(generation!==(isA?rendererGenerationA:rendererGenerationB)){
    instance.dispose?.();return;
   }
+  // The clock may have moved while the backend was loading.
+  daylight.apply(instance);
   if(isA){rendererA=instance;okA=true;}else{rendererB=instance;okB=true;}
   publishRuntimeStatus(isA?'ea':'eb','');
   publishRuntimeStatus('renderer-status','🎨 画面'+screen+' / Engine '+engine+' 準備OK');
@@ -3222,7 +3226,10 @@ mountLocalStorageManager(document);
   panel.append(title,help,toolbar,frame,overlay);reserve.append(panel);
  }
 }
-mountEnginePanel(document);
+mountEnginePanel(document,{onChange:minutes=>{
+ if(!daylight.setMinutes(minutes))return;
+ daylight.apply(rendererA);daylight.apply(rendererB);
+}});
 mountDefaultPanelLayoutEditor(document);
 function frame(t){
  startupFrame(addMapDebug,!document.hidden);
@@ -3273,12 +3280,14 @@ function frame(t){
      const surfaces=measureStartup("game:facade:A","",()=>prepareFacadeTextureLayer('A',rendererA));
      measureStartup("game:engine:A","",()=>rendererA.render(snapshot,surfaces));
      facadeTextureLayers.A?.releaseRetired();
+     updateSolarPathGuide('A',gameView.canvasA,snapshot.camera);
    }
    if(renderMode!=='A'&&okB){
     const snapshot=measureStartup("game:snapshot:B","",()=>productRenderSnapshot('B',frameId));
      const surfaces=measureStartup("game:facade:B","",()=>prepareFacadeTextureLayer('B',rendererB));
      measureStartup("game:engine:B","",()=>rendererB.render(snapshot,surfaces));
      facadeTextureLayers.B?.releaseRetired();
+     updateSolarPathGuide('B',gameView.canvasB,snapshot.camera);
    }
    const a=renderMode!=='B'&&okA?rendererA.lastFrameId:'―';
    const b=renderMode!=='A'&&okB?rendererB.lastFrameId:'―';
