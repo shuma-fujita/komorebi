@@ -1,0 +1,9 @@
+// Add independent emitted radiance in linear RGB, preserving the existing
+// display-space base color when emission is absent. Mask is sampled as raw data.
+export const EMISSION_GLSL=`
+ vec3 emissionSrgbToLinear(vec3 v){return mix(v/12.92,pow((v+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),v));}
+ vec3 emissionLinearToSrgb(vec3 v){return mix(v*12.92,1.055*pow(max(v,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),v));}
+ vec3 addSurfaceEmission(vec3 lit,vec3 source,vec3 tint,float strength,float coverage){
+  return lit+mix(source,tint,step(0.0,tint.r))*max(0.0,strength)*coverage;
+ }
+`;

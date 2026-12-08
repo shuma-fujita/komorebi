@@ -8,6 +8,7 @@ import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
+import { EMISSION_GLSL } from "./SurfaceEmission.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereUniforms,syncAtmosphere} from "./Atmosphere.js";
 
@@ -40,8 +41,8 @@ export class MeshRendererB {
   setMoon(input) { this.moonState=createMoon(input); }
   setAtmosphereEnabled(enabled){this.atmosphereEnabled=Boolean(enabled);}
   createSurface(positions,uvs){return createSurface(positions,uvs);}
-  surfaceItem(geometry,color,texture){return surfaceItem(geometry,color,texture);}
-  createSurfaceTexture(){const T=this.THREE,t=new T.Texture();t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;return t;}
+  surfaceItem(geometry,color,texture,emission=null){return surfaceItem(geometry,color,texture,emission);}
+  createSurfaceTexture({data=false}={}){const T=this.THREE,t=new T.Texture();t.colorSpace=data?T.NoColorSpace:T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;return t;}
   uploadSurfaceTexture(t,source){t.image=source;t.needsUpdate=true;}
   releaseSurfaceTexture(t){t.dispose();}
   createSceneLights(scene) { return createSceneLights(this.THREE,scene); }
@@ -191,12 +192,23 @@ export class MeshRendererB {
     });
     const background=item.surface?new this.THREE.Color(item.surface.color):null;
     if(background)material.userData.inlayBackground=background;
+    const emission=item.surface?.emission;
+    if(emission)material.userData.surfaceEmission={uEmissionStrength:{value:emission.strength},uEmissionFull:{value:emission.full?1:0},uEmissionTint:{value:new this.THREE.Vector3(...emission.tint)},uEmissionMask:{value:emission.mask??null}};
     // One display grade for every world material, after lighting and before fog.
     // No additional light, geometry, texture or render pass.
     material.onBeforeCompile=shader=>{
       if(background){
         shader.uniforms.uInlayBackground={value:background};
         shader.fragmentShader="uniform vec3 uInlayBackground;\n"+shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\n#ifdef USE_MAP\n diffuseColor.rgb=mix(uInlayBackground,diffuseColor.rgb,diffuseColor.a);\n diffuseColor.a=1.0;\n#endif");
+      }
+      if(emission){
+        Object.assign(shader.uniforms,material.userData.surfaceEmission);
+        shader.fragmentShader=`uniform float uEmissionStrength,uEmissionFull; uniform vec3 uEmissionTint; uniform sampler2D uEmissionMask;\n${EMISSION_GLSL}\n`+shader.fragmentShader;
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`#ifdef USE_MAP
+          float coverage=uEmissionFull>0.5?1.0:texture2D(uEmissionMask,vMapUv).r;
+          outgoingLight=addSurfaceEmission(outgoingLight,diffuseColor.rgb,uEmissionTint,uEmissionStrength,coverage);
+          #endif
+          #include <opaque_fragment>`);
       }
       shader.fragmentShader=shader.fragmentShader.replace("#include <tonemapping_fragment>",`
         // Work in linear RGB; preserve black, keep bright highlights,
@@ -211,7 +223,7 @@ export class MeshRendererB {
         #include <tonemapping_fragment>
       `);
     };
-    material.customProgramCacheKey=()=>background?"world-grade-v1-inlay":"world-grade-v1-vertex";
+    material.customProgramCacheKey=()=>background?(emission?"world-grade-v1-emission":"world-grade-v1-inlay"):"world-grade-v1-vertex";
     const mesh=new this.THREE.Mesh(this.geometryFor(item.geometry),material);
     mesh.frustumCulled=false; // Mesh bounds can be offset after a dynamic pose update.
     this.scene.add(mesh);
@@ -238,7 +250,7 @@ export class MeshRendererB {
       if(item.shape!=="mesh")throw new TypeError("Renderer B supports mesh profile only");
       active.add(item.id);
       let mesh=this.meshes.get(item.id);
-      if(mesh && mesh.userData.geometryDescriptor!==item.geometry) {
+      if(mesh && (mesh.userData.geometryDescriptor!==item.geometry||Boolean(mesh.material.userData.surfaceEmission)!==Boolean(item.surface?.emission))) {
         this.scene.remove(mesh);mesh.material.dispose();this.meshes.delete(item.id);mesh=null;
       }
       if(!mesh){
@@ -252,6 +264,8 @@ export class MeshRendererB {
         if(m.map!==texture){m.map=texture;m.needsUpdate=true;}
         m.color.setHex(texture?0xffffff:item.surface.color);
         m.userData.inlayBackground.setHex(item.surface.color);
+        const e=item.surface.emission,u=m.userData.surfaceEmission;
+        if(e&&u){u.uEmissionStrength.value=e.strength;u.uEmissionFull.value=e.full?1:0;u.uEmissionTint.value.set(...e.tint);u.uEmissionMask.value=e.mask??null;}
       }
       const alpha=item.opacity;
       mesh.visible=item.visible && alpha>.005;

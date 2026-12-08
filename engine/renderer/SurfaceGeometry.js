@@ -15,8 +15,8 @@ export function createSurface(positions,uvs){
  if(positions.length%9||uvs&&uvs.length!==positions.length/3*2)throw new TypeError("Invalid surface geometry");
  return {id:Symbol("surface"),vertexCount:positions.length/3,positions,normals:surfaceNormals(positions),uvs:uvs||null};
 }
-export function surfaceItem(geometry,color,texture=null){
- return {id:geometry.id,shape:"mesh",geometry,position:[0,0,0],yaw:0,opacity:1,visible:true,surface:{color,texture}};
+export function surfaceItem(geometry,color,texture=null,emission=null){
+ return {id:geometry.id,shape:"mesh",geometry,position:[0,0,0],yaw:0,opacity:1,visible:true,surface:{color,texture,...(emission?{emission}:{})}};
 }
 export function frameObjects(snapshot,surfaces){
  if(!surfaces.length)return snapshot.objects;

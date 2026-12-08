@@ -8,6 +8,7 @@ import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
+import { EMISSION_GLSL } from "./SurfaceEmission.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereLocations,bindAtmosphere} from "./Atmosphere.js";
 
@@ -36,7 +37,7 @@ export class MeshRendererA {
   setAtmosphereEnabled(enabled){this.atmosphereEnabled=Boolean(enabled);}
   get lightingGLSL() { return LIGHTING_GLSL; }
   createSurface(positions,uvs){return createSurface(positions,uvs);}
-  surfaceItem(geometry,color,texture){return surfaceItem(geometry,color,texture);}
+  surfaceItem(geometry,color,texture,emission=null){return surfaceItem(geometry,color,texture,emission);}
   createSurfaceTexture(){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));this.surfaceTextureParameters();return t;}
   surfaceTextureParameters(){const gl=this.gl;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
   uploadSurfaceTexture(t,source){const gl=this.gl;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);}finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);}this.surfaceTextureParameters();}
@@ -80,6 +81,10 @@ export class MeshRendererA {
       varying vec3 vNormal;
       uniform sampler2D uImage;
       uniform bool uUseImage;
+      uniform sampler2D uEmissionMask;
+      uniform float uEmissionStrength,uEmissionFull;
+      uniform vec3 uEmissionTint;
+      ${EMISSION_GLSL}
       varying vec3 vColor;
       varying float vHaze;
       varying float vFogDepth;
@@ -93,6 +98,10 @@ export class MeshRendererA {
         vec3 base=vColor;
         if(uUseImage){vec4 texel=texture2D(uImage,vUV);base=mix(base,texel.rgb,texel.a);}
         vec3 lit=base*illumination(vNormal*(gl_FrontFacing?1.0:-1.0));
+        if(uEmissionStrength>0.0){
+          float coverage=uEmissionFull>0.5?1.0:texture2D(uEmissionMask,vUV).r;
+          if(coverage>0.0)lit=emissionLinearToSrgb(addSurfaceEmission(emissionSrgbToLinear(clamp(lit,0.0,1.0)),emissionSrgbToLinear(base),uEmissionTint,uEmissionStrength,coverage));
+        }
         vec3 color;
         if(uSharedFogMode<0.5) color=mix(lit,vec3(.76,.84,.73),vHaze);
         else {
@@ -115,6 +124,7 @@ export class MeshRendererA {
       ...this.lightingLocations(p),
       color:gl.getAttribLocation(p,"aColor"),
       uv:gl.getAttribLocation(p,"aUV"),image:gl.getUniformLocation(p,"uImage"),useImage:gl.getUniformLocation(p,"uUseImage"),
+      emissionMask:gl.getUniformLocation(p,"uEmissionMask"),emissionStrength:gl.getUniformLocation(p,"uEmissionStrength"),emissionFull:gl.getUniformLocation(p,"uEmissionFull"),emissionTint:gl.getUniformLocation(p,"uEmissionTint"),
       matrix:gl.getUniformLocation(p,"uViewProjection"),
       view:gl.getUniformLocation(p,"uView"),
       sharedFogMode:gl.getUniformLocation(p,"uSharedFogMode"),
@@ -258,6 +268,12 @@ export class MeshRendererA {
     const surface=object.surface;
     gl.uniform1i(l.useImage,surface?.texture?1:0);
     gl.bindTexture(gl.TEXTURE_2D,surface?.texture||this.whiteTexture);
+    const emission=surface?.emission;
+    gl.uniform1f(l.emissionStrength,emission?.strength??0);
+    if(emission?.strength>0){
+      gl.uniform1f(l.emissionFull,emission.full?1:0);gl.uniform3fv(l.emissionTint,emission.tint);
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,emission.mask||this.whiteTexture);gl.activeTexture(gl.TEXTURE0);
+    }
     for(const key of ["position","normal","color","uv"]){
       const attrib=l[key];
       if(!entry.buffers[key]){gl.disableVertexAttribArray(attrib);if(key==="color"){const c=surface?.color??0xffffff;gl.vertexAttrib3f(attrib,(c>>16&255)/255,(c>>8&255)/255,(c&255)/255);}else gl.vertexAttrib2f(attrib,0,0);continue;}
@@ -287,7 +303,7 @@ export class MeshRendererA {
     gl.uniformMatrix4fv(this.location.matrix,false,matrix);
     gl.uniformMatrix4fv(this.location.view,false,view);
     this.bindLighting(this.location);
-    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(this.location.image,0);
+    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(this.location.image,0);gl.uniform1i(this.location.emissionMask,1);
     const objects=frameObjects(snapshot,surfaces);
     const fog=this.renderSettings?.fog;
     const mode=!fog?0:fog.enabled===false?3:fog.mode==='exp2'?2:1;
