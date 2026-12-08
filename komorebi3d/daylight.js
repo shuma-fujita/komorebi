@@ -21,18 +21,26 @@ export function sunDirection(minutes){
 }
 export function daylightAt(minutes){
  const direction=sunDirection(minutes),height=direction[1];
- // Horizon-linked transitions; no direct sun below the horizon.
- // Night remains navigable; ambient twilight begins before the sunrise.
- const day=smooth((height+.11)/(noon[1]+.11));
- const direct=smooth(height/noon[1]);
- const twilight=smooth((height+.11)/.11);
- const morningEvening=smooth(height/.30);
+ // The sun emits in every direction at constant source strength.
+ // Approximate atmospheric transmission along its ray, not clock-hour dimming.
+ // Surface incidence is already calculated by the renderer's Lambert lighting.
+ // Do not multiply by solar elevation a second time.
+ const above=Math.max(0,height);
+ const elevation=Math.asin(clamp(above))*180/Math.PI;
+ const airMass=1/(above+.50572*Math.pow(elevation+6.07995,-1.6364));
+ const noonElevation=Math.asin(noon[1])*180/Math.PI;
+ const noonAirMass=1/(noon[1]+.50572*Math.pow(noonElevation+6.07995,-1.6364));
+ const transmission=Math.min(1,Math.exp(-.035*(airMass-noonAirMass)));
+ // Smooth geometric horizon occlusion; the sky remains lit around the horizon.
+ const visible=smooth(height/.008);
+ const skyLight=smooth((height+.20)/.27);
+ const warmth=smooth(height/.23);
  return {ambient:{
-  color:color([150,173,220],[255,255,255],day),
-  intensity:mix(.14,.60,day)
+  color:color([150,173,220],[255,255,255],skyLight),
+  intensity:mix(.14,.60,skyLight)
  },directional:{
-  color:color([255,155,87],[255,242,223],morningEvening),
-  intensity:.55*direct,
+  color:color([255,155,87],[255,242,223],warmth),
+  intensity:.55*transmission*visible,
   direction
  }};
 }

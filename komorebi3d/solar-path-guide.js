@@ -1,6 +1,6 @@
 // Temporary development-only sky-direction guide. Remove this module and its
 // two frame calls after checking the solar orbit. No GPU resources or game inputs.
-import {sunDirection} from './daylight.js';
+import {sunDirection} from './daylight.js?v=solar-transmission-20261208';
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{const n=Math.hypot(...a);return n>1e-9?a.map(v=>v/n):null;};
