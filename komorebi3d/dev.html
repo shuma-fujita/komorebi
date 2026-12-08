@@ -768,7 +768,7 @@ button.panel-add-button{color:var(--g-accent)}
 import { InputManager } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/input/InputManager.js";
 import { TouchStick } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/input/TouchStick.js";
 import { FollowCameraRig } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/camera/FollowCameraRig.js";
-import { createRenderer } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@0b2108b51aab21de662733a61598a765a9b0f43c/engine/renderer/RendererFactory.js";
+import { createRenderer } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@58fda23a547607efbb1a579add540d2727448803/engine/renderer/RendererFactory.js";
 import { createMeshGeometry, createMeshRenderSnapshot } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/renderer/MeshRenderSnapshot.js";
 import { GroundBounds } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/collision/GroundBounds.js";
 import { CollisionWorld2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/collision/CollisionWorld2D.js";
@@ -791,7 +791,7 @@ import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscr
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
 import {createLogoWorkQueue} from "./maps/logo-work-queue.js";
-import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=facade-lighting-20261208";
+import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=shared-lighting-sun-20261208";
 import {loadWikidataLogo} from "./maps/wikidata-logo.js?v=commons-edge-v1-20261128";
 import {matsudoCameraNear,MATSUDO_FAR_M} from "./maps/matsudo-camera-depth.js?v=adaptive-near-v2-20261124";
 import {createMapLabels,oauthLoginResume} from "./maps/map-labels.js?v=oauth-resume-20261206";
@@ -3115,8 +3115,9 @@ function ensureScreen(screen){
   const fogStart=activeWorld!=='forest'?1000:120;
   const sharedSettings={fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:fogStart,end:maxFogDistance},background:{color:'#c0d6c5'}};
   const instance=await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
-  // Step 5: fixed daylight for ordinary meshes. Clock and facade wiring follow separately.
-  instance.setLighting({ambient:{color:'#ffffff',intensity:.6},directional:{color:'#fff2df',intensity:.55,direction:[-7,13,5]}});
+  // Fixed Matsudo 2026-12-08 12:00 JST sun; x east, y up, z south.
+  // Approximate solar altitude 31.2 deg, azimuth 187.4 deg from true north.
+  instance.setLighting({ambient:{color:'#ffffff',intensity:.6},directional:{color:'#fff2df',intensity:.55,direction:[-0.1107958552868869,0.5182634351521433,0.8480137323390156]}});
   try{await instance.initialize({canvas:isA?gameView.canvasA:gameView.canvasB});}
   catch(error){instance.dispose?.();throw error;}
   if(generation!==(isA?rendererGenerationA:rendererGenerationB)){
