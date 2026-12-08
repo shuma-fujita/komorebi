@@ -10,7 +10,9 @@ export const ATMOSPHERE_PARAMETERS=Object.freeze({
  aerosolBase:0.045,aerosolForward:0.60,aerosolDensity:0.32,forwardPower:8.0,
  nightFloor:Object.freeze([0.002,0.0035,0.009])
 });
-const p=ATMOSPHERE_PARAMETERS;
+// Display-only soft shoulder and midtone desaturation, shared by CPU and GLSL.
+export const SKY_DISPLAY_PARAMETERS=Object.freeze({knee:0.343,shoulder:0.657,pale:0.12,paleLow:0.009,paleRise:0.336,paleFadeStart:0.577,paleFadeEnd:1.611});
+const p=ATMOSPHERE_PARAMETERS,q=SKY_DISPLAY_PARAMETERS;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const smoothstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -35,7 +37,11 @@ export function skyRadiance(view,sun){
  return solarScatteredRadiance(view,sun).map((v,i)=>v+p.nightFloor[i]);
 }
 export function skyDisplayRgb(radiance){
- return radiance.map(v=>Math.sqrt(clamp(v,0,1)));
+ const peak=Math.max(0,...radiance),excess=Math.max(0,peak-q.knee);
+ const mapped=Math.min(peak,q.knee)+q.shoulder*excess/(q.shoulder+excess);
+ const scale=peak>0?mapped/peak:1;
+ const pale=q.pale*clamp((peak-q.paleLow)/(q.paleRise-q.paleLow),0,1)*(1-smoothstep(q.paleFadeStart,q.paleFadeEnd,peak));
+ return radiance.map(v=>{const base=Math.sqrt(clamp(v*scale,0,1));return base+(1-base)*pale;});
 }
 const f=n=>Number.isInteger(n)?n.toFixed(1):String(n);
 const vec=a=>'vec3('+a.map(f).join(',')+')';
@@ -62,6 +68,11 @@ export const ATMOSPHERE_MODEL_GLSL=`
   return solarScatteredRadiance(view,sun)+${vec(p.nightFloor)};
  }
  vec3 skyDisplayRgb(vec3 radiance){
-  return sqrt(clamp(radiance,0.0,1.0));
+  float peak=max(0.0,max(radiance.r,max(radiance.g,radiance.b)));
+  float excess=max(0.0,peak-${f(q.knee)});
+  float mapped=min(peak,${f(q.knee)})+${f(q.shoulder)}*excess/(${f(q.shoulder)}+excess);
+  float scale=peak>0.0?mapped/peak:1.0;
+  float pale=${f(q.pale)}*clamp((peak-${f(q.paleLow)})/(${f(q.paleRise)}-${f(q.paleLow)}),0.0,1.0)*(1.0-smoothstep(${f(q.paleFadeStart)},${f(q.paleFadeEnd)},peak));
+  return mix(sqrt(clamp(radiance*scale,0.0,1.0)),vec3(1.0),pale);
  }
 `;
