@@ -13,7 +13,7 @@ import {createRegistryRefreshQueue} from '../komorebi3d/maps/registry-refresh-qu
  assert.deepEqual(calls.slice(2),[['new',['late']],['old',['late']]]);
  console.log('Registry refresh coalescing and late arrival PASS');
 }
-import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=logo-reversed-bool-v2-20261205';
+import {loadLogoRegistryCatalog,getLogoRegistryCatalog,subscribeLogoRegistryEntries,registryLogoChoice,registryLogoForId,resolveMappedLogoDomain} from '../komorebi3d/maps/logo-registry-source.js?v=emission-settings-20261208';
 import {identifyLogoBrand} from '../komorebi3d/objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
 import {describeRemoteLogoCandidate,createLateLogoCandidateIndex} from '../komorebi3d/maps/map-builder.js?v=startup-direct-20261207';
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from '../komorebi3d/maps/remote-logo-queue.js';
