@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseLogoMappings,setLogoMapping,getLogoMapping,resolveLogoMapping,
- logoMappingScope,logoMappingKey,validLogoSelection,saveLogoMapping} from '../komorebi3d/maps/logo-mappings.js';
+ logoMappingScope,logoMappingKey,validLogoSelection,saveLogoMapping,getLogoEmission,setLogoEmission,saveLogoEmission} from '../komorebi3d/maps/logo-mappings.js';
 const legacy=()=>({version:1,brands:{},names:{},stores:{}});
 const blank=()=>({version:2,logos:{},stores:{}});
 const brand={osmType:'node',osmId:100,tags:{brand:'鳥貴族',name:'鳥貴族 松戸店'}};
@@ -108,6 +108,17 @@ assert.equal(resolveLogoMapping(published,nameOnly),'torikizoku.co.jp',
  'committed brand mapping also covers the brand-less shop');
 // GitHub save must serialize canonical v2 even when the file read from GitHub
 // is an older v1 snapshot. Only mock the API; never write to a real repository.
+const emission={enabled:true,mode:'logo',color:'#BCEEFF',intensity:1.5};
+const withEmission=setLogoEmission(futureStyle,brand,'brand','torikizoku.co.jp',emission);
+assert.deepEqual(getLogoEmission(withEmission,brand,'brand'),emission);
+assert.deepEqual(parseLogoMappings(withEmission),withEmission);
+assert.deepEqual(withEmission.logos['鳥貴族'].horizontal,futureStyle.logos['鳥貴族'].horizontal);
+assert.deepEqual(withEmission.stores,futureStyle.stores);
+assert.deepEqual(getLogoEmission(setLogoMapping(withEmission,brand,'brand','torikizoku.co.jp',pickerV2.logos),brand,'brand'),emission);
+assert.throws(()=>setLogoEmission(withEmission,brand,'brand','wrong.example',emission));
+for(const invalid of [{...emission,intensity:Infinity},{...emission,intensity:-1},{...emission,enabled:1},{...emission,color:'red'},{...emission,mode:'wrong'},{...emission,activation:'night'}])
+ assert.throws(()=>setLogoEmission(withEmission,brand,'brand','torikizoku.co.jp',invalid));
+assert.equal(validLogoSelection({...pickerV2,logos:{...pickerV2.logos,horizontal:{...pickerV2.logos.horizontal,emission}}}),false);
 const savedFetch=globalThis.fetch;
 let saved=null;
 globalThis.fetch=async(_url,options={})=>{

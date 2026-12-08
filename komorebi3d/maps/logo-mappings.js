@@ -69,9 +69,17 @@ function displaySettings(record,type,allowLegacy=false){
  }
  return output;
 }
+export function parseEmission(value){
+ if(!isPlain(value)||Object.keys(value).some(k=>!['enabled','mode','color','intensity'].includes(k))||
+  typeof value.enabled!=='boolean'||!['logo','full'].includes(value.mode)||
+  !(value.color==='original'||typeof value.color==='string'&&/^#[0-9a-fA-F]{6}$/.test(value.color))||
+  typeof value.intensity!=='number'||!Number.isFinite(value.intensity)||value.intensity<0||value.intensity>3)
+  throw Error('発光設定が不正です');
+ return {enabled:value.enabled,mode:value.mode,color:value.color==='original'?'original':value.color.toUpperCase(),intensity:value.intensity};
+}
 function entryFrom(value,store=false){
  if(!isPlain(value)||!validLogoDomain(value.domain))throw Error('ロゴ設定JSONのドメインが不正です');
- const allowed=store?['domain','horizontal','symbol']:['domain','match','horizontal','symbol'];
+ const allowed=store?['domain','horizontal','symbol','emission']:['domain','match','horizontal','symbol','emission'];
  if(Object.keys(value).some(k=>!allowed.includes(k)))throw Error('ロゴ設定JSONに未知の項目があります');
  const entry={domain:value.domain};
  if(!store){
@@ -85,6 +93,7 @@ function entryFrom(value,store=false){
   const config=displaySettings(value,type,true);
   if(config)entry[type]=config;
  }
+ if(Object.hasOwn(value,'emission'))entry.emission=parseEmission(value.emission);
  return entry;
 }
 // Read legacy v1 without dropping mappings, but always return canonical v2.
@@ -172,6 +181,20 @@ export function getLogoMapping(data,item,scope){
  const entry=Object.hasOwn(data?.logos??{},key)?data.logos[key]:null;
  return entry?.match?.includes(scope)?entry.domain:'';
 }
+export function getLogoEmission(data,item,scope){
+ const key=logoMappingKey(item,scope);
+ if(!key||!getLogoMapping(data,item,scope))return null;
+ const entry=scope==='store'?data.stores[key]:data.logos[key];
+ return entry.emission??null;
+}
+export function setLogoEmission(data,item,scope,expectedDomain,emission){
+ const next=parseLogoMappings(data),key=logoMappingKey(item,scope);
+ if(!key||!validLogoDomain(expectedDomain)||getLogoMapping(next,item,scope)!==expectedDomain)
+  throw Error('ロゴ紐付けが未設定または変更されています。再読み込みしてください');
+ const entry=scope==='store'?next.stores[key]:next.logos[key];
+ entry.emission=parseEmission(emission);
+ return next;
+}
 export function getLogoMappingDisplay(data,item,scope){
  const key=logoMappingKey(item,scope);
  if(!key)return {};
@@ -210,10 +233,17 @@ function encodeBase64Unicode(str){
  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return btoa(binary);
 }
-export async function saveLogoMapping(token,item,scope,domain,display=null){
+export function saveLogoEmission(token,item,scope,domain,emission){
+ const validated=parseEmission(emission);
+ return updateLogoFile(token,item,scope,data=>setLogoEmission(data,item,scope,domain,validated),'Update logo emission');
+}
+export function saveLogoMapping(token,item,scope,domain,display=null){
+ if(domain!==null&&!validLogoDomain(domain))throw Error('ドメインが不正です');
+ return updateLogoFile(token,item,scope,data=>setLogoMapping(data,item,scope,domain,display),'Update logo mapping');
+}
+async function updateLogoFile(token,item,scope,mutate,message){
  const key=logoMappingKey(item,scope);
  if(!key)throw Error('設定対象が不正です');
- if(domain!==null&&!validLogoDomain(domain))throw Error('ドメインが不正です');
  if(!token?.trim())throw Error('GitHub PATが必要です');
  const url=REPO_API+'/contents/'+FILE,headers={
   Accept:'application/vnd.github+json',Authorization:'Bearer '+token.trim(),
@@ -226,10 +256,10 @@ export async function saveLogoMapping(token,item,scope,domain,display=null){
  if(typeof raw.content!=='string'||typeof raw.sha!=='string')throw Error('GitHubファイル形式が不正です');
  const bytes=Uint8Array.from(atob(raw.content.replace(/\s/g,'')),ch=>ch.charCodeAt(0));
  const data=parseLogoMappings(JSON.parse(new TextDecoder().decode(bytes)));
- const updated=setLogoMapping(data,item,scope,domain,display);
+ const updated=mutate(data);
  if(JSON.stringify(updated)===JSON.stringify(data))return data;
  const response=await fetch(url,{method:'PUT',headers,body:JSON.stringify({
-  message:'common: Update logo mapping ('+scope+' '+key+')',
+  message:'common: '+message+' ('+scope+' '+key+')',
   sha:raw.sha,branch:'main',content:encodeBase64Unicode(JSON.stringify(updated,null,2)+'\n')
  })});
  if(!response.ok)throw Error(response.status===409?'GitHub mainが更新されました。再試行してください':response.status===401||response.status===403?'GitHub書き込み権限またはPATを確認してください':'GitHub保存失敗 HTTP '+response.status);
