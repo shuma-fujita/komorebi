@@ -327,10 +327,6 @@ try{
  const warn=console.warn;try{console.warn=()=>{};failedImage.onerror();}finally{console.warn=warn;}
  assert.deepEqual(describe(layerB.prepare([failedFace])),counts.map(n=>[n,false]));
  layerB.dispose();
-}finally{console.warn=warn;}
- layerB.render([failedFace],camera);
- assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: image error preserves solid walls and roof');
- layerB.dispose();
 }finally{
  if(originalImage===undefined)delete globalThis.Image;else globalThis.Image=originalImage;
  if(originalDocument===undefined)delete globalThis.document;else globalThis.document=originalDocument;
