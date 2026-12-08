@@ -104,7 +104,7 @@ export class MeshRendererB {
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute("position",new THREE.Float32BufferAttribute(descriptor.positions,3));
     geometry.setAttribute("normal",new THREE.Float32BufferAttribute(descriptor.normals,3));
-    // Descriptor colors are display RGB. Keep 60% of the previous sRGB
+    // Descriptor colors are display RGB. Keep 15% of the previous sRGB
     // brightening, then decode for Three.js's linear working space.
     // Only the existing GPU color attribute changes; the shared descriptor is untouched.
     if(descriptor.uvs)geometry.setAttribute("uv",new THREE.Float32BufferAttribute(descriptor.uvs,2));
@@ -114,7 +114,7 @@ export class MeshRendererB {
     for(let i=0;i<values.length;i++){
       const v=values[i];
       const encoded=v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055;
-      const mixed=v+.6*(encoded-v);
+      const mixed=v+.15*(encoded-v);
       values[i]=mixed<=.04045?mixed/12.92:Math.pow((mixed+.055)/1.055,2.4);
     }
     geometry.setAttribute("color",color);
@@ -129,14 +129,29 @@ export class MeshRendererB {
       vertexColors:!item.surface,side:this.THREE.DoubleSide,transparent:false,
       depthWrite:true
     });
-    if(item.surface){
-      const background=new this.THREE.Color(item.surface.color);
-      material.userData.inlayBackground=background;
-      material.onBeforeCompile=shader=>{
+    const background=item.surface?new this.THREE.Color(item.surface.color):null;
+    if(background)material.userData.inlayBackground=background;
+    // One display grade for every world material, after lighting and before fog.
+    // No additional light, geometry, texture or render pass.
+    material.onBeforeCompile=shader=>{
+      if(background){
         shader.uniforms.uInlayBackground={value:background};
         shader.fragmentShader="uniform vec3 uInlayBackground;\n"+shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\n#ifdef USE_MAP\n diffuseColor.rgb=mix(uInlayBackground,diffuseColor.rgb,diffuseColor.a);\n diffuseColor.a=1.0;\n#endif");
-      };
-    }
+      }
+      shader.fragmentShader=shader.fragmentShader.replace("#include <tonemapping_fragment>",`
+        // Work in linear RGB; preserve black, keep bright highlights,
+        // and gently deepen midtones without clipping saturated signs.
+        float gradeY=dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
+        float gradeGain=0.72+0.28*smoothstep(0.05,0.8,gradeY);
+        vec3 graded=gl_FragColor.rgb*gradeGain;
+        float gradedY=dot(graded,vec3(0.2126,0.7152,0.0722));
+        graded=mix(vec3(gradedY),graded,1.06);
+        float cool=1.0-smoothstep(0.08,0.55,gradeY);
+        gl_FragColor.rgb=max(graded*mix(vec3(1.0),vec3(0.96,0.99,1.035),cool),vec3(0.0));
+        #include <tonemapping_fragment>
+      `);
+    };
+    material.customProgramCacheKey=()=>background?"world-grade-v1-inlay":"world-grade-v1-vertex";
     const mesh=new this.THREE.Mesh(this.geometryFor(item.geometry),material);
     mesh.frustumCulled=false; // Mesh bounds can be offset after a dynamic pose update.
     this.scene.add(mesh);
