@@ -288,6 +288,7 @@ assert.ok(noLogo[0].backgroundPositions.length>0,'Logo-free facade remains a sol
 // Backend contract with simulated upload/error events. The same two
 // geometry parts must be drawn in loading, ready and failure states.
 const camera={eye:[20,10,30],target:[12,3,10],fovDegrees:45,near:.1,far:2200};
+const testLighting={ambient:{color:'#ffffff',intensity:.6},directional:{color:'#fff2df',intensity:.55,direction:[0,1,0]}};
 const originalImage=globalThis.Image,originalDocument=globalThis.document;
 const images=[];let samples=0;const sampleCoordinates=[];
 globalThis.Image=class {constructor(){images.push(this);this.naturalWidth=16;this.naturalHeight=16;}};
@@ -304,7 +305,7 @@ try{
  },{get:(target,key)=>key in target?target[key]:
   typeof key==='string'&&key===key.toUpperCase()?key:
   typeof key==='string'&&key.startsWith('create')?()=>({}):()=>{}});
- const layerA=createMapFacadeTextureLayer({gl});
+ const layerA=createMapFacadeTextureLayer({gl,getLighting:()=>testLighting});
  const imageA=images.find(i=>i.src?.includes('isomaru.png'));
  layerA.render([face],camera);
  assert.deepEqual(draws.splice(0),counts.map(n=>[n,0]),'A: loading fills wall, sign and roof in solid color');
@@ -331,12 +332,12 @@ try{
  class Material {constructor(options){Object.assign(this,options);}dispose(){}}
  class Geometry {constructor(){this.attributes={};}setAttribute(k,v){this.attributes[k]=v;}dispose(){}}
  class Scene {constructor(){this.children=[];}add(m){this.children.push(m);}remove(m){this.children=this.children.filter(x=>x!==m);}}
- const THREE={Scene,Texture:class {dispose(){}},MeshBasicMaterial:Material,BufferGeometry:Geometry,
+ const THREE={Scene,Texture:class {dispose(){}},MeshLambertMaterial:Material,AmbientLight:class {constructor(){this.color={set(){}};}},DirectionalLight:class {constructor(){this.color={set(){}};this.position={set(){}};}},BufferGeometry:Geometry,
   Float32BufferAttribute:class {constructor(values,size){this.count=values.length/size;}},
   Mesh:class {constructor(geometry,material){this.geometry=geometry;this.material=material;}},
   Color:class {constructor(value){this.value=value;}setHex(value){this.value=value;}}};
- const layerB=createMapFacadeTextureLayer({THREE,scene:{fog:null},camera:{},renderer:{
-  autoClear:true,render(scene){frames.push(scene.children.map(m=>[m.geometry.attributes.position.count,!!m.material.map]));}
+ const layerB=createMapFacadeTextureLayer({THREE,getLighting:()=>testLighting,scene:{fog:null},camera:{},renderer:{
+  autoClear:true,render(scene){frames.push(scene.children.filter(m=>m.geometry).map(m=>[m.geometry.attributes.position.count,!!m.material.map]));}
  }});
  const imageB=images.filter(i=>i.src?.includes('isomaru.png')).at(-1);
  layerB.render([face],camera);
@@ -434,7 +435,7 @@ console.log('Remote logo visible aspect and UV crop: PASS');
     typeof key==='string'&&key===key.toUpperCase()?key:
     typeof key==='string'&&key.startsWith('create')?()=>({}):()=>{}
   });
-  const layer=createMapFacadeTextureLayer({gl});
+  const layer=createMapFacadeTextureLayer({gl,getLighting:()=>testLighting});
   layer.preloadGeneric(id);
   for(let i=0;i<40;i++)await Promise.resolve();
   assert.ok(layer.preloadGeneric(id),'P154 test fixture has been decoded and uploaded');

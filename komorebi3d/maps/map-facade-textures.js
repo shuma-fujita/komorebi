@@ -108,9 +108,26 @@ function compile(gl,type,source){
  }
  return shader;
 }
+// Flat triangle normals are prepared once with the facade buffers.
+export function facadeNormals(positions){
+ const out=new Float32Array(positions.length);
+ for(let i=0;i<positions.length;i+=9){
+  const ax=positions[i+3]-positions[i],ay=positions[i+4]-positions[i+1],az=positions[i+5]-positions[i+2];
+  const bx=positions[i+6]-positions[i],by=positions[i+7]-positions[i+1],bz=positions[i+8]-positions[i+2];
+  const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,n=Math.hypot(x,y,z);
+  for(let j=0;j<9;j+=3){out[i+j]=n?x/n:0;out[i+j+1]=n?y/n:1;out[i+j+2]=n?z/n:0;}
+ }
+ return out;
+}
+function lightRgb(light){
+ const n=parseInt(light.color.slice(1),16),k=light.intensity/255;
+ return [(n>>16&255)*k,(n>>8&255)*k,(n&255)*k];
+}
 function programFor(gl){
  const vs=`
  attribute vec3 aPosition;
+ attribute vec3 aNormal;
+ varying vec3 vNormal;
  attribute vec2 aUV;
  uniform mat4 uViewProjection;
  uniform mat4 uView;
@@ -118,11 +135,14 @@ function programFor(gl){
  varying float vFogDepth;
  void main(){
   vUV=aUV;
+  vNormal=aNormal;
   gl_Position=uViewProjection*vec4(aPosition,1.0);
   vFogDepth=-(uView*vec4(aPosition,1.0)).z;
  }`;
  const fs=`
  precision mediump float;
+ varying vec3 vNormal;
+ uniform vec3 uAmbientLight,uDirectionalLight,uLightDirection;
  varying vec2 vUV;
  varying float vFogDepth;
  uniform sampler2D uImage;
@@ -134,6 +154,8 @@ function programFor(gl){
   vec4 pixel=uUseImage?texture2D(uImage,vUV):vec4(uSolidColor,1.0);
   // An alpha pixel is still an opaque wall, not a hole into the city.
   pixel=vec4(mix(uSolidColor,pixel.rgb,pixel.a),1.0);
+  vec3 normal=normalize(vNormal)*(gl_FrontFacing?1.0:-1.0);
+  pixel.rgb*=uAmbientLight+uDirectionalLight*max(dot(normal,uLightDirection),0.0);
   float fog=clamp((vFogDepth-uFogStart)/max(0.001,uFogEnd-uFogStart),0.0,1.0);
   gl_FragColor=vec4(mix(pixel.rgb,vec3(0.75294,0.83922,0.77255),fog),pixel.a);
  }`;
@@ -147,6 +169,10 @@ function programFor(gl){
  }
  return {program,
   position:gl.getAttribLocation(program,'aPosition'),
+  normal:gl.getAttribLocation(program,'aNormal'),
+  ambientLight:gl.getUniformLocation(program,'uAmbientLight'),
+  directionalLight:gl.getUniformLocation(program,'uDirectionalLight'),
+  lightDirection:gl.getUniformLocation(program,'uLightDirection'),
   uv:gl.getAttribLocation(program,'aUV'),
   viewProjection:gl.getUniformLocation(program,'uViewProjection'),
   view:gl.getUniformLocation(program,'uView'),
@@ -251,10 +277,13 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
  }):work();
  };
  const cache=new Map(),resources=new Map(),solidMaterials=new Map();
- let scene=null,shader=null;
+ let scene=null,shader=null,ambientLight=null,directionalLight=null,lastLighting=null;
  if(isThree){
   scene=new THREE.Scene();
   scene.fog=renderer.scene?.fog??null;
+  ambientLight=new THREE.AmbientLight();
+  directionalLight=new THREE.DirectionalLight();
+  scene.add(ambientLight);scene.add(directionalLight);
  }else shader=programFor(gl);
  // PNG-free Commons brands use the same texture path with no network-dependent placeholder file.
  // Every brand owns its texture; all geometry and camera operations remain
@@ -270,7 +299,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
    texture.minFilter=THREE.LinearFilter;
    texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;
    resource.texture=texture;
-   resource.material=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,
+   resource.material=new THREE.MeshLambertMaterial({map:texture,side:THREE.DoubleSide,
     transparent:false,depthTest:true,depthWrite:true,toneMapped:false});
    resource.inlayBackground=new THREE.Color(0xffffff);
    resource.material.onBeforeCompile=shader=>{
@@ -462,7 +491,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
  };
  for(const [name,url] of Object.entries(TEXTURE_URLS))ensureResource(name,url);
  function solidMaterial(color){
-  if(!solidMaterials.has(color))solidMaterials.set(color,new THREE.MeshBasicMaterial({
+  if(!solidMaterials.has(color))solidMaterials.set(color,new THREE.MeshLambertMaterial({
    color,side:THREE.DoubleSide,transparent:false,depthTest:true,depthWrite:true,toneMapped:false}));
   return solidMaterials.get(color);
  }
@@ -471,19 +500,22 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
   if(isThree){
    const geometry=new THREE.BufferGeometry();
    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(facadeNormals(positions),3));
    if(uvs)geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
    const mesh=new THREE.Mesh(geometry,material);mesh.frustumCulled=false;scene.add(mesh);
    return {mesh,geometry};
   }
-  const position=gl.createBuffer(),uv=uvs?gl.createBuffer():null;
-  if(!position||(uvs&&!uv))throw new Error('UV facade buffer allocation failed');
+  const position=gl.createBuffer(),normal=gl.createBuffer(),uv=uvs?gl.createBuffer():null;
+  if(!position||!normal||(uvs&&!uv))throw new Error('UV facade buffer allocation failed');
   gl.bindBuffer(gl.ARRAY_BUFFER,position);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(positions),gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,normal);
+  gl.bufferData(gl.ARRAY_BUFFER,facadeNormals(positions),gl.STATIC_DRAW);
   if(uv){
    gl.bindBuffer(gl.ARRAY_BUFFER,uv);
    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uvs),gl.STATIC_DRAW);
   }
-  return {position,uv,count:positions.length/3};
+  return {position,normal,uv,count:positions.length/3};
  }
  function geometryFor(face){
   if(cache.has(face))return cache.get(face);
@@ -498,7 +530,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
   for(const part of [entry.wall,entry.logo,entry.roof,...entry.bands.map(b=>b.part)]){
    if(!part)continue;
    if(isThree){scene.remove(part.mesh);part.geometry.dispose();}
-   else{gl.deleteBuffer(part.position);if(part.uv)gl.deleteBuffer(part.uv);}
+   else{gl.deleteBuffer(part.position);gl.deleteBuffer(part.normal);if(part.uv)gl.deleteBuffer(part.uv);}
   }
   cache.delete(face);
  }
@@ -547,6 +579,15 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     else measureStartup(isThree?'facade:geometry-three':'facade:geometry-webgl',face.texture,()=>geometryFor(face));
    }
    if(!valid.length)return;
+   const lighting=renderer.getLighting();
+   if(isThree&&lastLighting!==lighting){
+    ambientLight.color.set(lighting.ambient.color);
+    ambientLight.intensity=lighting.ambient.intensity*Math.PI;
+    directionalLight.color.set(lighting.directional.color);
+    directionalLight.intensity=lighting.directional.intensity*Math.PI;
+    directionalLight.position.set(...lighting.directional.direction);
+    lastLighting=lighting;
+   }
    if(isThree){
     for(const face of valid){
      const entry=cache.get(face),resource=resources.get(face.texture);
@@ -570,6 +611,9 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     gl.useProgram(shader.program);
     gl.uniformMatrix4fv(shader.viewProjection,false,vp);
     gl.uniformMatrix4fv(shader.view,false,view);
+    gl.uniform3fv(shader.ambientLight,lightRgb(lighting.ambient));
+    gl.uniform3fv(shader.directionalLight,lightRgb(lighting.directional));
+    gl.uniform3fv(shader.lightDirection,lighting.directional.direction);
     gl.uniform1f(shader.fogStart,1000);
     gl.uniform1f(shader.fogEnd,2200);
     gl.activeTexture(gl.TEXTURE0);
@@ -588,6 +632,9 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
       gl.bindBuffer(gl.ARRAY_BUFFER,part.position);
       gl.enableVertexAttribArray(shader.position);
       gl.vertexAttribPointer(shader.position,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,part.normal);
+      gl.enableVertexAttribArray(shader.normal);
+      gl.vertexAttribPointer(shader.normal,3,gl.FLOAT,false,0,0);
       if(part.uv){
        gl.bindBuffer(gl.ARRAY_BUFFER,part.uv);
        gl.enableVertexAttribArray(shader.uv);
