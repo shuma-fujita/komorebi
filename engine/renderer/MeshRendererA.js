@@ -140,15 +140,17 @@ export class MeshRendererA {
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     this.sun={program,buffer,corner:gl.getAttribLocation(program,"aCorner"),
       center:gl.getUniformLocation(program,"uCenter"),size:gl.getUniformLocation(program,"uSize"),
-      halo:gl.getUniformLocation(program,"uHalo"),sky:gl.getUniformLocation(program,"uSky")};
+      horizon:gl.getUniformLocation(program,"uHorizon"),visible:gl.getUniformLocation(program,"uVisible"),
+       halo:gl.getUniformLocation(program,"uHalo"),sky:gl.getUniformLocation(program,"uSky")};
   }
   drawSun(camera,aspect){
-    const p=projectSun(camera,aspect,this.lighting.directional,SUN_HALO);
+    const p=this.lighting===DEFAULT_LIGHTING?null:projectSun(camera,aspect,this.lighting.directional,SUN_HALO);
     if(!p||!this.sun)return;
     const gl=this.gl,s=this.sun;
     gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
     gl.useProgram(s.program);
     gl.uniform2fv(s.center,p.center);gl.uniform2fv(s.size,p.size);
+     gl.uniform3fv(s.horizon,p.horizon);gl.uniform1f(s.visible,p.visible);
     gl.uniform1f(s.halo,SUN_HALO);gl.uniform3fv(s.sky,skyRgb(this.renderSettings?.background?.color));
     gl.bindBuffer(gl.ARRAY_BUFFER,s.buffer);gl.enableVertexAttribArray(s.corner);
     gl.vertexAttribPointer(s.corner,2,gl.FLOAT,false,0,0);

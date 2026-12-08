@@ -67,7 +67,8 @@ export class MeshRendererB {
     const geometry=new T.PlaneGeometry(2,2);
     const material=new T.ShaderMaterial({
       uniforms:{uCenter:{value:new T.Vector2()},uSize:{value:new T.Vector2()},
-       uHalo:{value:SUN_HALO_RICH},uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
+       uHorizon:{value:new T.Vector3()},uVisible:{value:1},
+        uHalo:{value:SUN_HALO_RICH},uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
       vertexShader:`
        uniform vec2 uCenter,uSize;
        varying vec2 vCorner;
@@ -80,11 +81,13 @@ export class MeshRendererB {
   }
   updateSun(camera){
     if(!this.sun)return;
-    const p=projectSun(camera,this.camera.aspect,this.lighting.directional,SUN_HALO_RICH);
+    const p=this.lighting===DEFAULT_LIGHTING?null:projectSun(camera,this.camera.aspect,this.lighting.directional,SUN_HALO_RICH);
     this.sun.visible=Boolean(p);
     if(p){
       this.sun.material.uniforms.uCenter.value.set(...p.center);
       this.sun.material.uniforms.uSize.value.set(...p.size);
+       this.sun.material.uniforms.uHorizon.value.set(...p.horizon);
+       this.sun.material.uniforms.uVisible.value=p.visible;
     }
   }
 
