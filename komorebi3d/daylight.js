@@ -1,5 +1,5 @@
 // Komorebi time-to-light policy; celestial geometry is independent.
-import {sunDirection} from './celestial.js';
+import {sunDirection,celestialAt,CELESTIAL_DISPLAY_SCALE} from './celestial.js';
 export {sunDirection};
 export const INITIAL_DAY_MINUTES=720;
 const noon=sunDirection(INITIAL_DAY_MINUTES);
@@ -34,16 +34,24 @@ export function daylightAt(minutes){
   direction
  }};
 }
+// Independent moon state; incoming light is the vector from moon to sun.
+// Match the existing visual solar radius, with a separately adjustable moon multiplier.
+export const MOON_DISPLAY_MULTIPLIER=1;
+export function moonAt(minutes){
+ const {sun,moon}=celestialAt(minutes);
+ const toSun=sun.direction.map((v,i)=>v*sun.distanceKm-moon.direction[i]*moon.distanceKm);
+ return {direction:moon.direction,toSun,angularRadius:moon.angularRadius*CELESTIAL_DISPLAY_SCALE*MOON_DISPLAY_MULTIPLIER};
+}
 export function createDaylightController(){
- let minutes=INITIAL_DAY_MINUTES,lighting=daylightAt(minutes);
+ let minutes=INITIAL_DAY_MINUTES,lighting=daylightAt(minutes),moon=moonAt(minutes);
  return {
   getMinutes:()=>minutes,getLighting:()=>lighting,
   setMinutes(value){
    if(!Number.isFinite(value))return false;
    const next=((Math.round(value)%1440)+1440)%1440;
    if(next===minutes)return false;
-   minutes=next;lighting=daylightAt(minutes);return true;
+   minutes=next;lighting=daylightAt(minutes);moon=moonAt(minutes);return true;
   },
-  apply(renderer){renderer?.setLighting(lighting);}
+  apply(renderer){if(renderer){renderer.setLighting(lighting);renderer.setMoon(moon);}}
  };
 }
