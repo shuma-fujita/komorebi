@@ -1,7 +1,7 @@
 import { assertRenderer } from "./RendererContract.js";
 
 /**
- * Renderer factory. A/B backends plus the optional Three.js-based C style backend:
+ * Renderer factory. A/B backends:
  * - box (default): the v0.3 primitive comparison, unchanged.
  * - mesh: production-ready arbitrary triangle geometry with translucency.
  *
@@ -17,9 +17,6 @@ export async function createRenderer(backend, options = {}) {
   }else if(backend==="B"){
     if(profile==="mesh")({MeshRendererB:Renderer}=await import("./MeshRendererB.js"));
     else ({RendererB:Renderer}=await import("./RendererB.js"));
-  }else if(backend==="C"){
-    if(profile!=="mesh")throw new Error("Renderer C supports mesh profile only");
-    ({MeshRendererC:Renderer}=await import("./MeshRendererC.js"));
   }else{
     throw new Error("Unknown Renderer backend: "+backend);
   }

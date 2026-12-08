@@ -22,7 +22,8 @@ Komorebi 3Dで検証した、ブラウザ用の再利用可能な3Dエンジン�
 - Core: ゲーム互換の入力`{x,y}`と60Hz基準フレーム単位`dtFrames`を受け取ります。回転の新規押下は0.14 rad、継続回転は0.025 rad/フレーム、移動量は0.095単位/フレーム（現行ゲーム設定）。
 - Collision: 半径付きキャラクターと矩形/円の障害物を使い、細かいステップで移動判定して壁沿い移動を可能にします。
 - Renderer: `createRenderer("A" | "B", {profile:"mesh"})` でメッシュ描画。APIは`initialize({canvas})`、`render(snapshot)`、`resize()`、`dispose()`です。
-- メッシュA/Bの任意API `releaseGeometry(descriptor)` は、所有者が不要と確認した不変descriptorのキャッシュを個別破棄する。成功時true、未保持・未初期化(A)・Bのscene使用中はfalse。Aは描画呼出し間に永続sceneを保持しないため、呼出し側が全所有者・次回描画の参照を確認する。Bはsceneから旧meshが外れた後に再試行する。視界外のみを理由に呼び出さない。再描画時には通常のprepare/geometryForで再作成可能。GPU実メモリの即時回収は保証しない。既存の必須Renderer契約・描画ループ・box/Cは変更なし。
+- メッシュA/Bの任意API `releaseGeometry(descriptor)` は、所有者が不要と確認した不変descriptorのキャッシュを個別破棄する。成功時true、未保持・未初期化(A)・Bのscene使用中はfalse。Aは描画呼出し間に永続sceneを保持しないため、呼出し側が全所有者・次回描画の参照を確認する。Bはsceneから旧meshが外れた後に再試行する。視界外のみを理由に呼び出さない。再描画時には通常のprepare/geometryForで再作成可能。GPU実メモリの即時回収は保証しない。既存の必須Renderer契約・描画ループ・boxは変更なし。
+- メッシュA/Bは共通日照再設計の中間工程として無照明描画（元色・霧を維持）。旧照明設定の検証契約は次工程まで保持するが描画には適用しない。
 - 初期のボックス描画プロファイル（`RendererA.js`/`RendererB.js`と`RenderSnapshot.js`）もデモ用に維持しています。
 - ゲームの家・木・階段・屋内判定・シーン生成ロジックは`komorebi3d/`側です。
 
