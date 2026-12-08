@@ -27,6 +27,8 @@ import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspec
 import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=roof-facade-color-20261206';
 import {buildMap} from '../komorebi3d/maps/map-builder.js?v=startup-direct-20261207';
 import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
+import {MeshRendererA} from '../engine/renderer/MeshRendererA.js';
+import {MeshRendererB} from '../engine/renderer/MeshRendererB.js';
 import {paintIsomaruFacade} from '../komorebi3d/objects/buildings/food/isomaru-sign.js';
 import {paintKaikatsuFacade} from '../komorebi3d/objects/buildings/leisure/kaikatsu-sign.js';
 // Test-only image fixture: exercise explicit UV sampling independently of brand adapters.
@@ -289,6 +291,7 @@ assert.ok(noLogo[0].backgroundPositions.length>0,'Logo-free facade remains a sol
 // geometry parts must be drawn in loading, ready and failure states.
 const camera={eye:[20,10,30],target:[12,3,10],fovDegrees:45,near:.1,far:2200};
 const testLighting={ambient:{color:'#ffffff',intensity:.6},directional:{color:'#fff2df',intensity:.55,direction:[0,1,0]}};
+function testRenderer(Renderer,props){const r=Object.assign(new Renderer(),props);r.setLighting(testLighting);return r;}
 const originalImage=globalThis.Image,originalDocument=globalThis.document;
 const images=[];let samples=0;const sampleCoordinates=[];
 globalThis.Image=class {constructor(){images.push(this);this.naturalWidth=16;this.naturalHeight=16;}};
@@ -305,7 +308,7 @@ try{
  },{get:(target,key)=>key in target?target[key]:
   typeof key==='string'&&key===key.toUpperCase()?key:
   typeof key==='string'&&key.startsWith('create')?()=>({}):()=>{}});
- const layerA=createMapFacadeTextureLayer({gl,getLighting:()=>testLighting});
+ const layerA=createMapFacadeTextureLayer(testRenderer(MeshRendererA,{gl}));
  const imageA=images.find(i=>i.src?.includes('isomaru.png'));
  layerA.render([face],camera);
  assert.deepEqual(draws.splice(0),counts.map(n=>[n,0]),'A: loading fills wall, sign and roof in solid color');
@@ -336,9 +339,9 @@ try{
   Float32BufferAttribute:class {constructor(values,size){this.count=values.length/size;}},
   Mesh:class {constructor(geometry,material){this.geometry=geometry;this.material=material;}},
   Color:class {constructor(value){this.value=value;}setHex(value){this.value=value;}}};
- const layerB=createMapFacadeTextureLayer({THREE,getLighting:()=>testLighting,scene:{fog:null},camera:{},renderer:{
+ const layerB=createMapFacadeTextureLayer(testRenderer(MeshRendererB,{THREE,scene:{fog:null},camera:{},renderer:{
   autoClear:true,render(scene){frames.push(scene.children.filter(m=>m.geometry).map(m=>[m.geometry.attributes.position.count,!!m.material.map]));}
- }});
+ }}));
  const imageB=images.filter(i=>i.src?.includes('isomaru.png')).at(-1);
  layerB.render([face],camera);
  assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: loading fills wall, sign and roof in solid color');
@@ -435,7 +438,7 @@ console.log('Remote logo visible aspect and UV crop: PASS');
     typeof key==='string'&&key===key.toUpperCase()?key:
     typeof key==='string'&&key.startsWith('create')?()=>({}):()=>{}
   });
-  const layer=createMapFacadeTextureLayer({gl,getLighting:()=>testLighting});
+  const layer=createMapFacadeTextureLayer(testRenderer(MeshRendererA,{gl}));
   layer.preloadGeneric(id);
   for(let i=0;i<40;i++)await Promise.resolve();
   assert.ok(layer.preloadGeneric(id),'P154 test fixture has been decoded and uploaded');

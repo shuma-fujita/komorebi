@@ -20,7 +20,9 @@
 - Step 3：Engineパネルmock d770f5a、ユーザー実機PASS。12時間文字盤2周で24時間、中央時刻・つまみのみ、手動、初期12:00、操作中WebViewスクロール抑止。承認済みUIをdevにも反映、照明未接続。dev反映・Step 4と合わせてユーザー実機PASS。
 - Step 4：新固定Renderer c592d97でメッシュA/Bの旧光源・補正を撤去、無照明描画に変更。C専用実装・テスト・Factory分岐・README記述廃止。森・松戸を新Rendererに統一、固定Core等56bb2bc維持。旧照明設定の検証契約は次工程まで残存（描画非適用）。無照明状態243e69fでユーザー実機PASS。追加調整：Three.jsの頂点色のsRGB明るさ差を従来の60%に縮小（Renderer b084840）、元descriptor・画像・霧は変更なし。WebGLの未使用法線バッファを復元し既存解放契約を維持。追加調整71146d4でユーザー実機PASS、60%正式採用。
 - Step 5：新固定Renderer 0b2108bでsetLighting/getLighting、共通不変設定、Aのuniform照明・Bの既存光源更新を実装。devは固定日中の仮設定、時計・ロゴ未接続。旧静的lightingは保護テストの契約として残存（描画非適用）。新照明 fcef73cでユーザー実機PASS（通常メッシュ、ロゴ未接続は想定内）。
-- Step 6：ロゴ・専用外壁・屋根・色帯の共通描画に法線と現行Renderer照明を適用。AはGPUシェーダー、BはLambertと同じ光源設定。画像・元RGB・地図descriptorは変更なし。実機・Actions待ち。
+- Step 6：ロゴ・専用外壁・屋根・色帯の共通描画に法線と現行Renderer照明を適用。AはGPUシェーダー、BはLambertと同じ光源設定。画像・元RGB・地図descriptorは変更なし。ユーザー実機PASS（06ce9a9）。
+- Step 6-A：Engine内の共通GLSL・uniform・Three.js光源同期・Lambert生成に通常メッシュとファサードを集約。実機確認待ち。
+- Step 6-B：光源方向を投影する太陽を実装。Aは円、Bは柔らかい光のにじみ。固定方向は松戸基準座標の2026-12-08 12:00 JST近似（高度31.2°・方位187.4°）。時計未接続。実機確認待ち。
 - 次：Step 7 日照接続、Step 8 総合検証、Step 9 正式採用。夜間はどうぶつの森の深夜程度の視認性を目標。Q25で照明関連改修・Renderer参照更新のみ許可、Q23でC専用コード・テスト・記述の廃止許可。その他の保護対象を維持。
 
 ### 新旧マップ世代管理・生成制御（新計画）
@@ -68,7 +70,7 @@
 - 建物/店舗は別要素。同名別ID保持、同一店舗ID先着。内包・最小建物優先、外周1m以内は曖昧でない時のみ警告付き補完。levelは0始まり、明示height/階数優先、欠損は店舗level推定、1階4m・推定上限180m。末尾セミコロン描画時のみ許容、元タグ保持。
 - ロゴ：Commons P154優先、失敗時Registry、共通非同期キューと建物差し替え。店舗個別→brand→明示name→brandなし同名name。QID除外・overrideは最新コード参照。移行済みPNG/名前識別/LOGO_BRANDS復活禁止。
 - Registry JSON v2 logos/stores、horizontal/symbol別reversed:boolean・背景色。旧v1読取互換、旧none/full変換、bottom・新旧混在・衝突はエラー。画像SVG/PNG/WebP/JPEG/AVIF、metadata旧形式互換。Reverse共通maps/logo-color-reverse.js。Picker v2 postMessage、PAT明示保存、iframe sandbox=allow-scripts、CORS画像取得。v2移行・Reverse操作・Picker内Reverse・保存は実機PASS済み。
-- 専用ファサード：ファミマ・すき家・セブン・ミニストップ、Commons実RGB・照明非依存。ミニストップ黄色#F9DA49、黄白青白赤白帯。通常壁とロゴ背景を非重複分割、屋根は最上階着色と同期。部分ラブホテル最上階ピンク。
+- 専用ファサード：ファミマ・すき家・セブン・ミニストップ、Commons実RGBを保持・共通照明適用。ミニストップ黄色#F9DA49、黄白青白赤白帯。通常壁とロゴ背景を非重複分割、屋根は最上階着色と同期。部分ラブホテル最上階ピンク。
 - 明示level優先、省略は同一way/別要素の明示1階建てのみ、競合補完なし、地下描画なし。1階のみガラス・自動ドア、連続階統合、遮蔽抑制。entrance-wall-selection.jsで共通道路評価・代表面選択（近接歩行者専用道路、主要道路優先を含む）。閾値はコード参照。
 - 松戸カメラnearは高度連動、far=2200m。編集前/ドラフトのA/Bビルプレビュー、編集前固定・編集後タグ変更で再生成。固定Engine不変。
 

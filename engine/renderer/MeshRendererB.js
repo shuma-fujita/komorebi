@@ -5,14 +5,16 @@
  */
 import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
+import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
+import { projectSun, SUN_FRAGMENT, skyRgb } from "./SunDisplay.js";
 
 export class MeshRendererB {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.lighting = DEFAULT_LIGHTING;
-    this.ambientLight = null;
-    this.directionalLight = null;
+    this.sceneLights = null;
+    this.sun = null;
     this.canvas = null;
     this.renderer = null;
     this.scene = null;
@@ -28,17 +30,10 @@ export class MeshRendererB {
     this.applyLighting();
   }
   getLighting() { return this.lighting; }
-  applyLighting() {
-    if(!this.ambientLight||!this.directionalLight)return;
-    const {ambient,directional}=this.lighting;
-    this.ambientLight.color.set(ambient.color);
-    // Native Lambert uses irradiance divided by PI. Compensate so neutral
-    // ambient=1 is the unlit reference, then use native linear lighting.
-    this.ambientLight.intensity=ambient.intensity*Math.PI;
-    this.directionalLight.color.set(directional.color);
-    this.directionalLight.intensity=directional.intensity*Math.PI;
-    this.directionalLight.position.set(...directional.direction);
-  }
+  createSceneLights(scene) { return createSceneLights(this.THREE,scene); }
+  syncSceneLights(lights) { syncSceneLights(lights,this.lighting); }
+  litMaterial(options) { return litMaterial(this.THREE,options); }
+  applyLighting() { this.syncSceneLights(this.sceneLights); }
 
   async initialize({ canvas } = {}) {
     if (!canvas?.getContext) throw new TypeError("Renderer B needs a canvas");
@@ -53,13 +48,38 @@ export class MeshRendererB {
       : fog.enabled===false ? null
       : fog.mode==='exp2' ? new THREE.FogExp2(fog.color??'#c0d6c5',fog.density??.008)
       : new THREE.Fog(fog.color??'#c0d6c5',fog.start??1000,fog.end??2200);
-    this.ambientLight=new THREE.AmbientLight();
-    this.directionalLight=new THREE.DirectionalLight();
-    this.scene.add(this.ambientLight,this.directionalLight);
+    this.sceneLights=this.createSceneLights(this.scene);
     this.applyLighting();
+    this.initializeSun();
     this.camera = new THREE.PerspectiveCamera(45,1,.1,150);
     this.resize();
     return this;
+  }
+
+  initializeSun(){
+    const T=this.THREE;
+    const geometry=new T.PlaneGeometry(2,2);
+    const material=new T.ShaderMaterial({
+      uniforms:{uCenter:{value:new T.Vector2()},uSize:{value:new T.Vector2()},
+       uHalo:{value:2.4},uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
+      vertexShader:`
+       uniform vec2 uCenter,uSize;
+       varying vec2 vCorner;
+       void main(){vCorner=position.xy;gl_Position=vec4(uCenter+position.xy*uSize,0.0,1.0);}
+      `,fragmentShader:SUN_FRAGMENT,depthTest:false,depthWrite:false,toneMapped:false
+    });
+    this.sun=new T.Mesh(geometry,material);
+    this.sun.frustumCulled=false;this.sun.renderOrder=-100000;this.sun.visible=false;
+    this.scene.add(this.sun);
+  }
+  updateSun(camera){
+    if(!this.sun)return;
+    const p=projectSun(camera,this.camera.aspect,this.lighting.directional,2.4);
+    this.sun.visible=Boolean(p);
+    if(p){
+      this.sun.material.uniforms.uCenter.value.set(...p.center);
+      this.sun.material.uniforms.uSize.value.set(...p.size);
+    }
   }
 
   resize(width, height) {
@@ -96,7 +116,7 @@ export class MeshRendererB {
   }
 
   makeMesh(item) {
-    const material=new this.THREE.MeshLambertMaterial({
+    const material=this.litMaterial({
       vertexColors:true,side:this.THREE.DoubleSide,transparent:false,
       depthWrite:true
     });
@@ -118,6 +138,7 @@ export class MeshRendererB {
     this.camera.lookAt(...target);
     this.camera.near=near;this.camera.far=far;this.camera.fov=fovDegrees;
     this.camera.updateProjectionMatrix();
+    this.updateSun(snapshot.camera);
     const active=new Set();
     for(const item of snapshot.objects){
       if(item.shape!=="mesh")throw new TypeError("Renderer B supports mesh profile only");
@@ -169,7 +190,8 @@ export class MeshRendererB {
     for(const geometry of this.geometries.values())geometry.dispose();
     this.geometries.clear();
     this.renderer?.dispose();
-    this.ambientLight=null;this.directionalLight=null;
+    if(this.sun){this.scene?.remove(this.sun);this.sun.geometry.dispose();this.sun.material.dispose();this.sun=null;}
+    this.sceneLights=null;
     this.scene=null;this.renderer=null;this.camera=null;
     this.canvas=null;this.THREE=null;this.lastFrameId=-1;
   }

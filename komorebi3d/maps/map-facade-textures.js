@@ -119,11 +119,8 @@ export function facadeNormals(positions){
  }
  return out;
 }
-function lightRgb(light){
- const n=parseInt(light.color.slice(1),16),k=light.intensity/255;
- return [(n>>16&255)*k,(n>>8&255)*k,(n&255)*k];
-}
-function programFor(gl){
+function programFor(renderer){
+ const gl=renderer.gl;
  const vs=`
  attribute vec3 aPosition;
  attribute vec3 aNormal;
@@ -142,7 +139,7 @@ function programFor(gl){
  const fs=`
  precision mediump float;
  varying vec3 vNormal;
- uniform vec3 uAmbientLight,uDirectionalLight,uLightDirection;
+ ${renderer.lightingGLSL}
  varying vec2 vUV;
  varying float vFogDepth;
  uniform sampler2D uImage;
@@ -155,7 +152,7 @@ function programFor(gl){
   // An alpha pixel is still an opaque wall, not a hole into the city.
   pixel=vec4(mix(uSolidColor,pixel.rgb,pixel.a),1.0);
   vec3 normal=normalize(vNormal)*(gl_FrontFacing?1.0:-1.0);
-  pixel.rgb*=uAmbientLight+uDirectionalLight*max(dot(normal,uLightDirection),0.0);
+  pixel.rgb*=illumination(normal);
   float fog=clamp((vFogDepth-uFogStart)/max(0.001,uFogEnd-uFogStart),0.0,1.0);
   gl_FragColor=vec4(mix(pixel.rgb,vec3(0.75294,0.83922,0.77255),fog),pixel.a);
  }`;
@@ -170,9 +167,7 @@ function programFor(gl){
  return {program,
   position:gl.getAttribLocation(program,'aPosition'),
   normal:gl.getAttribLocation(program,'aNormal'),
-  ambientLight:gl.getUniformLocation(program,'uAmbientLight'),
-  directionalLight:gl.getUniformLocation(program,'uDirectionalLight'),
-  lightDirection:gl.getUniformLocation(program,'uLightDirection'),
+  ...renderer.lightingLocations(program),
   uv:gl.getAttribLocation(program,'aUV'),
   viewProjection:gl.getUniformLocation(program,'uViewProjection'),
   view:gl.getUniformLocation(program,'uView'),
@@ -277,14 +272,12 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
  }):work();
  };
  const cache=new Map(),resources=new Map(),solidMaterials=new Map();
- let scene=null,shader=null,ambientLight=null,directionalLight=null,lastLighting=null;
+ let scene=null,shader=null,sceneLights=null;
  if(isThree){
   scene=new THREE.Scene();
   scene.fog=renderer.scene?.fog??null;
-  ambientLight=new THREE.AmbientLight();
-  directionalLight=new THREE.DirectionalLight();
-  scene.add(ambientLight);scene.add(directionalLight);
- }else shader=programFor(gl);
+  sceneLights=renderer.createSceneLights(scene);
+ }else shader=programFor(renderer);
  // PNG-free Commons brands use the same texture path with no network-dependent placeholder file.
  // Every brand owns its texture; all geometry and camera operations remain
  // identical across the fixed WebGL1/Three.js rendering backends.
@@ -299,7 +292,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
    texture.minFilter=THREE.LinearFilter;
    texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;
    resource.texture=texture;
-   resource.material=new THREE.MeshLambertMaterial({map:texture,side:THREE.DoubleSide,
+   resource.material=renderer.litMaterial({map:texture,side:THREE.DoubleSide,
     transparent:false,depthTest:true,depthWrite:true,toneMapped:false});
    resource.inlayBackground=new THREE.Color(0xffffff);
    resource.material.onBeforeCompile=shader=>{
@@ -491,7 +484,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
  };
  for(const [name,url] of Object.entries(TEXTURE_URLS))ensureResource(name,url);
  function solidMaterial(color){
-  if(!solidMaterials.has(color))solidMaterials.set(color,new THREE.MeshLambertMaterial({
+  if(!solidMaterials.has(color))solidMaterials.set(color,renderer.litMaterial({
    color,side:THREE.DoubleSide,transparent:false,depthTest:true,depthWrite:true,toneMapped:false}));
   return solidMaterials.get(color);
  }
@@ -579,15 +572,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     else measureStartup(isThree?'facade:geometry-three':'facade:geometry-webgl',face.texture,()=>geometryFor(face));
    }
    if(!valid.length)return;
-   const lighting=renderer.getLighting();
-   if(isThree&&lastLighting!==lighting){
-    ambientLight.color.set(lighting.ambient.color);
-    ambientLight.intensity=lighting.ambient.intensity*Math.PI;
-    directionalLight.color.set(lighting.directional.color);
-    directionalLight.intensity=lighting.directional.intensity*Math.PI;
-    directionalLight.position.set(...lighting.directional.direction);
-    lastLighting=lighting;
-   }
+   if(isThree)renderer.syncSceneLights(sceneLights);
    if(isThree){
     for(const face of valid){
      const entry=cache.get(face),resource=resources.get(face.texture);
@@ -611,9 +596,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     gl.useProgram(shader.program);
     gl.uniformMatrix4fv(shader.viewProjection,false,vp);
     gl.uniformMatrix4fv(shader.view,false,view);
-    gl.uniform3fv(shader.ambientLight,lightRgb(lighting.ambient));
-    gl.uniform3fv(shader.directionalLight,lightRgb(lighting.directional));
-    gl.uniform3fv(shader.lightDirection,lighting.directional.direction);
+    renderer.bindLighting(shader);
     gl.uniform1f(shader.fogStart,1000);
     gl.uniform1f(shader.fogEnd,2200);
     gl.activeTexture(gl.TEXTURE0);

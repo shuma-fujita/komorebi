@@ -5,6 +5,8 @@
  */
 import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
+import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
+import { projectSun, SUN_FRAGMENT, skyRgb } from "./SunDisplay.js";
 
 export class MeshRendererA {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
@@ -14,12 +16,16 @@ export class MeshRendererA {
     this.canvas = null;
     this.gl = null;
     this.program = null;
+    this.sun = null;
     this.buffers = new Map();
     this.lastFrameId = -1;
   }
 
   setLighting(input) { this.lighting=createLighting(input); }
   getLighting() { return this.lighting; }
+  get lightingGLSL() { return LIGHTING_GLSL; }
+  lightingLocations(program) { return lightingLocations(this.gl,program); }
+  bindLighting(locations) { bindLighting(this.gl,locations,this.lighting); }
 
   initialize({ canvas } = {}) {
     if (!canvas?.getContext) throw new TypeError("Renderer A needs a canvas");
@@ -28,7 +34,7 @@ export class MeshRendererA {
     this.canvas=canvas; this.gl=gl;
     const vs=`
       attribute vec3 aPosition, aNormal, aColor;
-      uniform vec3 uAmbientLight, uDirectionalLight, uLightDirection;
+      ${this.lightingGLSL}
       uniform mat4 uViewProjection;
       uniform mat4 uView;
       uniform vec3 uOffset;
@@ -42,8 +48,7 @@ export class MeshRendererA {
                         -si*aPosition.x+co*aPosition.z)+uOffset;
         gl_Position=uViewProjection*vec4(world,1.);
         vec3 normal=vec3(co*aNormal.x+si*aNormal.z,aNormal.y,-si*aNormal.x+co*aNormal.z);
-        float lambert=max(dot(normalize(normal),uLightDirection),0.);
-        vColor=aColor*(uAmbientLight+uDirectionalLight*lambert);
+        vColor=aColor*illumination(normal);
         vHaze=clamp((length(world.xz)-8.)/38.,0.,.24);
         vFogDepth=-(uView*vec4(world,1.)).z;
       }`;
@@ -70,13 +75,12 @@ export class MeshRendererA {
         gl_FragColor=vec4(color,uOpacity);
       }`;
     this.program=makeProgram(gl,vs,fs);
+    this.initializeSun();
     const p=this.program;
     this.location={
       position:gl.getAttribLocation(p,"aPosition"),
       normal:gl.getAttribLocation(p,"aNormal"),
-      ambientLight:gl.getUniformLocation(p,"uAmbientLight"),
-      directionalLight:gl.getUniformLocation(p,"uDirectionalLight"),
-      lightDirection:gl.getUniformLocation(p,"uLightDirection"),
+      ...this.lightingLocations(p),
       color:gl.getAttribLocation(p,"aColor"),
       matrix:gl.getUniformLocation(p,"uViewProjection"),
       view:gl.getUniformLocation(p,"uView"),
@@ -99,6 +103,36 @@ export class MeshRendererA {
     }
     this.resize();
     return this;
+  }
+
+  initializeSun(){
+    const gl=this.gl;
+    const program=makeProgram(gl,`
+      attribute vec2 aCorner;
+      uniform vec2 uCenter,uSize;
+      varying vec2 vCorner;
+      void main(){vCorner=aCorner;gl_Position=vec4(uCenter+aCorner*uSize,0.0,1.0);}
+    `,SUN_FRAGMENT);
+    const buffer=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    this.sun={program,buffer,corner:gl.getAttribLocation(program,"aCorner"),
+      center:gl.getUniformLocation(program,"uCenter"),size:gl.getUniformLocation(program,"uSize"),
+      halo:gl.getUniformLocation(program,"uHalo"),sky:gl.getUniformLocation(program,"uSky")};
+  }
+  drawSun(camera,aspect){
+    const p=projectSun(camera,aspect,this.lighting.directional);
+    if(!p||!this.sun)return;
+    const gl=this.gl,s=this.sun;
+    gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+    gl.useProgram(s.program);
+    gl.uniform2fv(s.center,p.center);gl.uniform2fv(s.size,p.size);
+    gl.uniform1f(s.halo,1);gl.uniform3fv(s.sky,skyRgb(this.renderSettings?.background?.color));
+    gl.bindBuffer(gl.ARRAY_BUFFER,s.buffer);gl.enableVertexAttribArray(s.corner);
+    gl.vertexAttribPointer(s.corner,2,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.disableVertexAttribArray(s.corner);
+    gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
   }
 
   resize(width,height) {
@@ -156,13 +190,11 @@ export class MeshRendererA {
       perspective(cam.fovDegrees*Math.PI/180,aspect,cam.near,cam.far),view
     );
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    this.drawSun(cam,aspect);
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.location.matrix,false,matrix);
     gl.uniformMatrix4fv(this.location.view,false,view);
-    const {ambient,directional}=this.lighting;
-    gl.uniform3fv(this.location.ambientLight,hexRgb(ambient.color).map(v=>v*ambient.intensity));
-    gl.uniform3fv(this.location.directionalLight,hexRgb(directional.color).map(v=>v*directional.intensity));
-    gl.uniform3fv(this.location.lightDirection,directional.direction);
+    this.bindLighting(this.location);
     const fog=this.renderSettings?.fog;
     const mode=!fog?0:fog.enabled===false?3:fog.mode==='exp2'?2:1;
     gl.uniform1f(this.location.sharedFogMode,mode);
@@ -201,6 +233,7 @@ export class MeshRendererA {
       for(const buffer of Object.values(item.buffers))this.gl.deleteBuffer(buffer);
     }
     this.buffers.clear();
+    if(this.sun){this.gl.deleteBuffer(this.sun.buffer);this.gl.deleteProgram(this.sun.program);this.sun=null;}
     if(this.program)this.gl.deleteProgram(this.program);
     this.canvas=null;this.gl=null;this.program=null;
     this.lastFrameId=-1;
