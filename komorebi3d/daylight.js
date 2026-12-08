@@ -1,5 +1,5 @@
 // Komorebi time-to-light policy; celestial geometry is independent.
-import {sunDirection,celestialAt,CELESTIAL_DISPLAY_SCALE} from './celestial.js';
+import {sunDirection,celestialAt,CELESTIAL_DISPLAY_SCALE,MOON_RADIUS_KM,SUN_DISTANCE_KM} from './celestial.js';
 export {sunDirection};
 export const INITIAL_DAY_MINUTES=720;
 const noon=sunDirection(INITIAL_DAY_MINUTES);
@@ -8,6 +8,27 @@ const smooth=x=>{const t=clamp(x);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
 function color(a,b,t){
  return '#'+a.map((v,i)=>Math.round(mix(v,b[i],t)).toString(16).padStart(2,'0')).join('');
+}
+// Physical baseline, independent of apparent display size and ambient lighting.
+// Approximate lunar geometric albedo and Lambert phase law; multiplier is the
+// sole game-brightness control for reflected lunar light.
+export const MOONLIGHT_MULTIPLIER=1;
+export function moonlightAt(minutes,multiplier=MOONLIGHT_MULTIPLIER){
+ if(!Number.isFinite(multiplier)||multiplier<0)throw new TypeError('Invalid moonlight multiplier');
+ const {sun,moon}=celestialAt(minutes);
+ const toSun=sun.direction.map((v,i)=>v*sun.distanceKm-moon.direction[i]*moon.distanceKm);
+ const distance=Math.hypot(...toSun);
+ const cosPhase=Math.max(-1,Math.min(1,-moon.direction.reduce((sum,v,i)=>sum+v*toSun[i],0)/distance));
+ const phase=Math.acos(cosPhase);
+ const phaseFactor=Math.max(0,(Math.sin(phase)+(Math.PI-phase)*Math.cos(phase))/Math.PI);
+ // Fraction of the apparent physical disc above a flat geometric horizon.
+ const x=Math.max(-1,Math.min(1,Math.asin(moon.direction[1])/moon.angularRadius));
+ const visible=(Math.acos(-x)+x*Math.sqrt(Math.max(0,1-x*x)))/Math.PI;
+ const above=Math.max(0,moon.direction[1]),elevation=Math.asin(above)*180/Math.PI;
+ const airMass=1/(above+.50572*Math.pow(elevation+6.07995,-1.6364));
+ const transmission=Math.exp(-.035*airMass);
+ const ratio=.12*(MOON_RADIUS_KM/moon.distanceKm)**2*(SUN_DISTANCE_KM/distance)**2;
+ return {color:'#ffffff',direction:moon.direction,intensity:Math.min(16,.55*ratio*phaseFactor*visible*transmission*multiplier)};
 }
 export function daylightAt(minutes){
  const direction=sunDirection(minutes),height=direction[1];
@@ -25,7 +46,7 @@ export function daylightAt(minutes){
  const visible=smooth(height/.008);
  const skyLight=smooth((height+.20)/.27);
  const warmth=smooth(height/.23);
- return {ambient:{
+ return {reflected:moonlightAt(minutes),ambient:{
   color:color([150,173,220],[255,255,255],skyLight),
   intensity:mix(.14,.60,skyLight)
  },directional:{
