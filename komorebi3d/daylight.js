@@ -12,7 +12,7 @@ function color(a,b,t){
 // Physical baseline, independent of apparent display size and ambient lighting.
 // Approximate lunar geometric albedo and Lambert phase law; multiplier is the
 // sole game-brightness control for reflected lunar light.
-export const MOONLIGHT_MULTIPLIER=300000;
+export const MOONLIGHT_MULTIPLIER=100000;
 export function moonlightAt(minutes,multiplier=MOONLIGHT_MULTIPLIER){
  if(!Number.isFinite(multiplier)||multiplier<0)throw new TypeError('Invalid moonlight multiplier');
  const {sun,moon}=celestialAt(minutes);
