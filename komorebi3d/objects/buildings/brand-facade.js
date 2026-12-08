@@ -54,7 +54,7 @@ export function imageFacadeMode({bottom,top,groundGlassTop}={}){
  return top>groundGlassTop+1e-8?'ground-and-upper':'ground-only';
 }
 
-export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=null,ownerKey=null,texture,backgroundColor,drawFallbackLogo=null,logoAspectRatio=1,backgroundUV=[.04,.04],backgroundSample='corners',groundGlassTop=null,entranceEdgeIndex=null,logoOnGroundFasciaOnly=false,blockedWalls=null,logoWallIndices=null,facadeAssessment=null,sideBands=null,logoVerticalRange=null,logoSidePadding=0,bandsAcrossLogo=false,fitUpperRegion=false}={}){
+export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=null,ownerKey=null,texture,backgroundColor,drawFallbackLogo=null,logoAspectRatio=1,backgroundUV=[.04,.04],backgroundSample='corners',groundGlassTop=null,entranceEdgeIndex=null,logoOnGroundFasciaOnly=false,blockedWalls=null,logoWallIndices=null,facadeAssessment=null,sideBands=null,logoVerticalRange=null,logoSidePadding=0,bandsAcrossLogo=false,fitUpperRegion=false,facadeLines=null}={}){
  if(!Array.isArray(polygon)||polygon.length<4||
   !Number.isFinite(bottom)||!Number.isFinite(top)||bottom<0||top-bottom<1.5||
   !polygon.every(p=>p.length===2&&p.every(Number.isFinite))||
@@ -135,12 +135,21 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   .filter(b=>b&&b.from>=0&&b.to<=1&&b.to>b.from&&Number.isInteger(b.color))
   .map(b=>({bottom:referenceBottom+bandHeight*b.from,
    top:referenceBottom+bandHeight*b.to,color:b.color}))
-  .filter(b=>b.bottom>=logoAreaBottom-1e-7&&b.top<=top+1e-7):[];
+   .filter(b=>b.bottom>=logoAreaBottom-1e-7&&b.top<=top+1e-7):[];
+ // Perimeter strips occupy disjoint solid panel regions, independent of logo wall selection.
+ const lineHeight=facadeLines&&!withGroundGlass?Math.min(facadeLines.lineHeight,(top-bottom)/4):0;
+ const lineColor=lineHeight>0?parseInt(facadeLines.color.slice(1),16):null;
+ const lines=lineHeight>0?[...(facadeLines.bottomLine?[{bottom,top:bottom+lineHeight}]:[]),...(facadeLines.topLine?[{bottom:top-lineHeight,top}]:[])]:[];
+ if(lines.length)surface.facadeLine={color:lineColor,positions:[],uvs:[]};
  function panel(w,u0,u1,y0,y1,color){
   if(u1<=u0||y1<=y0)return;
   const a=place(w,u0,y0,WALL_COLOR_OFFSET_M),b=place(w,u1,y0,WALL_COLOR_OFFSET_M);
   const c=place(w,u1,y1,WALL_COLOR_OFFSET_M),d=place(w,u0,y1,WALL_COLOR_OFFSET_M);
   if(!useTexture){quad(mesh,a,b,c,d,color);return;}
+  if(lines.some(line=>Math.abs(y0-line.bottom)<1e-7&&Math.abs(y1-line.top)<1e-7)&&color===lineColor){
+   const uv=outward>0?[[1,0],[0,0],[0,1],[1,1]]:[[0,0],[1,0],[1,1],[0,1]];
+   texturedQuad(surface.facadeLine,a,b,c,d,...uv);return;
+  }
   let positions=surface.backgroundPositions;
   if(color!==backgroundColor){
    let item=surface.colorBands.find(b=>b.color===color);
@@ -151,8 +160,16 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
  }
  // Split each ordinary panel at the exact fascia band boundaries. No second
  // stripe mesh, depth offset, or overlapping white polygon is generated.
- function solid(w,u0,u1,y0,y1,bandLeft=0,bandRight=0){
+ function solid(w,u0,u1,y0,y1,bandLeft=0,bandRight=0,skipLines=false){
   if(u1<=u0||y1<=y0)return;
+  if(lines.length&&!skipLines){
+   const ys=[y0,y1];for(const line of lines)for(const y of [line.bottom,line.top])if(y>y0&&y<y1)ys.push(y);
+   ys.sort((a,b)=>a-b);
+   for(let i=0;i<ys.length-1;i++){const lo=ys[i],hi=ys[i+1],mid=(lo+hi)/2;
+    if(lines.some(l=>mid>=l.bottom&&mid<l.top))panel(w,u0,u1,lo,hi,lineColor);
+    else solid(w,u0,u1,lo,hi,bandLeft,bandRight,true);
+   }return;
+  }
   if(!fasciaBands.length){panel(w,u0,u1,y0,y1,backgroundColor);return;}
   const xs=[u0,u1];
   if(!bandsAcrossLogo)for(const x of [bandLeft,bandRight])
@@ -209,7 +226,9 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
    if(top>groundGlassTop+1e-8)solid(wall,0,wall.length,groundGlassTop,top);
    continue;
   }
-  const wallBottom=logoAreaBottom;
+  const wallBottom=logoAreaBottom+(lines.some(l=>l.bottom===bottom)?lineHeight:0);
+  const wallTop=top-(lines.some(l=>l.top===top)?lineHeight:0);
+  for(const line of lines)panel(wall,0,wall.length,line.bottom,line.top,lineColor);
   if(withGroundGlass&&!blockedWalls?.has(wall.i)){
    // Existing convenience glass panels, with exactly one entrance edge.
    const rect=(u0,u1,y0,y1,tint,offset=0)=>{
@@ -236,19 +255,19 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   }
   const isLogoWall=facadeLogoWalls.includes(wall);
   if(!isLogoWall){
-   solid(wall,0,wall.length,wallBottom,top);
+   solid(wall,0,wall.length,wallBottom,wallTop);
    continue;
   }
   // Preserve original image aspect ratio; square brands retain exact dimensions.
   // Optional convenience-style placement keeps the image immediately above
   // the automatic door, inside the ground-floor fascia rather than the upper wall.
   const fasciaOnly=logoOnGroundFasciaOnly&&isGroundOnly;
-  const imageAreaTop=fasciaOnly?groundGlassTop:top;
+  const imageAreaTop=fasciaOnly?groundGlassTop:wallTop;
   // Restrict a sign image to its white center without moving the facade bands.
   const range=Array.isArray(logoVerticalRange)&&logoVerticalRange.length===2&&
    logoVerticalRange[0]>=0&&logoVerticalRange[1]<=1&&logoVerticalRange[1]>logoVerticalRange[0]
    ?logoVerticalRange:null;
-  const imageBottomLimit=range&&withGroundGlass?logoAreaBottom+(groundGlassTop-logoAreaBottom)*range[0]:logoAreaBottom;
+  const imageBottomLimit=range&&withGroundGlass?logoAreaBottom+(groundGlassTop-logoAreaBottom)*range[0]:wallBottom;
   const imageTopLimit=range&&withGroundGlass?logoAreaBottom+(groundGlassTop-logoAreaBottom)*range[1]:imageAreaTop;
   const availableImageHeight=imageTopLimit-imageBottomLimit;
   // Convenience-scale signs apply to ground-only occupancy; continuous
@@ -259,7 +278,7 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   const imageHeight=entranceSize
    ?entranceSize.height
    :Math.min(fitUpperRegion?Infinity:MAX_UPPER_LOGO_HEIGHT_M,availableImageHeight-.28,(wall.length-LOGO_WALL_MARGIN_M)/logoAspectRatio);
-  if(imageHeight<=0){solid(wall,0,wall.length,wallBottom,top);continue;}
+  if(imageHeight<=0){solid(wall,0,wall.length,wallBottom,wallTop);continue;}
   const imageWidth=entranceSize?entranceSize.width:imageHeight*logoAspectRatio;
   const left=(wall.length-imageWidth)/2,right=(wall.length+imageWidth)/2;
   // Extend only the white center plate, never stretch or shrink the logo texture.
@@ -270,10 +289,10 @@ export function paintImageFacade(quad,mesh,polygon,{bottom,top,texturedFaces=nul
   if(useTexture){
    // Four solid bands surround one inlaid PNG rectangle without overlap.
    // The same rectangle is rendered in solid color while its PNG is unavailable.
-   solid(wall,0,left,wallBottom,top,bandLeft,bandRight);
-   solid(wall,right,wall.length,wallBottom,top,bandLeft,bandRight);
+   solid(wall,0,left,wallBottom,wallTop,bandLeft,bandRight);
+   solid(wall,right,wall.length,wallBottom,wallTop,bandLeft,bandRight);
    solid(wall,left,right,wallBottom,logoBottom,bandLeft,bandRight);
-   solid(wall,left,right,Math.max(wallBottom,logoTop),top,bandLeft,bandRight);
+   solid(wall,left,right,Math.max(wallBottom,logoTop),wallTop,bandLeft,bandRight);
    // Exterior-visible left/right depends on OSM footprint winding.
 // Positive signed area: edge a->b runs visually right-to-left;
 // negative signed area: edge a->b runs visually left-to-right.
@@ -283,7 +302,7 @@ const uv=outward>0
  : [[0,0],[1,0],[1,1],[0,1]];
 imageInlay(wall,left,right,logoBottom,logoTop,uv);
   }else{
-   solid(wall,0,wall.length,wallBottom,top,left,right);
+   solid(wall,0,wall.length,wallBottom,wallTop,left,right);
    // Direct non-textured painter fallback. McDonald's supplies its classic
    // arch painter; DAISO keeps the solid pink facade if PNG is unavailable.
    if(typeof drawFallbackLogo==='function'){

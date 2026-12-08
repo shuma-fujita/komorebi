@@ -83,9 +83,16 @@ export function parseLogoPlacement(value){
     value.walls!=='upper')throw Error('ロゴ配置設定が不正です');
  return {anchor:'top',floors:value.floors,walls:'upper'};
 }
+export function parseFacadeLines(value){
+ if(!isPlain(value)||Object.keys(value).some(k=>!['topLine','bottomLine','lineHeight','color'].includes(k))||
+ typeof value.topLine!=='boolean'||typeof value.bottomLine!=='boolean'||
+ !Number.isFinite(value.lineHeight)||value.lineHeight<=0||value.lineHeight>1||
+ typeof value.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(value.color))throw Error('ファサードライン設定が不正です');
+ return {...value,color:value.color.toUpperCase()};
+}
 function entryFrom(value,store=false){
  if(!isPlain(value)||!validLogoDomain(value.domain))throw Error('ロゴ設定JSONのドメインが不正です');
- const allowed=store?['domain','horizontal','symbol','emission','placement']:['domain','match','horizontal','symbol','emission','placement'];
+ const allowed=store?['domain','horizontal','symbol','emission','placement','facade']:['domain','match','horizontal','symbol','emission','placement','facade'];
  if(Object.keys(value).some(k=>!allowed.includes(k)))throw Error('ロゴ設定JSONに未知の項目があります');
  const entry={domain:value.domain};
  if(!store){
@@ -101,6 +108,7 @@ function entryFrom(value,store=false){
  }
  if(Object.hasOwn(value,'emission'))entry.emission=parseEmission(value.emission);
  if(Object.hasOwn(value,'placement'))entry.placement=parseLogoPlacement(value.placement);
+ if(Object.hasOwn(value,'facade'))entry.facade=parseFacadeLines(value.facade);
  return entry;
 }
 // Read legacy v1 without dropping mappings, but always return canonical v2.

@@ -7,7 +7,7 @@ import {resolveLogoLevels} from './levels.js?v=storey-height-20261206';
 import {resolveTopLogoPlacement} from '../store-levels.js?v=storey-height-20261206';
 import {paintImageFacade} from './facade.js?v=roof-facade-color-20261206';
 import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=startup-direct-20261207';
-import {resolveMappedLogoDomain,resolveMappedLogoDisplay,resolveMappedLogoEmission,resolveMappedLogoPlacement,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=emission-settings-20261208';
+import {resolveMappedLogoDomain,resolveMappedLogoDisplay,resolveMappedLogoEmission,resolveMappedLogoPlacement,resolveMappedFacadeLines,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=emission-settings-20261208';
 import {imageFacadeMode} from '../brand-facade.js?v=roof-facade-color-20261206';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
@@ -19,13 +19,14 @@ export function identifyLogoBrand(tags={},element=null){
  const registryDisplay=linkedDomain?resolveMappedLogoDisplay(tags,element):null;
  const registryEmission=linkedDomain?resolveMappedLogoEmission(tags,element):null;
  const registryPlacement=linkedDomain?resolveMappedLogoPlacement(tags,element):null;
+ const registryFacade=linkedDomain?resolveMappedFacadeLines(tags,element):null;
  const raw=String(tags['brand:wikidata']??'').trim();
  const qid=/^Q[1-9]\d*$/.test(raw)&&!isIgnoredWikidataLogo(raw)?raw:null;
  if(linkedDomain){
   // The existing generic P154 pipeline stays authoritative, even if a legacy
   // local PNG brand matches by its old name. Registry is only its fallback.
-  if(qid)return {id:'wikidata:'+qid,names:[],wikidataId:qid,registryDomain:linkedDomain,registryDisplay,registryEmission,registryPlacement};
-  return {id:'registry:'+linkedDomain,names:[],registryDomain:linkedDomain,registryDisplay,registryEmission,registryPlacement};
+  if(qid)return {id:'wikidata:'+qid,names:[],wikidataId:qid,registryDomain:linkedDomain,registryDisplay,registryEmission,registryPlacement,registryFacade};
+  return {id:'registry:'+linkedDomain,names:[],registryDomain:linkedDomain,registryDisplay,registryEmission,registryPlacement,registryFacade};
  }
  if(raw&&!qid)return null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
@@ -69,7 +70,8 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
    const painted=paintImageFacade(quad,mesh,polygon,{
     ...options,texture:registerRegistryFacade(choice.id),
     logoAspectRatio:choice.ratio,backgroundColor:0xffffff,
-    ...(target.placement?{fitUpperRegion:true}:{})
+    ...(target.placement?{fitUpperRegion:true}:{}),
+    facadeLines:target.facade
    });
    if(painted&&target.emission&&options.texturedFaces)for(const face of options.texturedFaces.slice(start))face.emission=target.emission;
    return painted;

@@ -174,6 +174,19 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
  }):work();
  };
  const cache=new Map(),resources=new Map(),retired=[];
+ const lineColors=new Map();
+ function ensureLineColor(n){
+  if(lineColors.has(n))return lineColors.get(n);
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');ctx.fillStyle='#'+n.toString(16).padStart(6,'0');ctx.fillRect(0,0,1,1);
+  const t=renderer.createSurfaceTexture();try{renderer.uploadSurfaceTexture(t,canvas);lineColors.set(n,t);return t;}catch(e){renderer.releaseSurfaceTexture(t);throw e;}
+ }
+ let lineTexture=null,lineGlowTexture=null;
+ function lineTextures(){
+  if(lineTexture&&lineGlowTexture)return;
+  const make=(w,h,paint,data=false)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');if(!ctx)throw Error('Line canvas unavailable');const im=ctx.createImageData(w,h);for(let y=0;y<h;y++)im.data.set(paint(y,h),y*4);ctx.putImageData(im,0,0);const t=renderer.createSurfaceTexture({data});try{renderer.uploadSurfaceTexture(t,c);return t;}catch(e){renderer.releaseSurfaceTexture(t);throw e;}};
+  if(!lineTexture)lineTexture=make(1,1,()=>[255,255,255,255]);
+  if(!lineGlowTexture)lineGlowTexture=make(1,128,(y,h)=>{const d=Math.abs((y+.5)/h-.5)*7;const a=.65*Math.exp(-.5*(d/.7)**2)+.24*Math.exp(-.5*(d/1.6)**2);return [255,255,255,Math.round(255*a)];},true);
+ }
  // PNG-free Commons brands use the same texture path with no network-dependent placeholder file.
  // Every brand owns its texture; all geometry and camera operations remain
  // identical across the fixed WebGL1/Three.js rendering backends.
@@ -365,6 +378,12 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
  function geometryFor(face){
   if(cache.has(face))return cache.get(face);
   const entry={wall:renderer.createSurface(face.backgroundPositions,null),logo:renderer.createSurface(face.positions,face.uvs),roof:renderer.createSurface(face.roofPositions||[],null),bands:(face.colorBands||[]).map(b=>({color:b.color,part:renderer.createSurface(b.positions,null)}))};
+  if(face.facadeLine?.positions?.length){
+   const l=face.facadeLine;
+   entry.line=renderer.createSurface(l.positions,l.uvs);
+   const g=paddedGlowGeometry(l.positions,l.uvs,0,3);
+   entry.lineGlow=renderer.createSurface(g.positions,g.uvs);
+  }
   cache.set(face,entry);return entry;
  }
  function ensureGlow(resource,config,color){
@@ -384,7 +403,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
   return record;
  }
  function forget(face,entry){
-  for(const part of [entry.wall,entry.logo,entry.roof,entry.glow,...entry.bands.map(b=>b.part)])if(part)retired.push(part);
+  for(const part of [entry.wall,entry.logo,entry.roof,entry.glow,entry.line,entry.lineGlow,...entry.bands.map(b=>b.part)])if(part)retired.push(part);
   cache.delete(face);
  }
  return {
@@ -445,6 +464,17 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
      emission=entry.emission;
     }
     for(const [part,tint,texture] of [[entry.wall,color,null],[entry.logo,color,resource.ready?resource.texture:null],[entry.roof,color,null],...entry.bands.map(b=>[b.part,b.color,null])])if(part)items.push(renderer.surfaceItem(part,tint,texture,part===entry.logo?emission:null));
+    if(entry.line){
+     const n=face.facadeLine.color;
+     const tint=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];
+     const linear=tint.map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+     // A white texture would replace the daytime tint in the existing inlay shader.
+     // Use a one-pixel colored texture per color, shared by all configured buildings.
+     const t=ensureLineColor(n);
+     const e=config?.enabled&&config.intensity>0?{strength:config.intensity,full:true,tint:linear,mask:t}:null;
+     items.push(renderer.surfaceItem(entry.line,n,t,e));
+     if(e&&entry.lineGlow){lineTextures();const item=renderer.surfaceItem(entry.lineGlow,0xffffff,lineGlowTexture);item.surface.glow={strength:config.intensity,tint};items.push(item);}
+    }
     const glow=emission?ensureGlow(resource,config,color):null;
     if(glow?.texture){
      if(entry.glow===undefined){const g=paddedGlowGeometry(face.positions,face.uvs,glow.layout.padX,glow.layout.padY);entry.glow=renderer.createSurface(g.positions,g.uvs);}
@@ -466,6 +496,8 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
    }
    for(const [face,entry] of cache)forget(face,entry);
    for(const res of resources.values()){renderer.releaseSurfaceTexture(res.texture);if(res.emissionMask)renderer.releaseSurfaceTexture(res.emissionMask);for(const glow of res.glows?.values()??[])if(glow.texture)renderer.releaseSurfaceTexture(glow.texture);}
+   for(const t of lineColors.values())renderer.releaseSurfaceTexture(t);lineColors.clear();
+   if(lineTexture)renderer.releaseSurfaceTexture(lineTexture);if(lineGlowTexture)renderer.releaseSurfaceTexture(lineGlowTexture);
    resources.clear();
    for(const part of retired.splice(0))renderer.releaseGeometry(part);
   }

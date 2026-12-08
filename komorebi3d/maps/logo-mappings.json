@@ -333,6 +333,12 @@
         "anchor": "top",
         "floors": 2,
         "walls": "upper"
+      },
+      "facade": {
+        "topLine": true,
+        "bottomLine": true,
+        "lineHeight": 0.15,
+        "color": "#0055CC"
       }
     }
   },

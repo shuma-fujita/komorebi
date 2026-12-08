@@ -113,6 +113,10 @@ export function resolveMappedLogoEmission(tags,element){
  const entry=resolveLogoMappingEntry(catalog.mappings,{tags,osmType:element?.type,osmId:element?.id});
  const e=entry?.emission;return e?.enabled&&e.intensity>0?e:null;
 }
+export function resolveMappedFacadeLines(tags,element){
+ if(!catalog)return null;
+ return resolveLogoMappingEntry(catalog.mappings,{tags,osmType:element?.type,osmId:element?.id})?.facade??null;
+}
 export function resolveMappedLogoPlacement(tags,element){
  if(!catalog)return null;
  return resolveLogoMappingEntry(catalog.mappings,{tags,osmType:element?.type,osmId:element?.id})?.placement??null;
@@ -142,10 +146,11 @@ export function registryLogoTargets(stores){
   const display=store.brand.registryDisplay||null;
   const emission=store.brand.registryEmission||null;
   const placement=store.brand.registryPlacement||null;
-  const key=domain+'|'+JSON.stringify(display)+'|'+JSON.stringify(emission)+'|'+JSON.stringify(placement);
+  const facade=store.brand.registryFacade||null;
+  const key=domain+'|'+JSON.stringify(display)+'|'+JSON.stringify(emission)+'|'+JSON.stringify(placement)+'|'+JSON.stringify(facade);
   let group=groups.get(key);
   if(!group){
-   group={domain,display,emission,placement,brandId:'registry:'+domain+':group:'+groups.size,stores:[]};
+   group={domain,display,emission,placement,facade,brandId:'registry:'+domain+':group:'+groups.size,stores:[]};
    groups.set(key,group);
   }
   group.stores.push(store);
