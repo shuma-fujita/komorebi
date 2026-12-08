@@ -36,3 +36,21 @@ export function skyRgb(hex="#c0d6c5"){
  const n=parseInt(hex.slice(1),16);
  return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];
 }
+
+// B-only artistic sun profile; A retains the shared baseline unchanged.
+export const SUN_HALO_RICH=4.2;
+export const SUN_FRAGMENT_RICH=`
+ precision mediump float;
+ varying vec2 vCorner;
+ uniform float uHalo;
+ uniform vec3 uSky;
+ void main(){
+  float r=length(vCorner);
+  if(r>1.0)discard;
+  float core=1.0-smoothstep(.86/uHalo,1.02/uHalo,r);
+  float inner=1.0-smoothstep(0.65/uHalo,2.0/uHalo,r);
+  float outer=1.0-smoothstep(0.0,1.0,r);
+  float glow=min(0.72,0.48*inner+0.38*outer);
+  vec3 warm=mix(uSky,vec3(1.0,.82,.48),glow);
+  gl_FragColor=vec4(mix(warm,vec3(1.0,.99,.92),core),1.0);
+ }`;
