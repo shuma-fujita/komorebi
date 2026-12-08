@@ -6,7 +6,7 @@
 import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
-import { projectSun, SUN_FRAGMENT, skyRgb } from "./SunDisplay.js";
+import { projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 
 export class MeshRendererA {
@@ -143,13 +143,13 @@ export class MeshRendererA {
       halo:gl.getUniformLocation(program,"uHalo"),sky:gl.getUniformLocation(program,"uSky")};
   }
   drawSun(camera,aspect){
-    const p=projectSun(camera,aspect,this.lighting.directional);
+    const p=projectSun(camera,aspect,this.lighting.directional,SUN_HALO);
     if(!p||!this.sun)return;
     const gl=this.gl,s=this.sun;
     gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
     gl.useProgram(s.program);
     gl.uniform2fv(s.center,p.center);gl.uniform2fv(s.size,p.size);
-    gl.uniform1f(s.halo,1);gl.uniform3fv(s.sky,skyRgb(this.renderSettings?.background?.color));
+    gl.uniform1f(s.halo,SUN_HALO);gl.uniform3fv(s.sky,skyRgb(this.renderSettings?.background?.color));
     gl.bindBuffer(gl.ARRAY_BUFFER,s.buffer);gl.enableVertexAttribArray(s.corner);
     gl.vertexAttribPointer(s.corner,2,gl.FLOAT,false,0,0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);

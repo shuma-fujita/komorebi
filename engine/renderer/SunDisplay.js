@@ -1,6 +1,8 @@
 // A directional sun is projected at infinity, independent of camera translation.
 // The disc is deliberately enlarged for readability.
 const radius=Math.tan(.85*Math.PI/180);
+// Shared visual style for both rendering backends.
+export const SUN_HALO=2.4;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{const m=Math.hypot(...a);return m>1e-9?a.map(v=>v/m):null;};

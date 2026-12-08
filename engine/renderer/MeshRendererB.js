@@ -6,7 +6,7 @@
 import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
-import { projectSun, SUN_FRAGMENT, skyRgb } from "./SunDisplay.js";
+import { projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 
 export class MeshRendererB {
@@ -67,7 +67,7 @@ export class MeshRendererB {
     const geometry=new T.PlaneGeometry(2,2);
     const material=new T.ShaderMaterial({
       uniforms:{uCenter:{value:new T.Vector2()},uSize:{value:new T.Vector2()},
-       uHalo:{value:2.4},uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
+       uHalo:{value:SUN_HALO},uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
       vertexShader:`
        uniform vec2 uCenter,uSize;
        varying vec2 vCorner;
@@ -80,7 +80,7 @@ export class MeshRendererB {
   }
   updateSun(camera){
     if(!this.sun)return;
-    const p=projectSun(camera,this.camera.aspect,this.lighting.directional,2.4);
+    const p=projectSun(camera,this.camera.aspect,this.lighting.directional,SUN_HALO);
     this.sun.visible=Boolean(p);
     if(p){
       this.sun.material.uniforms.uCenter.value.set(...p.center);
