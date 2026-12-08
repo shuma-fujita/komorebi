@@ -257,7 +257,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     // Contain the remote logo in the existing sign rectangle, preserving aspect
     // without rebuilding the map or changing the shared facade wall selection.
     const width=image.naturalWidth||512,height=image.naturalHeight||512;
-    let canvas=null;
+    let canvas=null,maskFit=null;
     // Fit the visible logo rather than transparent margins. If pixel reading
     // is blocked or the image is fully transparent, retain the original fit.
     let sx=0,sy=0,sw=remote.naturalWidth,sh=remote.naturalHeight;
@@ -316,12 +316,31 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
       const vectorFit=fitFacadeLogoImage(width,height,logoSource.naturalWidth,logoSource.naturalHeight,actualAspect,padding);
       if(!vectorFit)throw Error('Invalid vector logo aspect ratio');
       ctx.drawImage(logoSource,vectorFit.x,vectorFit.y,vectorFit.width,vectorFit.height);
-     }else ctx.drawImage(logoSource,sx,sy,sw,sh,fitted.x,fitted.y,fitted.width,fitted.height);}));
+      maskFit={sx:0,sy:0,sw:remote.naturalWidth,sh:remote.naturalHeight,dest:vectorFit};
+     }else{ctx.drawImage(logoSource,sx,sy,sw,sh,fitted.x,fitted.y,fitted.width,fitted.height);maskFit={sx,sy,sw,sh,dest:fitted};}}));
     if(await runImageWork(()=>measureStartup(isThree?"texture:three-mark":"texture:webgl-upload",name,()=>upload(canvas)))){
      resource.commonsCornerColor=prepared?.background??signOverride?.background??reverse?.background??corners.color;
      if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
-     if(registryId)void prepareRegistryEmissionMask(registryId,remote,work=>runImageWork(()=>measureStartup('logo:emission-mask',name,work)));
+     if(registryId)void prepareRegistryEmissionMask(registryId,remote,work=>runImageWork(()=>measureStartup('logo:emission-mask',name,work))).then(mask=>{
+      if(!mask||disposed||!maskFit||['empty','uncertain'].includes(mask.method))return;
+      return runImageWork(()=>{
+       if(disposed)return;
+       const source=document.createElement('canvas');source.width=mask.width;source.height=mask.height;
+       const ctx=source.getContext('2d');if(!ctx)return;
+       const pixels=ctx.createImageData(mask.width,mask.height);
+       for(let p=0;p<mask.mask.length;p++){const i=p*4;pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=mask.mask[p];pixels.data[i+3]=255;}
+       ctx.putImageData(pixels,0,0);
+       const aligned=document.createElement('canvas');aligned.width=width;aligned.height=height;
+       const out=aligned.getContext('2d');if(!out)return;
+       out.fillStyle='#000';out.fillRect(0,0,width,height);
+       const {sx,sy,sw,sh,dest}=maskFit,rx=mask.width/remote.naturalWidth,ry=mask.height/remote.naturalHeight;
+       out.drawImage(source,sx*rx,sy*ry,sw*rx,sh*ry,dest.x,dest.y,dest.width,dest.height);
+       const texture=renderer.createSurfaceTexture({data:true});
+       try{renderer.uploadSurfaceTexture(texture,aligned);resource.emissionMask=texture;}
+       catch(error){renderer.releaseSurfaceTexture(texture);throw error;}
+      });
+     }).catch(error=>{if(!disposed)console.warn('Optional emission texture unavailable:',name,error);});
      if(wikidataId)reportWikidataLogoStage(wikidataId,backend,'success');
     }
     else throw Error('Texture upload did not complete');
@@ -395,7 +414,17 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
    const items=[];
    for(const face of valid){
     const entry=cache.get(face),resource=resources.get(face.texture),color=sampledColor(face,resource);
-    for(const [part,tint,texture] of [[entry.wall,color,null],[entry.logo,color,resource.ready?resource.texture:null],[entry.roof,color,null],...entry.bands.map(b=>[b.part,b.color,null])])if(part)items.push(renderer.surfaceItem(part,tint,texture));
+    const config=face.emission;
+    let emission=null;
+    if(resource.dynamicReady&&config?.enabled&&config.intensity>0&&(config.mode==='full'||resource.emissionMask)){
+     if(!entry.emission||entry.emission.mask!==resource.emissionMask){
+      const srgb=n=>{const x=n/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;};
+      const n=config.color==='original'?null:parseInt(config.color.slice(1),16);
+      entry.emission={strength:config.intensity,full:config.mode==='full',tint:n===null?[-1,-1,-1]:[srgb(n>>16&255),srgb(n>>8&255),srgb(n&255)],mask:resource.emissionMask};
+     }
+     emission=entry.emission;
+    }
+    for(const [part,tint,texture] of [[entry.wall,color,null],[entry.logo,color,resource.ready?resource.texture:null],[entry.roof,color,null],...entry.bands.map(b=>[b.part,b.color,null])])if(part)items.push(renderer.surfaceItem(part,tint,texture,part===entry.logo?emission:null));
    }
    return items;
   },
@@ -408,7 +437,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     res.image.onload=null;res.image.onerror=null;
    }
    for(const [face,entry] of cache)forget(face,entry);
-   for(const res of resources.values())renderer.releaseSurfaceTexture(res.texture);
+   for(const res of resources.values()){renderer.releaseSurfaceTexture(res.texture);if(res.emissionMask)renderer.releaseSurfaceTexture(res.emissionMask);}
    resources.clear();
    for(const part of retired.splice(0))renderer.releaseGeometry(part);
   }

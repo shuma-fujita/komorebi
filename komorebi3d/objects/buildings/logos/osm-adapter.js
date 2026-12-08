@@ -6,7 +6,7 @@ import {matchLogoFootprints} from './matching.js?v=dual-tag-store-levels-2026120
 import {resolveLogoLevels} from './levels.js?v=storey-height-20261206';
 import {paintImageFacade} from './facade.js?v=roof-facade-color-20261206';
 import {registerWikidataFacade,registerRegistryFacade,hasLocalFacadePng} from '../../../maps/map-facade-textures.js?v=startup-direct-20261207';
-import {resolveMappedLogoDomain,resolveMappedLogoDisplay,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=emission-settings-20261208';
+import {resolveMappedLogoDomain,resolveMappedLogoDisplay,resolveMappedLogoEmission,registryLogoChoice,registryLogoTargets} from '../../../maps/logo-registry-source.js?v=emission-settings-20261208';
 import {imageFacadeMode} from '../brand-facade.js?v=roof-facade-color-20261206';
 import {isIgnoredWikidataLogo} from './wikidata-logo-ignore.js';
 const normalize=value=>String(value??'').normalize('NFKC').toLowerCase()
@@ -16,13 +16,14 @@ export function identifyLogoBrand(tags={},element=null){
  // A manually linked domain uses exact OSM brand/name/store identity, never QID inference.
  const linkedDomain=resolveMappedLogoDomain(tags,element);
  const registryDisplay=linkedDomain?resolveMappedLogoDisplay(tags,element):null;
+ const registryEmission=linkedDomain?resolveMappedLogoEmission(tags,element):null;
  const raw=String(tags['brand:wikidata']??'').trim();
  const qid=/^Q[1-9]\d*$/.test(raw)&&!isIgnoredWikidataLogo(raw)?raw:null;
  if(linkedDomain){
   // The existing generic P154 pipeline stays authoritative, even if a legacy
   // local PNG brand matches by its old name. Registry is only its fallback.
-  if(qid)return {id:'wikidata:'+qid,names:[],wikidataId:qid,registryDomain:linkedDomain,registryDisplay};
-  return {id:'registry:'+linkedDomain,names:[],registryDomain:linkedDomain,registryDisplay};
+  if(qid)return {id:'wikidata:'+qid,names:[],wikidataId:qid,registryDomain:linkedDomain,registryDisplay,registryEmission};
+  return {id:'registry:'+linkedDomain,names:[],registryDomain:linkedDomain,registryDisplay,registryEmission};
  }
  if(raw&&!qid)return null;
  const names=nameKeys.map(k=>normalize(tags[k])).filter(Boolean);
@@ -61,10 +62,13 @@ export function paintLogoBuilding(quad,mesh,polygon,stores,tags,height,inferredL
    const choice=registryLogoChoice(target.domain,mode!=='ground-only',target.display);
    if(!choice||!enabledGenericLogos?.has(choice.id)||
       remoteOnlyId?.startsWith('registry:')&&remoteOnlyId!==choice.id)return false;
-   return paintImageFacade(quad,mesh,polygon,{
+   const start=options.texturedFaces?.length??0;
+   const painted=paintImageFacade(quad,mesh,polygon,{
     ...options,texture:registerRegistryFacade(choice.id),
     logoAspectRatio:choice.ratio,backgroundColor:0xffffff
    });
+   if(painted&&target.emission&&options.texturedFaces)for(const face of options.texturedFaces.slice(start))face.emission=target.emission;
+   return painted;
   }
  }));
  const entries=[...(remoteOnlyId?[]:LOGO_BRANDS),...genericIds.map(id=>({
