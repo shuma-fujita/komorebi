@@ -445,7 +445,8 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
      emission=entry.emission;
     }
     for(const [part,tint,texture] of [[entry.wall,color,null],[entry.logo,color,resource.ready?resource.texture:null],[entry.roof,color,null],...entry.bands.map(b=>[b.part,b.color,null])])if(part)items.push(renderer.surfaceItem(part,tint,texture,part===entry.logo?emission:null));
-    const glow=emission?ensureGlow(resource,config,color):null;
+    // Q57 comparison: disable local glow during the full-screen bloom trial.
+    const glow=null;
     if(glow?.texture){
      if(entry.glow===undefined){const g=paddedGlowGeometry(face.positions,face.uvs,glow.layout.padX,glow.layout.padY);entry.glow=renderer.createSurface(g.positions,g.uvs);}
      if(entry.glow){
