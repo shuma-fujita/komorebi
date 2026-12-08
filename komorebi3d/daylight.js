@@ -1,23 +1,13 @@
-// Komorebi's time-to-light policy. No renderer, DOM or geometry dependencies.
-// Fixed winter reference at Matsudo: 2026-12-08, calibrated to the approved noon light.
-// x east, y up, z south. Rotate around the north celestial pole, not world Y.
+// Komorebi time-to-light policy; celestial geometry is independent.
+import {sunDirection} from './celestial.js';
+export {sunDirection};
 export const INITIAL_DAY_MINUTES=720;
-const noon=[-0.1107958552868869,0.5182634351521433,0.8480137323390156];
-const latitude=35.78444*Math.PI/180;
-const pole=[0,Math.sin(latitude),-Math.cos(latitude)];
-const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const axisDot=dot(pole,noon),tangent=cross(pole,noon);
+const noon=sunDirection(INITIAL_DAY_MINUTES);
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{const t=clamp(x);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
 function color(a,b,t){
  return '#'+a.map((v,i)=>Math.round(mix(v,b[i],t)).toString(16).padStart(2,'0')).join('');
-}
-export function sunDirection(minutes){
- if(!Number.isFinite(minutes))throw new TypeError('Invalid day minutes');
- const angle=-(minutes-720)*Math.PI/720,c=Math.cos(angle),s=Math.sin(angle);
- return noon.map((v,i)=>v*c+tangent[i]*s+pole[i]*axisDot*(1-c));
 }
 export function daylightAt(minutes){
  const direction=sunDirection(minutes),height=direction[1];
