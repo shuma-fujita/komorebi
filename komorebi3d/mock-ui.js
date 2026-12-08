@@ -1,6 +1,3 @@
-import {attachEmissionEditor} from './maps/emission-editor.js';
-import {applyBuildingTagEditorTheme} from './maps/building-tag-editor-theme.js';
-import {BUILDING_SHEET_RATIO} from './maps/building-editor-layout.js';
 import {mountEnginePanel} from './engine-panel.js?v=atmosphere-tabs-mock-20261208';
 import {mountAtmosphereTabs} from './atmosphere-panel.js?v=atmosphere-model-20261208';
 // Mock-only UI demo. Shared pure atmosphere math; no 3D renderer, WebGL or map startup.
@@ -23,23 +20,6 @@ function renderFauxGame(state){
   sm.textContent=names.engine[state.screens[s].engine]+' / '+names.map[state.screens[s].map];
   body.appendChild(sm);v.append(tag,body);surface.appendChild(v);
  }
- const launch=document.createElement('button');launch.type='button';launch.textContent='建物編集（発光モック）';
- launch.style.cssText='position:absolute;z-index:20;bottom:8px;left:50%;transform:translateX(-50%);padding:9px;border:1px solid #85bda0;border-radius:8px;background:#244a3c;color:white;white-space:nowrap;';
- launch.onclick=()=>openEmissionMock(surface);surface.append(launch);
-}
-function openEmissionMock(surface){
- if(surface.querySelector('.emission-mock-overlay'))return;
- const overlay=document.createElement('div');overlay.className='emission-mock-overlay';
- overlay.style.cssText='position:absolute;inset:0;z-index:40;background:#000;display:flex;flex-direction:column;justify-content:flex-end;';
- const form=document.createElement('div');form.style.cssText='box-sizing:border-box;width:100%;height:'+(BUILDING_SHEET_RATIO*100)+'%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px 16px;border-radius:18px 18px 0 0;font:14px/1.5 system-ui;';
- const header=document.createElement('div');header.className='komo-editor-header';
- const heading=document.createElement('div');heading.className='komo-editor-heading';const title=document.createElement('h3');title.textContent='建物編集';const sub=document.createElement('p');sub.className='komo-editor-subtitle';sub.textContent='東横INN（仮データ・UI確認のみ）';heading.append(title,sub);
- const close=document.createElement('button');close.type='button';close.className='komo-editor-close';close.textContent='×';close.setAttribute('aria-label','閉じる');close.onclick=()=>overlay.remove();header.append(heading,close);form.append(header);
- const logo=document.createElement('section');logo.style.cssText='border:1px solid #618c79;border-radius:13px;background:#14352b;padding:12px;margin:14px 0;color:#e9fff1;';
- const logoTitle=document.createElement('strong');logoTitle.textContent='◇ ロゴ設定（Komorebi共通）';const logoText=document.createElement('p');logoText.textContent='東横INN / 横長ロゴ・紐付け済み（仮）';logo.append(logoTitle,logoText);form.append(logo);
- attachEmissionEditor(form);
- const save=document.createElement('button');save.type='button';save.className='komo-action';save.disabled=true;save.textContent='設定を保存（未接続）';form.append(save);
- applyBuildingTagEditorTheme(form);overlay.append(form);surface.append(overlay);close.focus();
 }
 (function(){
  const panel=document.querySelector('#test-ops-panel');
@@ -63,7 +43,7 @@ function openEmissionMock(surface){
  update();
 })();
 
-// Mock-only building sheet is presentation-only; no OSM editor, network saves or 3D.
+// The game mock is a simple black-green A/B placeholder; no OSM editor overlays.
 
 import {mountDefaultPanelLayoutEditor} from './dev-panel-layout.js?v=engine-panel-mock-20261208';
 import {mountLocalStorageManager} from './local-storage-panel.js?v=osm-base-changes-20261206';
