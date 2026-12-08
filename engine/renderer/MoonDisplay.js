@@ -1,3 +1,4 @@
+import {ATMOSPHERE_GLSL} from './Atmosphere.js';
 // Analytic sphere at sky distance: two triangles, no texture or extra scene pass.
 // Its visible hemisphere normals are reconstructed per pixel. The only
 // illumination is incoming sunlight; there is no emissive term or clock logic.
@@ -35,6 +36,7 @@ export const MOON_FRAGMENT=`
  precision mediump float;
  varying vec2 vCorner;
  uniform vec3 uHorizon,uSun,uSky;
+ ${ATMOSPHERE_GLSL}
  void main(){
   if(dot(uHorizon.xy,vCorner)+uHorizon.z<0.0)discard;
   float r2=dot(vCorner,vCorner);
@@ -44,5 +46,5 @@ export const MOON_FRAGMENT=`
   // Approximate diffuse reflectance in display space; no self-emission.
   // Unlit portions blend into the existing sky until atmospheric rendering exists.
   float light=sqrt(reflected);
-  gl_FragColor=vec4(mix(uSky,vec3(.91,.92,.90),light),1.0);
+  gl_FragColor=vec4(mix(atmosphereSky(uSky),vec3(.91,.92,.90),light),1.0);
  }`;

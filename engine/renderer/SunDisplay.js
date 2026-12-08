@@ -1,3 +1,4 @@
+import {ATMOSPHERE_GLSL} from './Atmosphere.js';
 // A directional sun is projected at infinity, independent of camera translation.
 // The disc is deliberately enlarged for readability.
 const radius=Math.tan(.85*Math.PI/180);
@@ -37,6 +38,7 @@ export const SUN_FRAGMENT=`
  varying vec2 vCorner;
  uniform float uHalo;
  uniform vec3 uSky;
+ ${ATMOSPHERE_GLSL}
  ${HORIZON_GLSL}
  void main(){
   if(belowHorizon())discard;
@@ -45,7 +47,7 @@ export const SUN_FRAGMENT=`
   float core=1.0-smoothstep(.96/uHalo,1.0/uHalo,r);
   float glow=(1.0-smoothstep(1.0/uHalo,1.0,r))*.30;
   float amount=uHalo>1.0?max(core,glow*uVisible):1.0;
-  gl_FragColor=vec4(mix(uSky,vec3(1.0,.96,.78),amount),1.0);
+  gl_FragColor=vec4(mix(atmosphereSky(uSky),vec3(1.0,.96,.78),amount),1.0);
  }`;
 export function skyRgb(hex="#c0d6c5"){
  const n=parseInt(hex.slice(1),16);
@@ -59,6 +61,7 @@ export const SUN_FRAGMENT_RICH=`
  varying vec2 vCorner;
  uniform float uHalo;
  uniform vec3 uSky;
+ ${ATMOSPHERE_GLSL}
  ${HORIZON_GLSL}
  void main(){
   if(belowHorizon())discard;
@@ -68,6 +71,6 @@ export const SUN_FRAGMENT_RICH=`
   float inner=1.0-smoothstep(0.65/uHalo,2.0/uHalo,r);
   float outer=1.0-smoothstep(0.0,1.0,r);
   float glow=min(0.72,0.48*inner+0.38*outer);
-  vec3 warm=mix(uSky,vec3(1.0,.82,.48),glow*uVisible);
+  vec3 warm=mix(atmosphereSky(uSky),vec3(1.0,.82,.48),glow*uVisible);
   gl_FragColor=vec4(mix(warm,vec3(1.0,.99,.92),core),1.0);
  }`;

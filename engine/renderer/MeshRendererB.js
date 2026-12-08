@@ -9,6 +9,7 @@ import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBacke
 import { projectSun, skyRgb, SUN_HALO_RICH, SUN_FRAGMENT_RICH } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
+import {skyCamera,SKY_FRAGMENT,atmosphereUniforms,syncAtmosphere} from "./Atmosphere.js";
 
 export class MeshRendererB {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
@@ -19,6 +20,8 @@ export class MeshRendererB {
     this.sun = null;
     this.moon = null;
     this.moonState = null;
+    this.atmosphereEnabled=false;
+    this.sky=null;
     this.canvas = null;
     this.renderer = null;
     this.scene = null;
@@ -35,6 +38,7 @@ export class MeshRendererB {
   }
   getLighting() { return this.lighting; }
   setMoon(input) { this.moonState=createMoon(input); }
+  setAtmosphereEnabled(enabled){this.atmosphereEnabled=Boolean(enabled);}
   createSurface(positions,uvs){return createSurface(positions,uvs);}
   surfaceItem(geometry,color,texture){return surfaceItem(geometry,color,texture);}
   createSurfaceTexture(){const T=this.THREE,t=new T.Texture();t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;return t;}
@@ -62,6 +66,7 @@ export class MeshRendererB {
     this.applyLighting();
     this.initializeSun();
     this.initializeMoon();
+    this.initializeSky();
     this.camera = new THREE.PerspectiveCamera(45,1,.1,150);
     this.resize();
     return this;
@@ -71,7 +76,7 @@ export class MeshRendererB {
     const T=this.THREE;
     const geometry=new T.PlaneGeometry(2,2);
     const material=new T.ShaderMaterial({
-      uniforms:{uCenter:{value:new T.Vector2()},uSize:{value:new T.Vector2()},
+      uniforms:{...atmosphereUniforms(T),uCenter:{value:new T.Vector2()},uSize:{value:new T.Vector2()},
        uHorizon:{value:new T.Vector3()},uVisible:{value:1},
         uHalo:{value:SUN_HALO_RICH},uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
       vertexShader:`
@@ -99,7 +104,7 @@ export class MeshRendererB {
   initializeMoon(){
     const T=this.THREE;
     const material=new T.ShaderMaterial({
-      uniforms:{uCenter:{value:new T.Vector2()},uSize:{value:new T.Vector2()},
+      uniforms:{...atmosphereUniforms(T),uCenter:{value:new T.Vector2()},uSize:{value:new T.Vector2()},
         uHorizon:{value:new T.Vector3()},uSun:{value:new T.Vector3()},
         uSky:{value:new T.Vector3(...skyRgb(this.renderSettings?.background?.color))}},
       vertexShader:`
@@ -121,6 +126,26 @@ export class MeshRendererB {
       u.uCenter.value.set(...p.center);u.uSize.value.set(...p.size);
       u.uHorizon.value.set(...p.horizon);u.uSun.value.set(...p.sun);
     }
+  }
+
+  initializeSky(){
+    const T=this.THREE;
+    const material=new T.ShaderMaterial({
+      uniforms:atmosphereUniforms(T),
+      vertexShader:`void main(){gl_Position=vec4(position.xy,1.0,1.0);}`,
+      fragmentShader:SKY_FRAGMENT,depthTest:false,depthWrite:false,toneMapped:false
+    });
+    this.sky=new T.Mesh(new T.PlaneGeometry(2,2),material);
+    this.sky.frustumCulled=false;this.sky.renderOrder=-100001;this.sky.visible=false;
+    this.scene.add(this.sky);
+  }
+  updateSky(camera){
+    if(!this.sky)return;
+    const basis=this.atmosphereEnabled?skyCamera(camera,this.camera.aspect):null;
+    const gl=this.renderer.getContext();
+    const state=basis?{...basis,sun:this.lighting.directional.direction,viewport:[gl.drawingBufferWidth,gl.drawingBufferHeight]}:null;
+    this.sky.visible=Boolean(state);
+    for(const mesh of [this.sky,this.sun,this.moon])if(mesh)syncAtmosphere(mesh.material.uniforms,state);
   }
 
   resize(width, height) {
@@ -205,6 +230,7 @@ export class MeshRendererB {
     this.camera.lookAt(...target);
     this.camera.near=near;this.camera.far=far;this.camera.fov=fovDegrees;
     this.camera.updateProjectionMatrix();
+    this.updateSky(snapshot.camera);
     this.updateSun(snapshot.camera);
     this.updateMoon(snapshot.camera);
     const active=new Set();
@@ -265,6 +291,7 @@ export class MeshRendererB {
     this.renderer?.dispose();
     if(this.sun){this.scene?.remove(this.sun);this.sun.geometry.dispose();this.sun.material.dispose();this.sun=null;}
     if(this.moon){this.scene?.remove(this.moon);this.moon.geometry.dispose();this.moon.material.dispose();this.moon=null;}
+    if(this.sky){this.scene?.remove(this.sky);this.sky.geometry.dispose();this.sky.material.dispose();this.sky=null;}
     this.sceneLights=null;
     this.scene=null;this.renderer=null;this.camera=null;
     this.canvas=null;this.THREE=null;this.lastFrameId=-1;
