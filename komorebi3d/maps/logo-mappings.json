@@ -309,6 +309,20 @@
         "background": "auto",
         "reversed": false
       }
+    },
+    "東横INN": {
+      "domain": "toyoko-inn.co.jp",
+      "match": [
+        "name"
+      ],
+      "horizontal": {
+        "background": "auto",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
     }
   },
   "stores": {
