@@ -7,6 +7,7 @@ import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { projectSun, SUN_FRAGMENT, skyRgb } from "./SunDisplay.js";
+import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 
 export class MeshRendererA {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
@@ -17,6 +18,7 @@ export class MeshRendererA {
     this.gl = null;
     this.program = null;
     this.sun = null;
+    this.whiteTexture = null;
     this.buffers = new Map();
     this.lastFrameId = -1;
   }
@@ -24,6 +26,12 @@ export class MeshRendererA {
   setLighting(input) { this.lighting=createLighting(input); }
   getLighting() { return this.lighting; }
   get lightingGLSL() { return LIGHTING_GLSL; }
+  createSurface(positions,uvs){return createSurface(positions,uvs);}
+  surfaceItem(geometry,color,texture){return surfaceItem(geometry,color,texture);}
+  createSurfaceTexture(){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));this.surfaceTextureParameters();return t;}
+  surfaceTextureParameters(){const gl=this.gl;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
+  uploadSurfaceTexture(t,source){const gl=this.gl;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);}finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);}this.surfaceTextureParameters();}
+  releaseSurfaceTexture(t){this.gl?.deleteTexture(t);}
   lightingLocations(program) { return lightingLocations(this.gl,program); }
   bindLighting(locations) { bindLighting(this.gl,locations,this.lighting); }
 
@@ -34,7 +42,9 @@ export class MeshRendererA {
     this.canvas=canvas; this.gl=gl;
     const vs=`
       attribute vec3 aPosition, aNormal, aColor;
-      ${this.lightingGLSL}
+      attribute vec2 aUV;
+      varying vec2 vUV;
+      varying vec3 vNormal;
       uniform mat4 uViewProjection;
       uniform mat4 uView;
       uniform vec3 uOffset;
@@ -48,12 +58,19 @@ export class MeshRendererA {
                         -si*aPosition.x+co*aPosition.z)+uOffset;
         gl_Position=uViewProjection*vec4(world,1.);
         vec3 normal=vec3(co*aNormal.x+si*aNormal.z,aNormal.y,-si*aNormal.x+co*aNormal.z);
-        vColor=aColor*illumination(normal);
+        vColor=aColor;
+        vNormal=normal;
+        vUV=aUV;
         vHaze=clamp((length(world.xz)-8.)/38.,0.,.24);
         vFogDepth=-(uView*vec4(world,1.)).z;
       }`;
     const fs=`
       precision mediump float;
+      ${this.lightingGLSL}
+      varying vec2 vUV;
+      varying vec3 vNormal;
+      uniform sampler2D uImage;
+      uniform bool uUseImage;
       varying vec3 vColor;
       varying float vHaze;
       varying float vFogDepth;
@@ -64,24 +81,29 @@ export class MeshRendererA {
       uniform float uFogDensity;
       uniform vec3 uFogColor;
       void main() {
+        vec3 base=vColor;
+        if(uUseImage){vec4 texel=texture2D(uImage,vUV);base=mix(base,texel.rgb,texel.a);}
+        vec3 lit=base*illumination(vNormal*(gl_FrontFacing?1.0:-1.0));
         vec3 color;
-        if(uSharedFogMode<0.5) color=mix(vColor,vec3(.76,.84,.73),vHaze);
+        if(uSharedFogMode<0.5) color=mix(lit,vec3(.76,.84,.73),vHaze);
         else {
           float factor=0.;
           if(uSharedFogMode<1.5) factor=clamp((vFogDepth-uFogStart)/max(.0001,uFogEnd-uFogStart),0.,1.);
           else if(uSharedFogMode<2.5) factor=1.-exp(-pow(uFogDensity*vFogDepth,2.));
-          color=mix(vColor,uFogColor,clamp(factor,0.,1.));
+          color=mix(lit,uFogColor,clamp(factor,0.,1.));
         }
         gl_FragColor=vec4(color,uOpacity);
       }`;
     this.program=makeProgram(gl,vs,fs);
     this.initializeSun();
+    this.whiteTexture=this.createSurfaceTexture();
     const p=this.program;
     this.location={
       position:gl.getAttribLocation(p,"aPosition"),
       normal:gl.getAttribLocation(p,"aNormal"),
       ...this.lightingLocations(p),
       color:gl.getAttribLocation(p,"aColor"),
+      uv:gl.getAttribLocation(p,"aUV"),image:gl.getUniformLocation(p,"uImage"),useImage:gl.getUniformLocation(p,"uUseImage"),
       matrix:gl.getUniformLocation(p,"uViewProjection"),
       view:gl.getUniformLocation(p,"uView"),
       sharedFogMode:gl.getUniformLocation(p,"uSharedFogMode"),
@@ -151,8 +173,9 @@ export class MeshRendererA {
     if(this.buffers.has(geometry))return this.buffers.get(geometry);
     const gl=this.gl,buffers={};
     for(const [key,values] of [
-      ["position",geometry.positions],["normal",geometry.normals],["color",geometry.colors]
+      ["position",geometry.positions],["normal",geometry.normals],["color",geometry.colors],["uv",geometry.uvs]
     ]){
+      if(!values)continue;
       const buffer=gl.createBuffer();
       if(!buffer)throw new Error("Renderer A: buffer allocation failed");
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -169,16 +192,20 @@ export class MeshRendererA {
     gl.uniform3fv(l.offset,object.position);
     gl.uniform1f(l.yaw,object.yaw||0);
     gl.uniform1f(l.opacity,object.opacity);
-    for(const key of ["position","normal","color"]){
+    const surface=object.surface;
+    gl.uniform1i(l.useImage,surface?.texture?1:0);
+    gl.bindTexture(gl.TEXTURE_2D,surface?.texture||this.whiteTexture);
+    for(const key of ["position","normal","color","uv"]){
       const attrib=l[key];
+      if(!entry.buffers[key]){gl.disableVertexAttribArray(attrib);if(key==="color"){const c=surface?.color??0xffffff;gl.vertexAttrib3f(attrib,(c>>16&255)/255,(c>>8&255)/255,(c&255)/255);}else gl.vertexAttrib2f(attrib,0,0);continue;}
       gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffers[key]);
       gl.enableVertexAttribArray(attrib);
-      gl.vertexAttribPointer(attrib,3,gl.FLOAT,false,0,0);
+      gl.vertexAttribPointer(attrib,key==="uv"?2:3,gl.FLOAT,false,0,0);
     }
     gl.drawArrays(gl.TRIANGLES,0,entry.count);
   }
 
-  render(snapshot) {
+  render(snapshot,surfaces=[]) {
     if(!this.gl)throw new Error("Renderer A not initialized");
     if(!Number.isSafeInteger(snapshot?.frameId)||!Array.isArray(snapshot?.objects)||
        !Array.isArray(snapshot?.camera?.eye)||!Array.isArray(snapshot?.camera?.target)){
@@ -195,6 +222,8 @@ export class MeshRendererA {
     gl.uniformMatrix4fv(this.location.matrix,false,matrix);
     gl.uniformMatrix4fv(this.location.view,false,view);
     this.bindLighting(this.location);
+    gl.activeTexture(gl.TEXTURE0);gl.uniform1i(this.location.image,0);
+    const objects=frameObjects(snapshot,surfaces);
     const fog=this.renderSettings?.fog;
     const mode=!fog?0:fog.enabled===false?3:fog.mode==='exp2'?2:1;
     gl.uniform1f(this.location.sharedFogMode,mode);
@@ -204,11 +233,11 @@ export class MeshRendererA {
     gl.uniform3fv(this.location.fogColor,hexRgb(fog?.color??'#c0d6c5'));
     // Transparent surfaces are blended after opaque objects and do not write depth.
     gl.depthMask(true);
-    for(const obj of snapshot.objects) {
+    for(const obj of objects) {
       if(obj.shape!=="mesh")throw new TypeError("Renderer A supports mesh profile only");
       if(obj.visible && obj.opacity>=.999)this.draw(obj);
     }
-    const alpha=snapshot.objects.filter(o=>o.visible&&o.opacity>.005&&o.opacity<.999);
+    const alpha=objects.filter(o=>o.visible&&o.opacity>.005&&o.opacity<.999);
     alpha.sort((a,b)=>distanceSquared(cam.eye,b.position)-distanceSquared(cam.eye,a.position));
     gl.depthMask(false);
     for(const obj of alpha)this.draw(obj);
@@ -234,6 +263,8 @@ export class MeshRendererA {
     }
     this.buffers.clear();
     if(this.sun){this.gl.deleteBuffer(this.sun.buffer);this.gl.deleteProgram(this.sun.program);this.sun=null;}
+    if(this.whiteTexture)this.gl.deleteTexture(this.whiteTexture);
+    this.whiteTexture=null;
     if(this.program)this.gl.deleteProgram(this.program);
     this.canvas=null;this.gl=null;this.program=null;
     this.lastFrameId=-1;

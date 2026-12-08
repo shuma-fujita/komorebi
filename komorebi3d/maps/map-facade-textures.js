@@ -81,102 +81,6 @@ export const hasLocalFacadePng=brandId=>Boolean(TEXTURE_URLS[brandId]);
   return metadataPending;
  }
 
-function perspective(fov,aspect,near,far){
- const f=1/Math.tan(fov/2);
- return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
-}
-function look(eye,target){
- const normal=a=>{const n=Math.hypot(...a)||1;return a.map(x=>x/n);};
- const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const z=normal(eye.map((v,i)=>v-target[i]));
- const x=normal(cross([0,1,0],z)),y=cross(z,x);
- return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,
-  -x.reduce((s,v,i)=>s+v*eye[i],0),-y.reduce((s,v,i)=>s+v*eye[i],0),-z.reduce((s,v,i)=>s+v*eye[i],0),1]);
-}
-function multiply(a,b){
- const out=new Float32Array(16);
- for(let j=0;j<4;j++)for(let i=0;i<4;i++)for(let k=0;k<4;k++)
-  out[j*4+i]+=a[k*4+i]*b[j*4+k];
- return out;
-}
-function compile(gl,type,source){
- const shader=gl.createShader(type);
- gl.shaderSource(shader,source);gl.compileShader(shader);
- if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
-  const reason=gl.getShaderInfoLog(shader);gl.deleteShader(shader);
-  throw new Error('UV facade shader: '+reason);
- }
- return shader;
-}
-// Flat triangle normals are prepared once with the facade buffers.
-export function facadeNormals(positions){
- const out=new Float32Array(positions.length);
- for(let i=0;i<positions.length;i+=9){
-  const ax=positions[i+3]-positions[i],ay=positions[i+4]-positions[i+1],az=positions[i+5]-positions[i+2];
-  const bx=positions[i+6]-positions[i],by=positions[i+7]-positions[i+1],bz=positions[i+8]-positions[i+2];
-  const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,n=Math.hypot(x,y,z);
-  for(let j=0;j<9;j+=3){out[i+j]=n?x/n:0;out[i+j+1]=n?y/n:1;out[i+j+2]=n?z/n:0;}
- }
- return out;
-}
-function programFor(renderer){
- const gl=renderer.gl;
- const vs=`
- attribute vec3 aPosition;
- attribute vec3 aNormal;
- varying vec3 vNormal;
- attribute vec2 aUV;
- uniform mat4 uViewProjection;
- uniform mat4 uView;
- varying vec2 vUV;
- varying float vFogDepth;
- void main(){
-  vUV=aUV;
-  vNormal=aNormal;
-  gl_Position=uViewProjection*vec4(aPosition,1.0);
-  vFogDepth=-(uView*vec4(aPosition,1.0)).z;
- }`;
- const fs=`
- precision mediump float;
- varying vec3 vNormal;
- ${renderer.lightingGLSL}
- varying vec2 vUV;
- varying float vFogDepth;
- uniform sampler2D uImage;
- uniform vec3 uSolidColor;
- uniform bool uUseImage;
- uniform float uFogStart;
- uniform float uFogEnd;
- void main(){
-  vec4 pixel=uUseImage?texture2D(uImage,vUV):vec4(uSolidColor,1.0);
-  // An alpha pixel is still an opaque wall, not a hole into the city.
-  pixel=vec4(mix(uSolidColor,pixel.rgb,pixel.a),1.0);
-  vec3 normal=normalize(vNormal)*(gl_FrontFacing?1.0:-1.0);
-  pixel.rgb*=illumination(normal);
-  float fog=clamp((vFogDepth-uFogStart)/max(0.001,uFogEnd-uFogStart),0.0,1.0);
-  gl_FragColor=vec4(mix(pixel.rgb,vec3(0.75294,0.83922,0.77255),fog),pixel.a);
- }`;
- const vertex=compile(gl,gl.VERTEX_SHADER,vs),fragment=compile(gl,gl.FRAGMENT_SHADER,fs);
- const program=gl.createProgram();
- gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
- gl.deleteShader(vertex);gl.deleteShader(fragment);
- if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
-  const reason=gl.getProgramInfoLog(program);gl.deleteProgram(program);
-  throw new Error('UV facade link: '+reason);
- }
- return {program,
-  position:gl.getAttribLocation(program,'aPosition'),
-  normal:gl.getAttribLocation(program,'aNormal'),
-  ...renderer.lightingLocations(program),
-  uv:gl.getAttribLocation(program,'aUV'),
-  viewProjection:gl.getUniformLocation(program,'uViewProjection'),
-  view:gl.getUniformLocation(program,'uView'),
-  image:gl.getUniformLocation(program,'uImage'),
-  solidColor:gl.getUniformLocation(program,'uSolidColor'),
-  useImage:gl.getUniformLocation(program,'uUseImage'),
-  fogStart:gl.getUniformLocation(program,'uFogStart'),
-  fogEnd:gl.getUniformLocation(program,'uFogEnd')};
-}
 function isFace(face){
  return hasFacadeTexture(face?.texture)&&Array.isArray(face.positions)&&
   Array.isArray(face.uvs)&&face.positions.length%18===0&&
@@ -259,9 +163,7 @@ export function chooseFacadeCornerColor(pixels,fallback){
 // One layer per canvas / active Engine renderer; no modifications to pinned Engine.
 export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
  const isThree=Boolean(renderer?.THREE);
- const THREE=renderer?.THREE;
- const gl=renderer?.gl;
- if(!isThree&&!gl)throw new Error('Map facade needs a ready A or B renderer');
+ if(!renderer?.createSurface)throw new Error("Surface renderer required");
  let disposed=false;
  const workOwner={};
  const runImageWork=work=>{
@@ -271,66 +173,20 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
   return work();
  }):work();
  };
- const cache=new Map(),resources=new Map(),solidMaterials=new Map();
- let scene=null,shader=null,sceneLights=null;
- if(isThree){
-  scene=new THREE.Scene();
-  scene.fog=renderer.scene?.fog??null;
-  sceneLights=renderer.createSceneLights(scene);
- }else shader=programFor(renderer);
+ const cache=new Map(),resources=new Map(),retired=[];
  // PNG-free Commons brands use the same texture path with no network-dependent placeholder file.
  // Every brand owns its texture; all geometry and camera operations remain
  // identical across the fixed WebGL1/Three.js rendering backends.
  const ensureResource=(name,url)=>{
   if(resources.has(name))return resources.get(name);
   const resource={name,url,ready:false,failed:false,image:new Image(),texture:null,material:null,colors:new Map()};
-  if(isThree){
-   const texture=new THREE.Texture();
-   texture.onUpdate=()=>measureStartup('texture:three-update-notification',name,()=>{});
-   texture.colorSpace=THREE.SRGBColorSpace;
-   texture.magFilter=THREE.LinearFilter;
-   texture.minFilter=THREE.LinearFilter;
-   texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;
-   resource.texture=texture;
-   resource.material=renderer.litMaterial({map:texture,side:THREE.DoubleSide,
-    transparent:false,depthTest:true,depthWrite:true,toneMapped:false});
-   resource.inlayBackground=new THREE.Color(0xffffff);
-   resource.material.onBeforeCompile=shader=>{
-    shader.uniforms.uInlayBackground={value:resource.inlayBackground};
-    shader.fragmentShader='uniform vec3 uInlayBackground;\n'+shader.fragmentShader.replace(
-     '#include <map_fragment>',
-     '#include <map_fragment>\n diffuseColor.rgb=mix(uInlayBackground,diffuseColor.rgb,diffuseColor.a);\n diffuseColor.a=1.0;');
-   };
-  }else{
-   resource.texture=gl.createTexture();
-   if(!resource.texture)throw new Error('UV facade texture allocation failed: '+name);
-   // Complete texture even before the image arrives (WebGL1 sampler validation).
-   gl.bindTexture(gl.TEXTURE_2D,resource.texture);
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  }
+  resource.texture=renderer.createSurfaceTexture();
   const image=resource.image;
   image.decoding='async';
   const upload=source=>{
    if(disposed)return false;
    try{
-    if(isThree){
-     resource.texture.image=source;
-     resource.texture.needsUpdate=true;
-    }else{
-     gl.activeTexture(gl.TEXTURE0);
-     gl.bindTexture(gl.TEXTURE_2D,resource.texture);
-     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-     try{
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
-     }finally{gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);}
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-     // The store logos are NPOT-compatible in WebGL1: no mipmaps, CLAMP_TO_EDGE.
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    }
+    renderer.uploadSurfaceTexture(resource.texture,source);
     resource.image=source;resource.colors.clear();resource.ready=true;
     return true;
    }catch(error){resource.failed=true;console.warn('PNG facade upload failed:',name,error);return false;}
@@ -483,48 +339,13 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
   return resource;
  };
  for(const [name,url] of Object.entries(TEXTURE_URLS))ensureResource(name,url);
- function solidMaterial(color){
-  if(!solidMaterials.has(color))solidMaterials.set(color,renderer.litMaterial({
-   color,side:THREE.DoubleSide,transparent:false,depthTest:true,depthWrite:true,toneMapped:false}));
-  return solidMaterials.get(color);
- }
- function geometryPart(positions,uvs,material){
-  if(!positions.length)return null;
-  if(isThree){
-   const geometry=new THREE.BufferGeometry();
-   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(facadeNormals(positions),3));
-   if(uvs)geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
-   const mesh=new THREE.Mesh(geometry,material);mesh.frustumCulled=false;scene.add(mesh);
-   return {mesh,geometry};
-  }
-  const position=gl.createBuffer(),normal=gl.createBuffer(),uv=uvs?gl.createBuffer():null;
-  if(!position||!normal||(uvs&&!uv))throw new Error('UV facade buffer allocation failed');
-  gl.bindBuffer(gl.ARRAY_BUFFER,position);
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(positions),gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ARRAY_BUFFER,normal);
-  gl.bufferData(gl.ARRAY_BUFFER,facadeNormals(positions),gl.STATIC_DRAW);
-  if(uv){
-   gl.bindBuffer(gl.ARRAY_BUFFER,uv);
-   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uvs),gl.STATIC_DRAW);
-  }
-  return {position,normal,uv,count:positions.length/3};
- }
  function geometryFor(face){
   if(cache.has(face))return cache.get(face);
-  const fallback=isThree?solidMaterial(face.backgroundColor):null;
-  const entry={wall:geometryPart(face.backgroundPositions,null,fallback),
-   logo:geometryPart(face.positions,face.uvs,fallback),
-   roof:geometryPart(face.roofPositions||[],null,fallback),
-   bands:(face.colorBands||[]).map(b=>({color:b.color,part:geometryPart(b.positions,null,isThree?solidMaterial(b.color):null)}))};
+  const entry={wall:renderer.createSurface(face.backgroundPositions,null),logo:renderer.createSurface(face.positions,face.uvs),roof:renderer.createSurface(face.roofPositions||[],null),bands:(face.colorBands||[]).map(b=>({color:b.color,part:renderer.createSurface(b.positions,null)}))};
   cache.set(face,entry);return entry;
  }
  function forget(face,entry){
-  for(const part of [entry.wall,entry.logo,entry.roof,...entry.bands.map(b=>b.part)]){
-   if(!part)continue;
-   if(isThree){scene.remove(part.mesh);part.geometry.dispose();}
-   else{gl.deleteBuffer(part.position);gl.deleteBuffer(part.normal);if(part.uv)gl.deleteBuffer(part.uv);}
-  }
+  for(const part of [entry.wall,entry.logo,entry.roof,...entry.bands.map(b=>b.part)])if(part)retired.push(part);
   cache.delete(face);
  }
  return {
@@ -544,8 +365,8 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
    resource.activate?.();
    return Boolean(resource.ready&&resource.dynamicReady);
   },
-  render(faces,camera){
-   if(disposed)return;
+  prepare(faces){
+   if(disposed)return [];
    const all=Array.isArray(faces)?faces.filter(isFace):[];
    for(const face of all)if(!resources.has(face.texture))ensureResource(face.texture,null);
    const current=new Set(all);
@@ -571,65 +392,14 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     if(cache.has(face))geometryFor(face);
     else measureStartup(isThree?'facade:geometry-three':'facade:geometry-webgl',face.texture,()=>geometryFor(face));
    }
-   if(!valid.length)return;
-   if(isThree)renderer.syncSceneLights(sceneLights);
-   if(isThree){
-    for(const face of valid){
-     const entry=cache.get(face),resource=resources.get(face.texture);
-     const color=sampledColor(face,resource),solid=solidMaterial(color);
-     resource.inlayBackground.setHex(color);
-     if(entry.wall)entry.wall.mesh.material=solid;
-     if(entry.logo)entry.logo.mesh.material=resource.ready?resource.material:solid;
-     if(entry.roof)entry.roof.mesh.material=solid;
-     for(const band of entry.bands)if(band.part)band.part.mesh.material=solidMaterial(band.color);
-    }
-    const webgl=renderer.renderer;
-    const autoClear=webgl.autoClear;
-    webgl.autoClear=false;
-    try{measureStartup("texture:three-render","",()=>webgl.render(scene,renderer.camera));}
-    finally{webgl.autoClear=autoClear;}
-   }else{
-    const {eye,target,fovDegrees,near,far}=camera;
-    const aspect=gl.drawingBufferWidth/Math.max(1,gl.drawingBufferHeight);
-    const view=look(eye,target);
-    const vp=multiply(perspective(fovDegrees*Math.PI/180,aspect,near,far),view);
-    gl.useProgram(shader.program);
-    gl.uniformMatrix4fv(shader.viewProjection,false,vp);
-    gl.uniformMatrix4fv(shader.view,false,view);
-    renderer.bindLighting(shader);
-    gl.uniform1f(shader.fogStart,1000);
-    gl.uniform1f(shader.fogEnd,2200);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(shader.image,0);
-    gl.depthMask(true);
-    gl.enable(gl.DEPTH_TEST);
-    for(const face of valid){
-     const entry=cache.get(face),resource=resources.get(face.texture),color=sampledColor(face,resource);
-     gl.uniform3f(shader.solidColor,(color>>16&255)/255,(color>>8&255)/255,(color&255)/255);
-     gl.bindTexture(gl.TEXTURE_2D,resource.texture);
-     for(const [part,image,bandColor] of [[entry.wall,false,null],[entry.logo,resource.ready,null],[entry.roof,false,null],...entry.bands.map(b=>[b.part,false,b.color])]){
-      const rgb=bandColor===null?color:bandColor;
-      gl.uniform3f(shader.solidColor,(rgb>>16&255)/255,(rgb>>8&255)/255,(rgb&255)/255);
-      if(!part)continue;
-      gl.uniform1i(shader.useImage,image?1:0);
-      gl.bindBuffer(gl.ARRAY_BUFFER,part.position);
-      gl.enableVertexAttribArray(shader.position);
-      gl.vertexAttribPointer(shader.position,3,gl.FLOAT,false,0,0);
-      gl.bindBuffer(gl.ARRAY_BUFFER,part.normal);
-      gl.enableVertexAttribArray(shader.normal);
-      gl.vertexAttribPointer(shader.normal,3,gl.FLOAT,false,0,0);
-      if(part.uv){
-       gl.bindBuffer(gl.ARRAY_BUFFER,part.uv);
-       gl.enableVertexAttribArray(shader.uv);
-       gl.vertexAttribPointer(shader.uv,2,gl.FLOAT,false,0,0);
-      }else{
-       gl.disableVertexAttribArray(shader.uv);gl.vertexAttrib2f(shader.uv,0,0);
-      }
-      gl.drawArrays(gl.TRIANGLES,0,part.count);
-     }
-    }
+   const items=[];
+   for(const face of valid){
+    const entry=cache.get(face),resource=resources.get(face.texture),color=sampledColor(face,resource);
+    for(const [part,tint,texture] of [[entry.wall,color,null],[entry.logo,color,resource.ready?resource.texture:null],[entry.roof,color,null],...entry.bands.map(b=>[b.part,b.color,null])])if(part)items.push(renderer.surfaceItem(part,tint,texture));
    }
+   return items;
   },
+  releaseRetired(){for(const part of retired.splice(0))renderer.releaseGeometry(part);},
   dispose(){
    if(disposed)return;
    disposed=true;
@@ -638,14 +408,9 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
     res.image.onload=null;res.image.onerror=null;
    }
    for(const [face,entry] of cache)forget(face,entry);
-   for(const res of resources.values()){
-    if(isThree){res.material.dispose();res.texture.dispose();}
-    else gl.deleteTexture(res.texture);
-   }
+   for(const res of resources.values())renderer.releaseSurfaceTexture(res.texture);
    resources.clear();
-   for(const material of solidMaterials.values())material.dispose();
-   solidMaterials.clear();
-   if(!isThree)gl.deleteProgram(shader.program);
+   for(const part of retired.splice(0))renderer.releaseGeometry(part);
   }
  };
 }

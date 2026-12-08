@@ -299,63 +299,35 @@ globalThis.document={createElement:()=>({getContext:()=>({clearRect(){},drawImag
 try{
  const face={...sample.face,roofPositions:localRoofFace.roofPositions};
  const counts=[face.backgroundPositions.length/3,face.positions.length/3,face.roofPositions.length/3];
- const draws=[];let useImage=0;
- const gl=new Proxy({drawingBufferWidth:200,drawingBufferHeight:100,
-  getShaderParameter:()=>true,getProgramParameter:()=>true,
-  getUniformLocation:(_,name)=>name,getAttribLocation:(_,name)=>name,
-  uniform1i:(name,value)=>{if(name==='uUseImage')useImage=value;},
-  drawArrays:(_,start,count)=>draws.push([count,useImage])
- },{get:(target,key)=>key in target?target[key]:
-  typeof key==='string'&&key===key.toUpperCase()?key:
-  typeof key==='string'&&key.startsWith('create')?()=>({}):()=>{}});
+ const gl=new Proxy({},{get:(_,key)=>typeof key==='string'&&key.startsWith('create')?()=>({}):()=>{}});
  const layerA=createMapFacadeTextureLayer(testRenderer(MeshRendererA,{gl}));
  const imageA=images.find(i=>i.src?.includes('isomaru.png'));
- layerA.render([face],camera);
- assert.deepEqual(draws.splice(0),counts.map(n=>[n,0]),'A: loading fills wall, sign and roof in solid color');
+ const describe=items=>items.map(item=>[item.geometry.vertexCount,Boolean(item.surface.texture)]);
+ assert.deepEqual(describe(layerA.prepare([face])),counts.map(n=>[n,false]),'loading surfaces are solid');
  imageA.onload();
- layerA.render([face],camera);
- assert.deepEqual(draws.splice(0),[[counts[0],0],[counts[1],1],[counts[2],0]],
-  'A: after image load, the rooftop stays solid and uses sampled wall color');
- layerA.render([face],camera);draws.length=0;
- assert.equal(samples,1,'Solid RGB sample is cached across frames');
+ assert.deepEqual(describe(layerA.prepare([face])),[[counts[0],false],[counts[1],true],[counts[2],false]],'only sign has texture');
+ const again=layerA.prepare([face]);assert.equal(samples,1,'sample cached');
+ assert.equal(again[0].geometry,layerA.prepare([face])[0].geometry,'stable geometry');
  const cornerFace={...face,texture:'doutor',backgroundUV:[.04,.04],backgroundColor:0};
- const cornerImage=images.find(i=>i.src?.includes('doutor.png'));
- cornerImage.onload();
- sampleCoordinates.length=0;
- layerA.render([cornerFace],camera);
- assert.deepEqual(sampleCoordinates,[[0,0],[15,0],[0,15],[15,15]],'Default background samples the four outermost corners');
- assert.equal(samples,5,'Four corner samples are read once');
- layerA.render([cornerFace],camera);
- assert.equal(samples,5,'Corner color is cached across frames');
- draws.length=0;
- layerA.render([],camera);assert.equal(draws.length,0,'A: stale facade removed');
- layerA.dispose();
-
- const frames=[];
- class Material {constructor(options){Object.assign(this,options);}dispose(){}}
- class Geometry {constructor(){this.attributes={};}setAttribute(k,v){this.attributes[k]=v;}dispose(){}}
- class Scene {constructor(){this.children=[];}add(m){this.children.push(m);}remove(m){this.children=this.children.filter(x=>x!==m);}}
- const THREE={Scene,Texture:class {dispose(){}},MeshLambertMaterial:Material,AmbientLight:class {constructor(){this.color={set(){}};}},DirectionalLight:class {constructor(){this.color={set(){}};this.position={set(){}};}},BufferGeometry:Geometry,
-  Float32BufferAttribute:class {constructor(values,size){this.count=values.length/size;}},
-  Mesh:class {constructor(geometry,material){this.geometry=geometry;this.material=material;}},
-  Color:class {constructor(value){this.value=value;}setHex(value){this.value=value;}}};
- const layerB=createMapFacadeTextureLayer(testRenderer(MeshRendererB,{THREE,scene:{fog:null},camera:{},renderer:{
-  autoClear:true,render(scene){frames.push(scene.children.filter(m=>m.geometry).map(m=>[m.geometry.attributes.position.count,!!m.material.map]));}
- }}));
+ images.find(i=>i.src?.includes('doutor.png')).onload();
+ sampleCoordinates.length=0;layerA.prepare([cornerFace]);
+ assert.deepEqual(sampleCoordinates,[[0,0],[15,0],[0,15],[15,15]]);
+ assert.equal(samples,5);layerA.prepare([cornerFace]);assert.equal(samples,5);
+ assert.deepEqual(layerA.prepare([]),[],'stale surfaces removed');
+ layerA.releaseRetired();layerA.dispose();
+ const THREE={Texture:class {dispose(){}}};
+ const layerB=createMapFacadeTextureLayer(testRenderer(MeshRendererB,{THREE}));
  const imageB=images.filter(i=>i.src?.includes('isomaru.png')).at(-1);
- layerB.render([face],camera);
- assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: loading fills wall, sign and roof in solid color');
+ assert.deepEqual(describe(layerB.prepare([face])),counts.map(n=>[n,false]));
  imageB.onload();
- layerB.render([face],camera);
- assert.deepEqual(frames.pop(),[[counts[0],false],[counts[1],true],[counts[2],false]],
-  'B: roof uses the same solid material as sampled facade background');
+ assert.deepEqual(describe(layerB.prepare([face])),[[counts[0],false],[counts[1],true],[counts[2],false]]);
  const noLogoFace=noLogo[0];
- layerB.render([noLogoFace],camera);
- assert.deepEqual(frames.pop(),[[noLogoFace.backgroundPositions.length/3,false]],'B: no-logo wall is rendered, not hidden');
- const failedFace={...face,texture:'welcia'};
- const failedImage=images.filter(i=>i.src?.includes('welcia.png')).at(-1);
- const warn=console.warn;
- try{console.warn=()=>{};failedImage.onerror();}finally{console.warn=warn;}
+ assert.deepEqual(describe(layerB.prepare([noLogoFace])),[[noLogoFace.backgroundPositions.length/3,false]]);
+ const failedFace={...face,texture:'welcia'},failedImage=images.filter(i=>i.src?.includes('welcia.png')).at(-1);
+ const warn=console.warn;try{console.warn=()=>{};failedImage.onerror();}finally{console.warn=warn;}
+ assert.deepEqual(describe(layerB.prepare([failedFace])),counts.map(n=>[n,false]));
+ layerB.dispose();
+}finally{console.warn=warn;}
  layerB.render([failedFace],camera);
  assert.deepEqual(frames.pop(),counts.map(n=>[n,false]),'B: image error preserves solid walls and roof');
  layerB.dispose();

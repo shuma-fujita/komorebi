@@ -7,6 +7,7 @@ import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { projectSun, SUN_FRAGMENT, skyRgb } from "./SunDisplay.js";
+import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 
 export class MeshRendererB {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
@@ -30,6 +31,11 @@ export class MeshRendererB {
     this.applyLighting();
   }
   getLighting() { return this.lighting; }
+  createSurface(positions,uvs){return createSurface(positions,uvs);}
+  surfaceItem(geometry,color,texture){return surfaceItem(geometry,color,texture);}
+  createSurfaceTexture(){const T=this.THREE,t=new T.Texture();t.colorSpace=T.SRGBColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;return t;}
+  uploadSurfaceTexture(t,source){t.image=source;t.needsUpdate=true;}
+  releaseSurfaceTexture(t){t.dispose();}
   createSceneLights(scene) { return createSceneLights(this.THREE,scene); }
   syncSceneLights(lights) { syncSceneLights(lights,this.lighting); }
   litMaterial(options) { return litMaterial(this.THREE,options); }
@@ -101,6 +107,8 @@ export class MeshRendererB {
     // Descriptor colors are display RGB. Keep 60% of the previous sRGB
     // brightening, then decode for Three.js's linear working space.
     // Only the existing GPU color attribute changes; the shared descriptor is untouched.
+    if(descriptor.uvs)geometry.setAttribute("uv",new THREE.Float32BufferAttribute(descriptor.uvs,2));
+    if(descriptor.colors){
     const color=new THREE.Float32BufferAttribute(descriptor.colors,3);
     const values=color.array;
     for(let i=0;i<values.length;i++){
@@ -110,6 +118,7 @@ export class MeshRendererB {
       values[i]=mixed<=.04045?mixed/12.92:Math.pow((mixed+.055)/1.055,2.4);
     }
     geometry.setAttribute("color",color);
+    }
     geometry.computeBoundingSphere();
     this.geometries.set(descriptor,geometry);
     return geometry;
@@ -117,16 +126,24 @@ export class MeshRendererB {
 
   makeMesh(item) {
     const material=this.litMaterial({
-      vertexColors:true,side:this.THREE.DoubleSide,transparent:false,
+      vertexColors:!item.surface,side:this.THREE.DoubleSide,transparent:false,
       depthWrite:true
     });
+    if(item.surface){
+      const background=new this.THREE.Color(item.surface.color);
+      material.userData.inlayBackground=background;
+      material.onBeforeCompile=shader=>{
+        shader.uniforms.uInlayBackground={value:background};
+        shader.fragmentShader="uniform vec3 uInlayBackground;\n"+shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\n#ifdef USE_MAP\n diffuseColor.rgb=mix(uInlayBackground,diffuseColor.rgb,diffuseColor.a);\n diffuseColor.a=1.0;\n#endif");
+      };
+    }
     const mesh=new this.THREE.Mesh(this.geometryFor(item.geometry),material);
     mesh.frustumCulled=false; // Mesh bounds can be offset after a dynamic pose update.
     this.scene.add(mesh);
     return mesh;
   }
 
-  render(snapshot) {
+  render(snapshot,surfaces=[]) {
     if(!this.renderer)throw new Error("Renderer B not initialized");
     if(!Number.isSafeInteger(snapshot?.frameId) ||
        !Array.isArray(snapshot?.camera?.eye) ||
@@ -140,7 +157,7 @@ export class MeshRendererB {
     this.camera.updateProjectionMatrix();
     this.updateSun(snapshot.camera);
     const active=new Set();
-    for(const item of snapshot.objects){
+    for(const item of frameObjects(snapshot,surfaces)){
       if(item.shape!=="mesh")throw new TypeError("Renderer B supports mesh profile only");
       active.add(item.id);
       let mesh=this.meshes.get(item.id);
@@ -154,12 +171,17 @@ export class MeshRendererB {
       }
       mesh.position.set(...item.position);
       mesh.rotation.set(0,item.yaw||0,0);
+      if(item.surface){const m=mesh.material,texture=item.surface.texture||null;
+        if(m.map!==texture){m.map=texture;m.needsUpdate=true;}
+        m.color.setHex(texture?0xffffff:item.surface.color);
+        m.userData.inlayBackground.setHex(item.surface.color);
+      }
       const alpha=item.opacity;
       mesh.visible=item.visible && alpha>.005;
       mesh.material.transparent=alpha<.999;
       mesh.material.opacity=alpha;
       mesh.material.depthWrite=alpha>=.999;
-      mesh.material.needsUpdate=mesh.userData.lastTransparent!==mesh.material.transparent;
+      if(mesh.userData.lastTransparent!==mesh.material.transparent)mesh.material.needsUpdate=true;
       mesh.userData.lastTransparent=mesh.material.transparent;
     }
     for(const [id,mesh] of this.meshes)if(!active.has(id)){
