@@ -6,7 +6,7 @@
 import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
-import { projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
+import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 import { EMISSION_GLSL } from "./SurfaceEmission.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
@@ -17,6 +17,7 @@ export class MeshRendererB {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.lighting = DEFAULT_LIGHTING;
+    this.nightEmissionEnabled=false;
     this.sceneLights = null;
     this.sun = null;
     this.moon = null;
@@ -35,6 +36,7 @@ export class MeshRendererB {
 
   setLighting(input) {
     this.lighting=createLighting(input);
+    this.nightEmissionEnabled=sunDiscBelowHorizon(this.lighting.directional.direction);
     this.applyLighting();
   }
   getLighting() { return this.lighting; }
@@ -193,7 +195,7 @@ export class MeshRendererB {
     const background=item.surface?new this.THREE.Color(item.surface.color):null;
     if(background)material.userData.inlayBackground=background;
     const emission=item.surface?.emission;
-    if(emission)material.userData.surfaceEmission={uEmissionStrength:{value:emission.strength},uEmissionFull:{value:emission.full?1:0},uEmissionTint:{value:new this.THREE.Vector3(...emission.tint)},uEmissionMask:{value:emission.mask??null}};
+    if(emission)material.userData.surfaceEmission={uEmissionStrength:{value:this.nightEmissionEnabled?emission.strength:0},uEmissionFull:{value:emission.full?1:0},uEmissionTint:{value:new this.THREE.Vector3(...emission.tint)},uEmissionMask:{value:emission.mask??null}};
     // One display grade for every world material, after lighting and before fog.
     // No additional light, geometry, texture or render pass.
     material.onBeforeCompile=shader=>{
@@ -205,8 +207,10 @@ export class MeshRendererB {
         Object.assign(shader.uniforms,material.userData.surfaceEmission);
         shader.fragmentShader=`uniform float uEmissionStrength,uEmissionFull; uniform vec3 uEmissionTint; uniform sampler2D uEmissionMask;\n${EMISSION_GLSL}\n`+shader.fragmentShader;
         shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`#ifdef USE_MAP
-          float coverage=uEmissionFull>0.5?1.0:texture2D(uEmissionMask,vMapUv).r;
-          outgoingLight=addSurfaceEmission(outgoingLight,diffuseColor.rgb,uEmissionTint,uEmissionStrength,coverage);
+          if(uEmissionStrength>0.0){
+            float coverage=uEmissionFull>0.5?1.0:texture2D(uEmissionMask,vMapUv).r;
+            outgoingLight=addSurfaceEmission(outgoingLight,diffuseColor.rgb,uEmissionTint,uEmissionStrength,coverage);
+          }
           #endif
           #include <opaque_fragment>`);
       }
@@ -265,7 +269,7 @@ export class MeshRendererB {
         m.color.setHex(texture?0xffffff:item.surface.color);
         m.userData.inlayBackground.setHex(item.surface.color);
         const e=item.surface.emission,u=m.userData.surfaceEmission;
-        if(e&&u){u.uEmissionStrength.value=e.strength;u.uEmissionFull.value=e.full?1:0;u.uEmissionTint.value.set(...e.tint);u.uEmissionMask.value=e.mask??null;}
+        if(e&&u){u.uEmissionStrength.value=this.nightEmissionEnabled?e.strength:0;u.uEmissionFull.value=e.full?1:0;u.uEmissionTint.value.set(...e.tint);u.uEmissionMask.value=e.mask??null;}
       }
       const alpha=item.opacity;
       mesh.visible=item.visible && alpha>.005;

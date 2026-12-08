@@ -2,13 +2,21 @@ import {ATMOSPHERE_GLSL} from './Atmosphere.js';
 // A directional sun is projected at infinity, independent of camera translation.
 // The disc is deliberately enlarged for readability.
 const radius=Math.tan(.85*Math.PI/180);
+// The visible disc extends to the outer edge of the core, not its halo.
+// Geometric upper-limb visibility is independent of camera and occlusion.
+const CORE_EDGE=1.02;
+export const SUN_DISC_ANGULAR_RADIUS=Math.atan(radius*CORE_EDGE);
+export function sunDiscBelowHorizon(direction){
+ return Math.asin(Math.max(-1,Math.min(1,direction[1])))+SUN_DISC_ANGULAR_RADIUS<=0;
+}
 // Shared visual style for both rendering backends.
 export const SUN_HALO=4.2;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{const m=Math.hypot(...a);return m>1e-9?a.map(v=>v/m):null;};
 export function projectSun(camera,aspect,light,halo=1){
- return projectCelestial(camera,aspect,light.direction,radius,halo,halo===SUN_HALO?1.02:1);
+ if(sunDiscBelowHorizon(light.direction))return null;
+ return projectCelestial(camera,aspect,light.direction,radius,halo,halo===SUN_HALO?CORE_EDGE:1);
 }
 export function projectCelestial(camera,aspect,direction,radius,halo=1,coreEdge=1){
  if(!(aspect>0))return null;
@@ -50,7 +58,7 @@ export const SUN_FRAGMENT=`
   if(belowHorizon())discard;
   float r=length(vCorner);
   if(r>1.0)discard;
-  float core=1.0-smoothstep(.86/uHalo,1.02/uHalo,r);
+  float core=1.0-smoothstep(.86/uHalo,${CORE_EDGE}/uHalo,r);
   float inner=1.0-smoothstep(0.65/uHalo,2.0/uHalo,r);
   float outer=1.0-smoothstep(0.0,1.0,r);
   float glow=min(0.72,0.48*inner+0.38*outer);

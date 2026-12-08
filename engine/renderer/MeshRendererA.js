@@ -6,7 +6,7 @@
 import { createRenderSettings } from "./RenderSettings.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
-import { projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
+import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 import { EMISSION_GLSL } from "./SurfaceEmission.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
@@ -17,6 +17,7 @@ export class MeshRendererA {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.lighting = DEFAULT_LIGHTING;
+    this.nightEmissionEnabled=false;
     this.canvas = null;
     this.gl = null;
     this.program = null;
@@ -31,7 +32,7 @@ export class MeshRendererA {
     this.lastFrameId = -1;
   }
 
-  setLighting(input) { this.lighting=createLighting(input); }
+  setLighting(input) { this.lighting=createLighting(input); this.nightEmissionEnabled=sunDiscBelowHorizon(this.lighting.directional.direction); }
   getLighting() { return this.lighting; }
   setMoon(input) { this.moonState=createMoon(input); }
   setAtmosphereEnabled(enabled){this.atmosphereEnabled=Boolean(enabled);}
@@ -268,7 +269,7 @@ export class MeshRendererA {
     const surface=object.surface;
     gl.uniform1i(l.useImage,surface?.texture?1:0);
     gl.bindTexture(gl.TEXTURE_2D,surface?.texture||this.whiteTexture);
-    const emission=surface?.emission;
+    const emission=this.nightEmissionEnabled?surface?.emission:null;
     gl.uniform1f(l.emissionStrength,emission?.strength??0);
     if(emission?.strength>0){
       gl.uniform1f(l.emissionFull,emission.full?1:0);gl.uniform3fv(l.emissionTint,emission.tint);
