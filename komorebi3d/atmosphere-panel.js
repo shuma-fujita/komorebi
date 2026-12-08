@@ -1,19 +1,14 @@
-// Mock-only UI preview. The real sky sampler will be injected after UI approval.
+// Shared UI: sample exactly the renderer's pinned atmosphere model, without starting 3D.
+import {skyRadiance,skyDisplayRgb} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@cfd385106a79eeea43b07a653b8b44910f7c3d10/engine/renderer/AtmosphereModel.js';
+import {sunDirection} from './celestial.js';
 const NS='http://www.w3.org/2000/svg';
-const stops=[[0,['#0b1020','#121a2b','#192337']],[5,['#131d32','#29344c','#434455']],[6.5,['#526f99','#bc9690','#edaa73']],[8,['#589dd2','#95c9e5','#d6e7ed']],[12,['#65b4e6','#b4e4f5','#faffff']],[15,['#579fd5','#98c9e5','#e1e9df']],[16.4,['#658bae','#baaf91','#e5b26a']],[17,['#354364','#8b6556','#c88a50']],[18,['#141b32','#252d44','#39384a']],[20,['#0b1020','#121a2b','#192337']],[24,['#0b1020','#121a2b','#192337']]];
-const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
-export function mockSkyColor(minutes,elevation,azimuth){
- const h=minutes/60;
- let j=stops.findIndex(s=>s[0]>h);if(j<1)j=stops.length-1;
- const a=stops[j-1],b=stops[j],t=(h-a[0])/(b[0]-a[0]);
- const c=a[1].map((v,i)=>mix(v,b[1][i],t)),r=elevation/90;
- const base=r<.5?mix(c[2],c[1],r*2):mix(c[1],c[0],r*2-1);
- // Deliberately illustrative, not a scientific sky calculation.
- const warm=Math.max(0,1-Math.min(Math.abs(h-6),Math.abs(h-17))/2);
- const strength=azimuth===90?(h<12?1:0):azimuth===270?(h>12?1:0):.25;
- return mix(base,'#dca375',warm*strength*(1-r)*.18);
+export function skyColorAt(minutes,elevation,azimuth){
+ const e=elevation*Math.PI/180,a=azimuth*Math.PI/180,c=Math.cos(e);
+ // World axes: east +x, up +y, south +z; compass north is -z.
+ const view=[c*Math.sin(a),Math.sin(e),-c*Math.cos(a)];
+ return '#'+skyDisplayRgb(skyRadiance(view,sunDirection(minutes))).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
 }
-export function mountAtmosphereTabs(doc,panel,setClock,{sample=mockSkyColor,caption='UIモック・空の色は仮データ'}={}){
+export function mountAtmosphereTabs(doc,panel,setClock,{sample=skyColorAt,caption='共通大気モデル・太陽/月の円盤と霧を除く'}={}){
  const make=(tag,attrs={},text)=>{const e=doc.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(text!==undefined)e.textContent=text;return e;};
  const svg=(tag,attrs={},text)=>{const e=doc.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(text!==undefined)e.textContent=text;return e;};
  const tabs=make('div',{role:'tablist','aria-label':'Engine設定',style:'display:flex;gap:4px;width:100%;flex-shrink:0'});
@@ -59,9 +54,10 @@ export function mountAtmosphereTabs(doc,panel,setClock,{sample=mockSkyColor,capt
  function select(index){
   clock.style.display=index===0?'flex':'none';sky.style.display=index===1?'flex':'none';
   tabButtons.forEach((b,i)=>{styleButton(b,i===index);b.setAttribute('aria-selected',String(i===index));b.tabIndex=i===index?0:-1;});
-  if(index===1)render();
+  if(index===1&&!panel.closest('[hidden]'))render();
  }
  tabButtons.forEach((b,i)=>{b.addEventListener('click',()=>select(i));b.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();select(1-i);tabButtons[1-i].focus();}});});
+ panel.addEventListener('komorebi:panel-shown',()=>{if(sky.style.display!=='none')render();});
  select(1);
  return {setMinutes(value){minutes=value;slider.value=String(value);time.textContent=String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');const [x2,y2]=point(140,minutes*Math.PI/720);for(const line of [handBack,handFront]){line.setAttribute('x2',x2);line.setAttribute('y2',y2);}}};
 }

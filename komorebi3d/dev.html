@@ -775,7 +775,8 @@ import { CollisionWorld2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komor
 import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/core/CharacterMotionCore2D.js";
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
 import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=engine-panel-mock-20261208";
-import {mountEnginePanel} from "./engine-panel.js?v=engine-panel-mock-touch-20261208";
+import {mountEnginePanel} from "./engine-panel.js?v=atmosphere-tabs-mock-20261208";
+import {mountAtmosphereTabs} from "./atmosphere-panel.js?v=atmosphere-model-20261208";
 import {createDaylightController} from "./daylight.js?v=moonlight-100000x-20261224";
 import {createSolarPathGuide} from "./solar-path-guide.js?v=celestial-fixed-20261224";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
@@ -3227,7 +3228,7 @@ mountLocalStorageManager(document);
   panel.append(title,help,toolbar,frame,overlay);reserve.append(panel);
  }
 }
-mountEnginePanel(document,{onChange:minutes=>{
+mountEnginePanel(document,{mountAtmosphere:mountAtmosphereTabs,onChange:minutes=>{
  if(!daylight.setMinutes(minutes))return;
  daylight.apply(rendererA);daylight.apply(rendererB);
 }});

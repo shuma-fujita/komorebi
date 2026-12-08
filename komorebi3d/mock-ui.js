@@ -1,6 +1,6 @@
 import {mountEnginePanel} from './engine-panel.js?v=atmosphere-tabs-mock-20261208';
-import {mountAtmosphereTabs} from './atmosphere-panel.js';
-// Mock-only UI demo. No engine, WebGL, map or 3D imports.
+import {mountAtmosphereTabs} from './atmosphere-panel.js?v=atmosphere-model-20261208';
+// Mock-only UI demo. Shared pure atmosphere math; no 3D renderer, WebGL or map startup.
 import {mountTestControlsPanel,mountMockTouchInput} from './dev-panel-components.js?v=shop-list-desc-mock-20261119';
 /* Mock-only: reflect the display mode in the black game surface. */
 function renderFauxGame(state){
