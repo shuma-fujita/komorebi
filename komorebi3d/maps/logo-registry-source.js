@@ -1,5 +1,6 @@
 // Optional external logo catalog. No dependency on the external application's JavaScript.
 import {loadPublicLogoMappings,resolveLogoMapping,resolveLogoMappingEntry,validLogoDomain} from './logo-mappings.js?v=emission-settings-20261208';
+import {rasterizeEmissionMask} from './logo-emission-mask.js';
 const BASE='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const VALID_FILE=/^(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp|jpg|jpeg|avif)$/;
 const VALID_EXT=/^(?:svg|png|webp|jpg|jpeg|avif)$/;
@@ -16,6 +17,7 @@ function metadataLogoEntries(logos){
  });
 }
 const imagePromises=new Map(),imageErrors=new Map();
+const maskPromises=new Map(),maskResults=new Map();
 let catalog=null,catalogPending=null;
 const entryListeners=new Set();
 // Publish each domain as soon as its metadata is valid, without waiting
@@ -74,7 +76,9 @@ export function loadLogoRegistryCatalog(){
   const mapped=domainList(mappings),records=new Map();
   const rows=mapped.size?(await readRegistryIndex())
    .filter(row=>row&&validLogoDomain(row.domain)&&mapped.has(row.domain)):[];
-  catalog={mappings,records};
+  const maskedDomains=new Set([...Object.values(mappings.logos),...Object.values(mappings.stores)]
+   .filter(entry=>entry.emission?.enabled&&entry.emission.mode==='logo'&&entry.emission.intensity>0).map(entry=>entry.domain));
+  catalog={mappings,records,maskedDomains};
   // There is no final Promise.all barrier: each result becomes visible and
   // notifies the map independently. The game never awaits the whole catalog.
   for(const row of rows){
@@ -160,6 +164,24 @@ export function registryLogoForId(id){
   background:match[4]&&match[4]!=='auto'?'#'+match[4]:'auto'};
  const choice=registryLogoChoice(match[1],match[2]==='symbol',settings);
  return choice?.id===id?choice:null;
+}
+// Source masks are shared by URL across display variants, renderers and map generations.
+// Full-panel mode needs no pixel mask; it uses a constant coverage in the later renderer.
+export function prepareRegistryEmissionMask(id,image,runWork=work=>work()){
+ const choice=registryLogoForId(id);
+ if(!choice||!catalog?.maskedDomains.has(choice.domain))return Promise.resolve(null);
+ const key=choice.url;
+ if(maskPromises.has(key))return maskPromises.get(key);
+ const job=Promise.resolve().then(()=>runWork(()=>rasterizeEmissionMask(image))).then(result=>{
+  maskResults.set(key,result);return result;
+ }).catch(error=>{
+  // Cancelled layer work may be retried by another renderer. Never fail normal logo loading.
+  maskPromises.delete(key);console.warn('Optional emission mask unavailable:',id,error?.message||error);return null;
+ });
+ maskPromises.set(key,job);return job;
+}
+export function getRegistryEmissionMask(id){
+ const choice=registryLogoForId(id);return choice?maskResults.get(choice.url)??null:null;
 }
 export function registryImageError(id){return imageErrors.get(id)||null;}
 export function loadRegistryLogoImage(id){

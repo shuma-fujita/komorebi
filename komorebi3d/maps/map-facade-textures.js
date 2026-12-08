@@ -3,7 +3,7 @@ import {measureStartup} from './startup-profile.js?v=registry-batch-20261207';
 // Opaque solid wall bands and PNG logo inlays share one facade plane.
 // Keep the fixed Engine mesh contract unchanged.
 import {loadWikidataLogo,reportWikidataLogoStage} from './wikidata-logo.js?v=commons-edge-v1-20261128';
-import {registryLogoForId,loadRegistryLogoImage} from './logo-registry-source.js?v=emission-settings-20261208';
+import {registryLogoForId,loadRegistryLogoImage,prepareRegistryEmissionMask} from './logo-registry-source.js?v=emission-settings-20261208';
 import {reverseCommonsColors,prepareRemoteLogoDisplay} from './logo-color-reverse.js?v=startup-direct-20261207';
 import {WIKIDATA_SIGN_OVERRIDES} from '../objects/buildings/logos/wikidata-sign-config.js?v=logo-reversed-bool-v2-20261205';
 // Commons-only brands have null PNG URLs; existing brands retain local PNG fallbacks.
@@ -321,6 +321,7 @@ export function createMapFacadeTextureLayer(renderer,{workQueue=null}={}){
      resource.commonsCornerColor=prepared?.background??signOverride?.background??reverse?.background??corners.color;
      if(wikidataId)reportWikidataLogoStage(wikidataId,'adoptedColor','success',resource.commonsCornerColor===null?'判定不可（従来色）':'#'+resource.commonsCornerColor.toString(16).padStart(6,'0'));
      resource.dynamicReady=true;
+     if(registryId)void prepareRegistryEmissionMask(registryId,remote,work=>runImageWork(()=>measureStartup('logo:emission-mask',name,work)));
      if(wikidataId)reportWikidataLogoStage(wikidataId,backend,'success');
     }
     else throw Error('Texture upload did not complete');

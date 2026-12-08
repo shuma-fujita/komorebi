@@ -92,3 +92,16 @@ assert.equal(svgSecondaryContrastReplacement([255,0,1],[16,1,105]),null);
 assert.equal(svgSecondaryContrastReplacement([185,185,185],[16,1,105]),null);
 assert.equal(svgSecondaryContrastReplacement([0,0,0],[140,140,140]),null);
 console.log('SVG secondary contrast safety: PASS');
+
+// Independent source-mask contracts: source alpha, opaque background, ambiguity and immutability.
+import {extractEmissionMask} from '../komorebi3d/maps/logo-emission-mask.js';
+{
+ const input=sample(12,8,(x,y)=>x>2&&x<9&&y>1&&y<6?[20,50,100,255]:[255,255,255,0]);
+ const before=input.pixels.slice();const result=extractEmissionMask(input.pixels,12,8);
+ assert.equal(result.method,'alpha');assert.equal(result.mask[0],0);assert.equal(result.mask[4*12+5],255);assert.deepEqual(input.pixels,before);
+ const opaque=sample(12,8,(x,y)=>x>2&&x<9&&y>1&&y<6?[20,50,100,255]:[255,255,255,255]);
+ const mask=extractEmissionMask(opaque.pixels,12,8);assert.equal(mask.method,'background');assert.equal(mask.mask[0],0);assert.equal(mask.mask[4*12+5],255);
+ const uniform=sample(12,8,()=>[255,255,255,255]);assert.ok(extractEmissionMask(uniform.pixels,12,8).mask.every(v=>v===0));
+ assert.throws(()=>extractEmissionMask(new Uint8Array(3),1,1));
+ console.log('Emission source mask alpha, opaque background, safe fallback and immutability: PASS');
+}
