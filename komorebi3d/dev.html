@@ -768,7 +768,7 @@ button.panel-add-button{color:var(--g-accent)}
 import { InputManager } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/input/InputManager.js";
 import { TouchStick } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/input/TouchStick.js";
 import { FollowCameraRig } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/camera/FollowCameraRig.js";
-import { createRenderer } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@58fda23a547607efbb1a579add540d2727448803/engine/renderer/RendererFactory.js";
+import { createRenderer } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@655c70d0826bd404d9211c6d2bdf344c4efdc369/engine/renderer/RendererFactory.js";
 import { createMeshGeometry, createMeshRenderSnapshot } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/renderer/MeshRenderSnapshot.js";
 import { GroundBounds } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/collision/GroundBounds.js";
 import { CollisionWorld2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/collision/CollisionWorld2D.js";
@@ -791,7 +791,7 @@ import {loadLogoRegistryCatalog,getLogoRegistryCatalog,registryImageError,subscr
 import {advanceRemoteLogoCandidates,partitionRemoteLogoCandidates,enqueueRemoteLogoCandidate} from "./maps/remote-logo-queue.js?v=logo-publish-unified-20261204";
 import {priorityDistanceSq,comparePriority,shouldReprioritize} from "./maps/map-priority.js?v=shared-distance-v1-20261129";
 import {createLogoWorkQueue} from "./maps/logo-work-queue.js";
-import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=shared-lighting-sun-20261208";
+import {createMapFacadeTextureLayer,prepareFacadeImageMetadata} from "./maps/map-facade-textures.js?v=world-lighting-20261208";
 import {loadWikidataLogo} from "./maps/wikidata-logo.js?v=commons-edge-v1-20261128";
 import {matsudoCameraNear,MATSUDO_FAR_M} from "./maps/matsudo-camera-depth.js?v=adaptive-near-v2-20261124";
 import {createMapLabels,oauthLoginResume} from "./maps/map-labels.js?v=oauth-resume-20261206";
@@ -1569,7 +1569,7 @@ function teleportToTestSpot(name){
  publishRuntimeStatus('collision-status','テスト位置：'+spotNames[name]);
  publishGameState();return true;
 }
-const parts=[];function part(name,offset=[0,0,0]){const m={p:[],n:[],c:[]};parts.push({name,m,offset});return m}function rgb(c){return[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]}function tri(m,a,b,c,col){const u=b.map((v,i)=>v-a[i]),v=c.map((w,i)=>w-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;for(const p of [a,b,c]){m.p.push(...p);m.n.push(...n.map(v=>v/l));m.c.push(...rgb(col))}}function quad(m,a,b,c,d,col){tri(m,a,b,c,col);tri(m,a,c,d,col)}function cube(m,x,y,z,w,h,d,col){const l=x-w/2,r=x+w/2,f=z+d/2,b=z-d/2,t=y+h;quad(m,[l,y,f],[r,y,f],[r,t,f],[l,t,f],col);quad(m,[r,y,b],[l,y,b],[l,t,b],[r,t,b],col);quad(m,[l,y,b],[l,y,f],[l,t,f],[l,t,b],col);quad(m,[r,y,f],[r,y,b],[r,t,b],[r,t,f],col);quad(m,[l,t,f],[r,t,f],[r,t,b],[l,t,b],col);quad(m,[l,y,b],[r,y,b],[r,y,f],[l,y,f],col)}function ellipsoid(m,x,y,z,rx,ry,rz,col,lat=10,lon=14){const p=(a,b)=>[x+rx*Math.sin(a)*Math.cos(b),y+ry*Math.cos(a),z+rz*Math.sin(a)*Math.sin(b)];for(let i=0;i<lat;i++)for(let j=0;j<lon;j++){const a=p(i*Math.PI/lat,j*2*Math.PI/lon),b=p((i+1)*Math.PI/lat,j*2*Math.PI/lon),c=p(i*Math.PI/lat,(j+1)*2*Math.PI/lon),d=p((i+1)*Math.PI/lat,(j+1)*2*Math.PI/lon);tri(m,a,b,c,col);tri(m,c,b,d,col)}}function sphere(m,x,y,z,r,col){ellipsoid(m,x,y,z,r,r,r,col)}function slab(m,a,b,c,d,t,col){const down=p=>[p[0],p[1]-t,p[2]];quad(m,a,b,c,d,col);quad(m,down(d),down(c),down(b),down(a),0x49352e);for(const [u,v] of [[a,b],[b,c],[c,d],[d,a]])quad(m,u,v,down(v),down(u),0x49352e)}
+const parts=[];function part(name,offset=[0,0,0]){const m={p:[],n:[],c:[]};parts.push({name,m,offset});return m}function rgb(c){return[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]}function tri(m,a,b,c,col){const u=b.map((v,i)=>v-a[i]),v=c.map((w,i)=>w-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;for(const p of [a,b,c]){m.p.push(...p);m.n.push(...n.map(v=>v/l));m.c.push(...rgb(col))}}function quad(m,a,b,c,d,col){tri(m,a,b,c,col);tri(m,a,c,d,col)}function cube(m,x,y,z,w,h,d,col){const l=x-w/2,r=x+w/2,f=z+d/2,b=z-d/2,t=y+h;quad(m,[l,y,f],[r,y,f],[r,t,f],[l,t,f],col);quad(m,[r,y,b],[l,y,b],[l,t,b],[r,t,b],col);quad(m,[l,y,b],[l,y,f],[l,t,f],[l,t,b],col);quad(m,[r,y,f],[r,y,b],[r,t,b],[r,t,f],col);quad(m,[l,t,f],[r,t,f],[r,t,b],[l,t,b],col);quad(m,[l,y,b],[r,y,b],[r,y,f],[l,y,f],col)}function ellipsoid(m,x,y,z,rx,ry,rz,col,lat=10,lon=14){const p=(a,b)=>[x+rx*Math.sin(a)*Math.cos(b),y+ry*Math.cos(a),z+rz*Math.sin(a)*Math.sin(b)];for(let i=0;i<lat;i++)for(let j=0;j<lon;j++){const a=p(i*Math.PI/lat,j*2*Math.PI/lon),b=p((i+1)*Math.PI/lat,j*2*Math.PI/lon),c=p(i*Math.PI/lat,(j+1)*2*Math.PI/lon),d=p((i+1)*Math.PI/lat,(j+1)*2*Math.PI/lon);tri(m,a,c,b,col);tri(m,c,d,b,col)}}function sphere(m,x,y,z,r,col){ellipsoid(m,x,y,z,r,r,r,col)}function slab(m,a,b,c,d,t,col){const down=p=>[p[0],p[1]-t,p[2]];quad(m,a,b,c,d,col);quad(m,down(d),down(c),down(b),down(a),0x49352e);for(const [u,v] of [[a,b],[b,c],[c,d],[d,a]])quad(m,u,v,down(v),down(u),0x49352e)}
 const floor=part('ground');cube(floor,ground.centerX,-.22,ground.centerZ,ground.width,.22,ground.depth,0x9fce8d);const tree=part('tree',[-18,0,-40]);cube(tree,0,0,0,.8,4.4,.8,0x97714d);for(const p of [[0,5,0,1.8],[-1,4.5,0,1.4],[1,4.5,0,1.4],[0,6,0,1.4]])sphere(tree,...p,0x78bb7c);
 
  // Tree v1/v2/v3 compare along the northern edge; v2 also occupies v1's former spot.
@@ -2090,22 +2090,22 @@ function refreshEditorPreviewRemoteLogos(){
   catch(error){console.warn('編集プレビューのロゴ差し替え失敗',error);}
  }
 }
-function renderFacadeTextureLayer(screen,renderer,snapshot){
- if(activeWorld==='forest')return;
+function prepareFacadeTextureLayer(screen,renderer){
+ if(activeWorld==='forest')return [];
  const source=activeOsmEditors>0&&matsudoMaps.new?'new':screenConfigs[screen].map;
  const preview=activeOsmEditors>0&&editorBuildingPreview?(screen==='A'?editorBuildingPreview.before:editorBuildingPreview.after):null;
  const faces=preview?preview.texturedFaces:matsudoMaps[source]?.texturedFaces;
  const visibleWorlds=[...wantedMapSources()].map(key=>matsudoMaps[key]).filter(Boolean);
  const hasPending=visibleWorlds.some(world=>world?.genericPending?.size);
- if(!faces?.length&&!hasPending&&!preview?.logoCandidates?.length&&!facadeTextureLayers[screen])return;
+ if(!faces?.length&&!hasPending&&!preview?.logoCandidates?.length&&!facadeTextureLayers[screen])return [];
  if(!facadeTextureLayers[screen])
   facadeTextureLayers[screen]=createMapFacadeTextureLayer(renderer,{workQueue:facadeLogoWorkQueue});
- measureStartup("facade:draw:"+screen,source,()=>facadeTextureLayers[screen].render(faces,snapshot.camera));
+ const surfaces=measureStartup("facade:prepare:"+screen,source,()=>facadeTextureLayers[screen].prepare(faces));
  if(preview){
   // Suspend unrelated map-logo work while editing; only the selected building
   // requests images. In-flight map downloads can finish and are reused later.
   refreshEditorPreviewRemoteLogos();
-  return;
+  return surfaces;
  }
  // Each renderer prepares remote textures independently, even for the other
  // source's map. A hidden renderer must not block the visible one.
@@ -2164,6 +2164,7 @@ function renderFacadeTextureLayer(screen,renderer,snapshot){
    swappedThisFrame=true;
   }
  }
+ return surfaces;
 }
 function refreshMapFilenameIndicators(){
  for(const screen of ['A','B']){
@@ -3269,13 +3270,15 @@ function frame(t){
    const frameId=++renderFrameId;
    if(renderMode!=='B'&&okA){
     const snapshot=measureStartup("game:snapshot:A","",()=>productRenderSnapshot('A',frameId));
-     measureStartup("game:engine:A","",()=>rendererA.render(snapshot));
-     measureStartup("game:facade:A","",()=>renderFacadeTextureLayer('A',rendererA,snapshot));
+     const surfaces=measureStartup("game:facade:A","",()=>prepareFacadeTextureLayer('A',rendererA));
+     measureStartup("game:engine:A","",()=>rendererA.render(snapshot,surfaces));
+     facadeTextureLayers.A?.releaseRetired();
    }
    if(renderMode!=='A'&&okB){
     const snapshot=measureStartup("game:snapshot:B","",()=>productRenderSnapshot('B',frameId));
-     measureStartup("game:engine:B","",()=>rendererB.render(snapshot));
-     measureStartup("game:facade:B","",()=>renderFacadeTextureLayer('B',rendererB,snapshot));
+     const surfaces=measureStartup("game:facade:B","",()=>prepareFacadeTextureLayer('B',rendererB));
+     measureStartup("game:engine:B","",()=>rendererB.render(snapshot,surfaces));
+     facadeTextureLayers.B?.releaseRetired();
    }
    const a=renderMode!=='B'&&okA?rendererA.lastFrameId:'―';
    const b=renderMode!=='A'&&okB?rendererB.lastFrameId:'―';
