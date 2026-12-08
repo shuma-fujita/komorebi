@@ -311,5 +311,17 @@
       }
     }
   },
-  "stores": {}
+  "stores": {
+    "node/11887851453": {
+      "domain": "jp.toridoll.com",
+      "horizontal": {
+        "background": "auto",
+        "reversed": false
+      },
+      "symbol": {
+        "background": "auto",
+        "reversed": false
+      }
+    }
+  }
 }
