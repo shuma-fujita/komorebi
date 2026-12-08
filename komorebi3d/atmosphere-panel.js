@@ -1,5 +1,5 @@
 // Shared UI: sample exactly the renderer's pinned atmosphere model, without starting 3D.
-import {skyRadiance,skyDisplayRgb} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@e53fc7742e45c11cc1ce8266c4b5e68ee1ebe4ee/engine/renderer/AtmosphereModel.js';
+import {skyRadiance,skyDisplayRgb} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@78727cb502a40eab470b000359ab88bcc6722604/engine/renderer/AtmosphereModel.js';
 import {sunDirection} from './celestial.js';
 const NS='http://www.w3.org/2000/svg';
 export function skyColorAt(minutes,elevation,azimuth){
