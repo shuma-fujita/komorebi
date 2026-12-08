@@ -1,4 +1,5 @@
-import {mountEnginePanel} from './engine-panel.js?v=engine-panel-mock-touch-20261208';
+import {mountEnginePanel} from './engine-panel.js?v=atmosphere-tabs-mock-20261208';
+import {mountAtmosphereTabs} from './atmosphere-panel.js';
 // Mock-only UI demo. No engine, WebGL, map or 3D imports.
 import {mountTestControlsPanel,mountMockTouchInput} from './dev-panel-components.js?v=shop-list-desc-mock-20261119';
 /* Mock-only: reflect the display mode in the black game surface. */
@@ -69,7 +70,7 @@ mountLocalStorageManager(document,{readOnly:true});
  }
 }
 // Mock-first: mount the optional Engine panel before the layout parks it.
-mountEnginePanel(document);
+mountEnginePanel(document,{mountAtmosphere:mountAtmosphereTabs});
 mountDefaultPanelLayoutEditor(document);
 mountMockTouchInput(document.querySelector('.landscape-game'));
 

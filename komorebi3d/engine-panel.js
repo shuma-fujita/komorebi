@@ -5,7 +5,7 @@ export function wrapDayMinutes(value){
 export function dialDelta(previous,next){
  return ((next-previous+540)%360)-180;
 }
-export function mountEnginePanel(doc,{onChange=()=>{}}={}){
+export function mountEnginePanel(doc,{onChange=()=>{},mountAtmosphere=null}={}){
  const reserve=doc.getElementById('panel-reserve');
  if(!reserve)return null;
  const panel=doc.createElement('section');
@@ -73,6 +73,7 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
   dial.setAttribute('aria-valuenow',String(minutes));dial.setAttribute('aria-valuetext',time);
   for(const button of panel.querySelectorAll('[data-day-preset]'))button.setAttribute('aria-pressed',String(Number(button.dataset.dayPreset)===minutes));
   if(changed&&notify)onChange(minutes);
+  atmosphere?.setMinutes(minutes);
  }
  function angle(event){
   const rect=dial.getBoundingClientRect(),x=event.clientX-rect.left-rect.width/2,y=event.clientY-rect.top-rect.height/2;
@@ -108,6 +109,7 @@ export function mountEnginePanel(doc,{onChange=()=>{}}={}){
  panel.addEventListener('click',event=>{
   const button=event.target.closest('[data-day-preset]');if(button)setMinutes(Number(button.dataset.dayPreset));
  });
+ const atmosphere=mountAtmosphere?.(doc,panel,setMinutes)??null;
  setMinutes(720,false);
  return {getMinutes:()=>minutes,setMinutes};
 }
