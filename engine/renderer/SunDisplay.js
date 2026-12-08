@@ -7,21 +7,22 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{const m=Math.hypot(...a);return m>1e-9?a.map(v=>v/m):null;};
 export function projectSun(camera,aspect,light,halo=1){
+ return projectCelestial(camera,aspect,light.direction,radius,halo,halo===SUN_HALO_RICH?1.02:1);
+}
+export function projectCelestial(camera,aspect,direction,radius,halo=1,coreEdge=1){
  if(!(aspect>0))return null;
  const forward=unit(camera.target.map((v,i)=>v-camera.eye[i]));
  if(!forward)return null;
  const right=unit(cross(forward,[0,1,0]))??[1,0,0],up=cross(right,forward);
- const depth=dot(light.direction,forward);
+ const depth=dot(direction,forward);
  if(depth<=1e-6)return null;
  const f=1/Math.tan(camera.fovDegrees*Math.PI/360);
- const center=[dot(light.direction,right)*f/(depth*aspect),dot(light.direction,up)*f/depth];
+ const center=[dot(direction,right)*f/(depth*aspect),dot(direction,up)*f/depth];
  const size=[radius*f*halo/(depth*aspect),radius*f*halo/depth];
  if(Math.abs(center[0])>1+size[0]||Math.abs(center[1])>1+size[1])return null;
  // World-space ray elevation across the projected quad (not screen Y).
- const horizon=[radius*halo*right[1],radius*halo*up[1],light.direction[1]];
+ const horizon=[radius*halo*right[1],radius*halo*up[1],direction[1]];
  const span=Math.hypot(horizon[0],horizon[1])/halo;
- // Keep the original rich core's 1.02 outer edge.
- const coreEdge=halo===SUN_HALO_RICH?1.02:1;
  if(horizon[2]+span*coreEdge<=0)return null;
  const visible=span>0?Math.max(0,Math.min(1,(horizon[2]+span*coreEdge)/(2*span*coreEdge))):1;
  return {center,size,horizon,visible};

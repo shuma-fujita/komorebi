@@ -8,6 +8,7 @@ import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
+import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 
 export class MeshRendererA {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
@@ -18,6 +19,8 @@ export class MeshRendererA {
     this.gl = null;
     this.program = null;
     this.sun = null;
+    this.moon = null;
+    this.moonState = null;
     this.whiteTexture = null;
     this.buffers = new Map();
     this.lastFrameId = -1;
@@ -25,6 +28,7 @@ export class MeshRendererA {
 
   setLighting(input) { this.lighting=createLighting(input); }
   getLighting() { return this.lighting; }
+  setMoon(input) { this.moonState=createMoon(input); }
   get lightingGLSL() { return LIGHTING_GLSL; }
   createSurface(positions,uvs){return createSurface(positions,uvs);}
   surfaceItem(geometry,color,texture){return surfaceItem(geometry,color,texture);}
@@ -96,6 +100,7 @@ export class MeshRendererA {
       }`;
     this.program=makeProgram(gl,vs,fs);
     this.initializeSun();
+    this.initializeMoon();
     this.whiteTexture=this.createSurfaceTexture();
     const p=this.program;
     this.location={
@@ -156,6 +161,35 @@ export class MeshRendererA {
     gl.vertexAttribPointer(s.corner,2,gl.FLOAT,false,0,0);
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.disableVertexAttribArray(s.corner);
+    gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
+  }
+
+  initializeMoon(){
+    const gl=this.gl;
+    const program=makeProgram(gl,`
+      attribute vec2 aCorner;
+      uniform vec2 uCenter,uSize;
+      varying vec2 vCorner;
+      void main(){vCorner=aCorner;gl_Position=vec4(uCenter+aCorner*uSize,0.0,1.0);}
+    `,MOON_FRAGMENT);
+    this.moon={program,corner:gl.getAttribLocation(program,"aCorner"),
+      center:gl.getUniformLocation(program,"uCenter"),size:gl.getUniformLocation(program,"uSize"),
+      horizon:gl.getUniformLocation(program,"uHorizon"),sun:gl.getUniformLocation(program,"uSun"),
+      sky:gl.getUniformLocation(program,"uSky")};
+  }
+  drawMoon(camera,aspect){
+    const p=projectMoon(camera,aspect,this.moonState);
+    if(!p||!this.moon||!this.sun)return;
+    const gl=this.gl,m=this.moon;
+    gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+    gl.useProgram(m.program);
+    gl.uniform2fv(m.center,p.center);gl.uniform2fv(m.size,p.size);
+    gl.uniform3fv(m.horizon,p.horizon);gl.uniform3fv(m.sun,p.sun);
+    gl.uniform3fv(m.sky,skyRgb(this.renderSettings?.background?.color));
+    gl.bindBuffer(gl.ARRAY_BUFFER,this.sun.buffer);gl.enableVertexAttribArray(m.corner);
+    gl.vertexAttribPointer(m.corner,2,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.disableVertexAttribArray(m.corner);
     gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
   }
 
@@ -220,6 +254,7 @@ export class MeshRendererA {
     );
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     this.drawSun(cam,aspect);
+    this.drawMoon(cam,aspect);
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.location.matrix,false,matrix);
     gl.uniformMatrix4fv(this.location.view,false,view);
@@ -265,6 +300,7 @@ export class MeshRendererA {
     }
     this.buffers.clear();
     if(this.sun){this.gl.deleteBuffer(this.sun.buffer);this.gl.deleteProgram(this.sun.program);this.sun=null;}
+    if(this.moon){this.gl.deleteProgram(this.moon.program);this.moon=null;}
     if(this.whiteTexture)this.gl.deleteTexture(this.whiteTexture);
     this.whiteTexture=null;
     if(this.program)this.gl.deleteProgram(this.program);
