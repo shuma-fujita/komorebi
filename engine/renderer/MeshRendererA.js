@@ -9,8 +9,6 @@ import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBacken
 import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
 import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 import { EMISSION_GLSL, GLOW_GLSL } from "./SurfaceEmission.js";
-import {wantsBloom} from "./ScreenBloom.js";
-import {createRawBloom} from "./RawScreenBloom.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereLocations,bindAtmosphere} from "./Atmosphere.js";
 
@@ -347,10 +345,6 @@ export class MeshRendererA {
       }
     }
     gl.depthMask(true);
-    if(!this.bloomFailed&&wantsBloom(this.nightEmissionEnabled,surfaces)){
-      try{this.bloom??=createRawBloom(gl,makeProgram);this.bloom.render();}
-      catch(error){this.bloomFailed=true;this.bloom?.dispose();this.bloom=null;console.warn('Optional screen bloom unavailable',error);}
-    }
     this.lastFrameId=snapshot.frameId;
   }
 
@@ -375,7 +369,6 @@ export class MeshRendererA {
     if(this.moon){this.gl.deleteProgram(this.moon.program);this.moon=null;}
     if(this.sky){this.gl.deleteProgram(this.sky.program);this.sky=null;}
     if(this.whiteTexture)this.gl.deleteTexture(this.whiteTexture);
-    this.bloom?.dispose();this.bloom=null;
     this.whiteTexture=null;
     if(this.program)this.gl.deleteProgram(this.program);
     this.canvas=null;this.gl=null;this.program=null;
