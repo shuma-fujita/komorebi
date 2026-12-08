@@ -774,7 +774,8 @@ import { GroundBounds } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@
 import { CollisionWorld2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/collision/CollisionWorld2D.js";
 import { CharacterMotionCore2D } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@56bb2bc2743f5a4441fa28783becf4e6fa6fbc4e/engine/core/CharacterMotionCore2D.js";
 import {createGameView,mountRuntimeStatusPanel,mountTestControlsPanel} from "./dev-panel-components.js?v=matsudo-2km-ab-20261120";
-import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=storage-four-slots-20261122";
+import {mountDefaultPanelLayoutEditor} from "./dev-panel-layout.js?v=engine-panel-mock-20261208";
+import {mountEnginePanel} from "./engine-panel.js?v=engine-panel-mock-touch-20261208";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
 import {matchingBuildingGeometry,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,matchingTransportGeometry} from "./maps/map-geometry-share.js?v=production-share-3";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=geofabrik-generations-20261207";
@@ -3219,6 +3220,7 @@ mountLocalStorageManager(document);
   panel.append(title,help,toolbar,frame,overlay);reserve.append(panel);
  }
 }
+mountEnginePanel(document);
 mountDefaultPanelLayoutEditor(document);
 function frame(t){
  startupFrame(addMapDebug,!document.hidden);

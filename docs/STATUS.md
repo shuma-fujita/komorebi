@@ -1,6 +1,6 @@
 # 🌳 Komorebi 3D｜現在地・次の開発
 
-> 更新：2026-12-07。正本はGitHub main。最初に [docs/rules/](rules/README.md) を全て読み、必要な最新コードを確認する。過去の経緯はGit履歴を参照。
+> 更新：2026-12-08。正本はGitHub main。最初に [docs/rules/](rules/README.md) を全て読み、必要な最新コードを確認する。過去の経緯はGit履歴を参照。
 
 ## 1. 現在の開発状況
 
@@ -14,6 +14,11 @@
 
 ## 2. 未完了の開発タスク
 ユーザーの希望を優先し、以下を勝手に全て着手しない。
+
+### 共通日照システム（開発中）
+- Step 1〜2：調査・設計承認済み。既存照明を完全置換し、UI／Komorebi日照管理／汎用Engine照明の3層。森・松戸、WebGL A・Three.js B、全3D資材とロゴを対象とし、A/B同時反映。地図・画像・geometry再生成なし。太陽方向は当初固定、将来変更可能。空・霧・天候・落ち影・人工照明は対象外。
+- Step 3：Engineパネルmock d770f5a、ユーザー実機PASS。12時間文字盤2周で24時間、中央時刻・つまみのみ、手動、初期12:00、操作中WebViewスクロール抑止。承認済みUIをdevにも反映、照明未接続。devのActions・配信・実機確認待ち。
+- 次：Step 4 旧照明撤去・無照明実機確認、Renderer C専用資材廃止。Step 5 汎用照明、Step 6 ロゴ等、Step 7 日照接続、Step 8 総合検証、Step 9 正式採用。夜間はどうぶつの森の深夜程度の視認性を目標。Q25で照明関連改修・Renderer参照更新のみ許可、Q23でC専用コード・テスト・記述の廃止許可。その他の保護対象を維持。
 
 ### 新旧マップ世代管理・生成制御（新計画）
 - Step 1：松戸0_0・上野-6_-4のGeofabrik生成と一括公開対応。実データ2タイル生成・一括公開確認済み（B 47794931439、C 47807247350）。
@@ -53,7 +58,7 @@
 - 近距離優先・段階生成・移動時再優先化・POI早期公開・遠方バッチ集約（Step 5-G）は実装済み。繰り返さない。
 
 ## 3. 現行仕様
-- ゲーム：[dev.html](../komorebi3d/dev.html)、森／松戸、ヘリ、A=WebGL、B=Three.js。UIはbuild-ui.mjsと共通部品、4枠・6種類のパネル。mockは3Dなし・ストレージ読み取り専用。
+- ゲーム：[dev.html](../komorebi3d/dev.html)、森／松戸、ヘリ、A=WebGL、B=Three.js。UIはbuild-ui.mjsと共通部品、4枠・7種類のパネル。mockは3Dなし・ストレージ読み取り専用。
 - 地図：map-loader.js、Geofabrik前回/最新世代の静的JSONを独立取得、起動時Overpassなし。map-builder.js / map-labels.js / map-occupants.js、6ms生成予算・rAF+setTimeout維持。自動選択200m・探索80ms/安定120ms、タップ距離制限なし。
 - OSM：TEST/PROD別認証キー・Client ID、OAuth/PKCE共通。version競合HTTP409、確認差分のみ適用、未変更タグ保持、自動再送信なし、送信中操作制御。
 - 保存：osm-pending-changes.js、komorebi3d:osm-tag-changes:v2:<type>/<id>（1要素1キー）。{type,id,osmVersion,changes,baseTags}、null=未送信・正整数=本番成功。連続編集は最初のbaseTagsと累積changes保持。旧v2移行/削除なし、旧baseTags:null対応。店舗名changes→baseTags。新地図へ一度重畳、本番version以上/手動タグ一致で自動開放。手動保存・開放維持。
