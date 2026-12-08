@@ -105,7 +105,7 @@ export class MeshRendererA {
     if(this.buffers.has(geometry))return this.buffers.get(geometry);
     const gl=this.gl,buffers={};
     for(const [key,values] of [
-      ["position",geometry.positions],["color",geometry.colors]
+      ["position",geometry.positions],["normal",geometry.normals],["color",geometry.colors]
     ]){
       const buffer=gl.createBuffer();
       if(!buffer)throw new Error("Renderer A: buffer allocation failed");

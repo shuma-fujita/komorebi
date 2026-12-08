@@ -53,7 +53,18 @@ export class MeshRendererB {
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute("position",new THREE.Float32BufferAttribute(descriptor.positions,3));
     geometry.setAttribute("normal",new THREE.Float32BufferAttribute(descriptor.normals,3));
-    geometry.setAttribute("color",new THREE.Float32BufferAttribute(descriptor.colors,3));
+    // Descriptor colors are display RGB. Keep 60% of the previous sRGB
+    // brightening, then decode for Three.js's linear working space.
+    // Only the existing GPU color attribute changes; the shared descriptor is untouched.
+    const color=new THREE.Float32BufferAttribute(descriptor.colors,3);
+    const values=color.array;
+    for(let i=0;i<values.length;i++){
+      const v=values[i];
+      const encoded=v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055;
+      const mixed=v+.6*(encoded-v);
+      values[i]=mixed<=.04045?mixed/12.92:Math.pow((mixed+.055)/1.055,2.4);
+    }
+    geometry.setAttribute("color",color);
     geometry.computeBoundingSphere();
     this.geometries.set(descriptor,geometry);
     return geometry;
