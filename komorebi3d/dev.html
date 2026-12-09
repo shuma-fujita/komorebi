@@ -3121,7 +3121,8 @@ function ensureScreen(screen){
   const sharedSettings={fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:fogStart,end:maxFogDistance},background:{color:'#c0d6c5'},
    // Fixed world-space coverage; camera altitude changes do not refit light projection.
    shadow:{center:[0,0,0],radius:activeWorld==='forest'?220:1600}};
-  const instance=await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
+  const useVolume=engine==='A'&&activeWorld!=='forest'&&new URLSearchParams(location.search).get('shadow')==='volume';
+  const instance=useVolume?new (await import('./experimental-volume-renderer.js')).ExperimentalVolumeRenderer({settings:sharedSettings}):await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
   instance.setAtmosphereEnabled(true);
   daylight.apply(instance);
   try{await instance.initialize({canvas:isA?gameView.canvasA:gameView.canvasB});
@@ -3134,7 +3135,7 @@ function ensureScreen(screen){
   daylight.apply(instance);
   if(isA){rendererA=instance;okA=true;}else{rendererB=instance;okB=true;}
   publishRuntimeStatus(isA?'ea':'eb','');
-  publishRuntimeStatus('renderer-status','🎨 画面'+screen+' / Engine '+engine+' 準備OK');
+  publishRuntimeStatus('renderer-status','🎨 画面'+screen+' / Engine '+engine+(useVolume?' [Shadow Volume]':'')+' 準備OK');
   if(engine==='B'){
    const diagnostic=document.getElementById('launch-diagnostic');
    if(diagnostic)diagnostic.textContent='診断：Engine Input・Camera・Renderer準備完了';
