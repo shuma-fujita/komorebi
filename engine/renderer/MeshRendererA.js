@@ -14,6 +14,7 @@ import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 import { EMISSION_GLSL, GLOW_GLSL } from "./SurfaceEmission.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereLocations,bindAtmosphere} from "./Atmosphere.js";
+import {SKY_GUIDE_FRAGMENT,createSkyGuideProjector} from "./SkyPathGuide.js";
 
 export class MeshRendererA {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
@@ -33,6 +34,7 @@ export class MeshRendererA {
     this.atmosphereEnabled=false;
     this.atmosphereState=null;
     this.sky=null;
+    this.skyGuide=null;
     this.whiteTexture = null;
     this.shadows=null;
     this.buffers = new Map();
@@ -291,6 +293,56 @@ export class MeshRendererA {
     gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
   }
 
+  setSkyGuideTracks(tracks){
+    if(!this.gl)throw new Error("Renderer A: initialize before sky guides");
+    const gl=this.gl;
+    this.releaseSkyGuide();
+    const program=makeProgram(gl,`
+      attribute vec3 aPosition;
+      void main(){gl_Position=vec4(aPosition.xy,1.0,1.0);}
+    `,SKY_GUIDE_FRAGMENT);
+    this.skyGuide={
+      project:createSkyGuideProjector(tracks),
+      program,
+      position:gl.getAttribLocation(program,"aPosition"),
+      color:gl.getUniformLocation(program,"uGuideColor"),
+      atmosphere:atmosphereLocations(gl,program),
+      colors:tracks.map(t=>t.color),
+      buffers:tracks.map(()=>gl.createBuffer()),
+      counts:tracks.map(()=>0)
+    };
+  }
+  releaseSkyGuide(){
+    if(!this.skyGuide||!this.gl)return;
+    for(const buffer of this.skyGuide.buffers)this.gl.deleteBuffer(buffer);
+    this.gl.deleteProgram(this.skyGuide.program);
+    this.skyGuide=null;
+  }
+  drawSkyGuide(camera){
+    const s=this.skyGuide;if(!s)return;
+    const gl=this.gl;
+    const projected=s.project(camera,this.canvas.clientWidth,this.canvas.clientHeight);
+    if(projected)for(let i=0;i<projected.length;i++){
+      gl.bindBuffer(gl.ARRAY_BUFFER,s.buffers[i]);
+      gl.bufferData(gl.ARRAY_BUFFER,projected[i].vertices,gl.DYNAMIC_DRAW);
+      s.counts[i]=projected[i].vertices.length/3;
+    }
+    if(!s.counts.some(Boolean))return;
+    gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+    gl.useProgram(s.program);
+    bindAtmosphere(gl,s.atmosphere,this.atmosphereState);
+    gl.enableVertexAttribArray(s.position);
+    for(let i=0;i<s.buffers.length;i++){
+      if(!s.counts[i])continue;
+      gl.uniform3fv(s.color,s.colors[i]);
+      gl.bindBuffer(gl.ARRAY_BUFFER,s.buffers[i]);
+      gl.vertexAttribPointer(s.position,3,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.TRIANGLES,0,s.counts[i]);
+    }
+    gl.disableVertexAttribArray(s.position);
+    gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
+  }
+
   resize(width,height) {
     if(!this.gl)return;
     const dpr=Math.max(1,Math.min(this.maxPixelRatio,window.devicePixelRatio||1));
@@ -473,6 +525,7 @@ export class MeshRendererA {
     const shadow=this.renderShadows(objects);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     this.drawSky(cam,aspect);
+    this.drawSkyGuide(cam);
     this.drawSun(cam,aspect);
     this.drawMoon(cam,aspect);
     gl.useProgram(this.program);
@@ -538,6 +591,7 @@ export class MeshRendererA {
     if(this.sun){this.gl.deleteBuffer(this.sun.buffer);this.gl.deleteProgram(this.sun.program);this.sun=null;}
     if(this.moon){this.gl.deleteProgram(this.moon.program);this.moon=null;}
     if(this.sky){this.gl.deleteProgram(this.sky.program);this.sky=null;}
+    this.releaseSkyGuide();
     if(this.whiteTexture)this.gl.deleteTexture(this.whiteTexture);
     this.whiteTexture=null;
     if(this.program)this.gl.deleteProgram(this.program);

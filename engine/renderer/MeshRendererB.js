@@ -14,6 +14,7 @@ import { createSurface, surfaceItem, frameObjects } from "./SurfaceGeometry.js";
 import { EMISSION_GLSL, GLOW_GLSL } from "./SurfaceEmission.js";
 import { createMoon, projectMoon, MOON_FRAGMENT } from "./MoonDisplay.js";
 import {skyCamera,SKY_FRAGMENT,atmosphereUniforms,syncAtmosphere} from "./Atmosphere.js";
+import {SKY_GUIDE_FRAGMENT,createSkyGuideProjector} from "./SkyPathGuide.js";
 
 export class MeshRendererB {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
@@ -30,6 +31,7 @@ export class MeshRendererB {
     this.moonState = null;
     this.atmosphereEnabled=false;
     this.sky=null;
+    this.skyGuide=null;
     this.canvas = null;
     this.renderer = null;
     this.scene = null;
@@ -164,7 +166,57 @@ export class MeshRendererB {
     const gl=this.renderer.getContext();
     const state=basis?{...basis,sun:this.lighting.directional.direction,viewport:[gl.drawingBufferWidth,gl.drawingBufferHeight]}:null;
     this.sky.visible=Boolean(state);
-    for(const mesh of [this.sky,this.sun,this.moon])if(mesh)syncAtmosphere(mesh.material.uniforms,state);
+    for(const mesh of [this.sky,this.sun,this.moon,...(this.skyGuide?.meshes??[])])if(mesh)syncAtmosphere(mesh.material.uniforms,state);
+  }
+
+  setSkyGuideTracks(tracks){
+    if(!this.renderer)throw new Error("Renderer B: initialize before sky guides");
+    this.releaseSkyGuide();
+    const T=this.THREE;
+    const meshes=tracks.map(track=>{
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3),3).setUsage(T.DynamicDrawUsage));
+      geometry.setDrawRange(0,0);
+      const material=new T.ShaderMaterial({
+        uniforms:{...atmosphereUniforms(T),uGuideColor:{value:new T.Vector3(...track.color)}},
+        vertexShader:`void main(){gl_Position=vec4(position.xy,1.0,1.0);}`,
+        fragmentShader:SKY_GUIDE_FRAGMENT,
+        depthTest:false,depthWrite:false,transparent:false,toneMapped:false
+      });
+      const mesh=new T.Mesh(geometry,material);
+      // Opaque render queue: after sky but BEFORE sun/moon and all world meshes.
+      // A transparent material would sort after buildings even with renderOrder set.
+      mesh.frustumCulled=false;mesh.renderOrder=-100000.5;mesh.castShadow=false;mesh.receiveShadow=false;
+      this.scene.add(mesh);
+      return mesh;
+    });
+    this.skyGuide={project:createSkyGuideProjector(tracks),meshes};
+  }
+  releaseSkyGuide(){
+    if(!this.skyGuide)return;
+    for(const mesh of this.skyGuide.meshes){
+      this.scene?.remove(mesh);
+      mesh.geometry.dispose();mesh.material.dispose();
+    }
+    this.skyGuide=null;
+  }
+  updateSkyGuide(camera){
+    const guide=this.skyGuide;if(!guide)return;
+    const projected=guide.project(camera,this.canvas.clientWidth,this.canvas.clientHeight);
+    if(!projected)return;
+    for(let i=0;i<projected.length;i++){
+      const mesh=guide.meshes[i],geo=mesh.geometry,vertices=projected[i].vertices;
+      let attr=geo.getAttribute('position');
+      if(attr.array.length<vertices.length){
+        // Free the previous GPU attribute before growing its reused buffer.
+        geo.dispose();
+        attr=new this.THREE.BufferAttribute(new Float32Array(Math.max(vertices.length,attr.array.length*2)),3);
+        attr.setUsage(this.THREE.DynamicDrawUsage);
+        geo.setAttribute('position',attr);
+      }
+      attr.array.set(vertices);attr.needsUpdate=true;
+      geo.setDrawRange(0,vertices.length/3);
+    }
   }
 
   resize(width, height) {
@@ -316,6 +368,7 @@ export class MeshRendererB {
     this.camera.near=near;this.camera.far=far;this.camera.fov=fovDegrees;
     this.camera.updateProjectionMatrix();
     this.updateSky(snapshot.camera);
+    this.updateSkyGuide(snapshot.camera);
     this.updateSun(snapshot.camera);
     this.updateMoon(snapshot.camera);
     const objects=frameObjects(snapshot,surfaces);
@@ -387,6 +440,7 @@ export class MeshRendererB {
     if(this.sun){this.scene?.remove(this.sun);this.sun.geometry.dispose();this.sun.material.dispose();this.sun=null;}
     if(this.moon){this.scene?.remove(this.moon);this.moon.geometry.dispose();this.moon.material.dispose();this.moon=null;}
     if(this.sky){this.scene?.remove(this.sky);this.sky.geometry.dispose();this.sky.material.dispose();this.sky=null;}
+    this.releaseSkyGuide();
     this.sceneLights=null;
     this.scene=null;this.renderer=null;this.camera=null;
     this.canvas=null;this.THREE=null;this.lastFrameId=-1;
