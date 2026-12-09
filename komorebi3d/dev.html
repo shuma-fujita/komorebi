@@ -3120,13 +3120,7 @@ function ensureScreen(screen){
   const maxFogDistance=activeWorld!=='forest'?2200:220;
   const fogStart=activeWorld!=='forest'?1000:120;
   const sharedSettings={fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:fogStart,end:maxFogDistance},background:{color:'#c0d6c5'}};
-  // Diagnostic only: compare the same scene against the last pre-shadow
-  // Renderer without changing time, lighting, map geometry or materials.
-  const shadowBaseline=new URLSearchParams(location.search).get('shadowDebug')==='off';
-  const rendererFactory=shadowBaseline
-    ?(await import("https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@47c32e97ba80e3da8a45c6768cbbb71968a812ea/engine/renderer/RendererFactory.js")).createRenderer
-    :createRenderer;
-  const instance=await rendererFactory(engine,{profile:'mesh',settings:sharedSettings});
+  const instance=await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
   instance.setAtmosphereEnabled(true);
   daylight.apply(instance);
   try{await instance.initialize({canvas:isA?gameView.canvasA:gameView.canvasB});}
