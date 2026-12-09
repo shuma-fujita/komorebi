@@ -17,5 +17,9 @@ export function castsDirectionalShadow(item){
     verticalRanges.set(item.geometry,range);
   }
   const worldTop=range.high+item.position[1];
-  return !(range.high-range.low<.25 && worldTop<.5);
+  // A terrain batch can include 1 m-deep riverbanks and still be entirely
+  // below ground level. Its vertical span is NOT a reliable caster signal:
+  // allowing that batch to cast produces stripes on its own land/water top.
+  // Low ground-level geometry receives shadows but does not cast them.
+  return worldTop>=.5;
 }
