@@ -7,6 +7,7 @@ import { createRenderSettings } from "./RenderSettings.js";
 import { castsDirectionalShadow } from "./ShadowCasters.js";
 import { createShadowProjection, normalizedShadowBias } from "./ShadowProjection.js";
 import { SHADOW_MAP_TARGET_SIZE, selectShadowMapSize } from "./ShadowMapSize.js";
+import { installSoftDirectionalShadowsForThree } from "./SoftDirectionalShadows.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
@@ -248,6 +249,7 @@ export class MeshRendererB {
     // One display grade for every world material, after lighting and before fog.
     // No additional light, geometry, texture or render pass.
     material.onBeforeCompile=shader=>{
+      installSoftDirectionalShadowsForThree(shader,this.THREE.ShaderChunk.lights_fragment_begin,this.shadowProjection.radius);
       if(background){
         shader.uniforms.uInlayBackground={value:background};
         shader.fragmentShader="uniform vec3 uInlayBackground;\n"+shader.fragmentShader.replace("#include <map_fragment>","#include <map_fragment>\n#ifdef USE_MAP\n diffuseColor.rgb=mix(uInlayBackground,diffuseColor.rgb,diffuseColor.a);\n diffuseColor.a=1.0;\n#endif");
@@ -276,7 +278,7 @@ export class MeshRendererB {
         #include <tonemapping_fragment>
       `);
     };
-    material.customProgramCacheKey=()=>background?(emission?"world-grade-v1-emission":"world-grade-v1-inlay"):"world-grade-v1-vertex";
+    material.customProgramCacheKey=()=>background?(emission?"world-soft-shadow-v1-emission":"world-soft-shadow-v1-inlay"):"world-soft-shadow-v1-vertex";
     const mesh=new this.THREE.Mesh(this.geometryFor(item.geometry),material);
     mesh.castShadow=true;mesh.receiveShadow=true;
     mesh.frustumCulled=false; // Mesh bounds can be offset after a dynamic pose update.
