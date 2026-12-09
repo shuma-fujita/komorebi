@@ -5,7 +5,7 @@
  */
 import { createRenderSettings } from "./RenderSettings.js";
 import { castsDirectionalShadow } from "./ShadowCasters.js";
-import { createShadowProjection } from "./ShadowProjection.js";
+import { createShadowProjection, normalizedShadowBias } from "./ShadowProjection.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
@@ -19,6 +19,7 @@ export class MeshRendererA {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.shadowProjection=createShadowProjection(this.renderSettings);
+    this.shadowBias=normalizedShadowBias(this.shadowProjection.radius);
     this.lighting = DEFAULT_LIGHTING;
     this.nightEmissionEnabled=false;
     this.canvas = null;
@@ -89,12 +90,27 @@ export class MeshRendererA {
       varying vec4 vShadowSun,vShadowMoon;
       uniform sampler2D uShadowSun,uShadowMoon;
       uniform vec2 uShadowEnabled;
+      uniform float uShadowDepthBias;
+      const float SHADOW_SIZE=1024.0;
+      float shadowCompare(sampler2D atlas,vec2 uv,float depth){
+        vec2 stored=texture2D(atlas,uv).rg;
+        return step(depth-uShadowDepthBias,stored.r+stored.g/255.0);
+      }
       float shadowVisibility(sampler2D atlas,vec4 projected,float enabled){
         if(enabled<.5||projected.w<=0.)return 1.;
         vec3 p=projected.xyz/projected.w*.5+.5;
         if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z<=0.||p.z>=1.)return 1.;
-        vec2 depth=texture2D(atlas,p.xy).rg;
-        return p.z-.0005<=depth.r+depth.g/255.?1.:0.;
+        // Bilinear percentage-closer filtering: an edge crossing a shadow-map
+        // texel fades over its footprint instead of flipping whole pixels.
+        // Nearest depth textures still hold the original scene geometry.
+        vec2 grid=p.xy*SHADOW_SIZE-0.5;
+        vec2 base=(floor(grid)+0.5)/SHADOW_SIZE;
+        vec2 f=fract(grid),texel=vec2(1.0/SHADOW_SIZE);
+        float a=shadowCompare(atlas,base,p.z);
+        float b=shadowCompare(atlas,base+vec2(texel.x,0.0),p.z);
+        float c=shadowCompare(atlas,base+vec2(0.0,texel.y),p.z);
+        float d=shadowCompare(atlas,base+texel,p.z);
+        return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
       }
       varying vec2 vUV;
       varying vec3 vNormal;
@@ -167,6 +183,7 @@ export class MeshRendererA {
       shadowSun:gl.getUniformLocation(p,"uShadowSun"),
       shadowMoon:gl.getUniformLocation(p,"uShadowMoon"),
       shadowEnabled:gl.getUniformLocation(p,"uShadowEnabled"),
+      shadowDepthBias:gl.getUniformLocation(p,"uShadowDepthBias"),
       sharedFogMode:gl.getUniformLocation(p,"uSharedFogMode"),
       fogStart:gl.getUniformLocation(p,"uFogStart"),
       fogEnd:gl.getUniformLocation(p,"uFogEnd"),
@@ -436,6 +453,7 @@ export class MeshRendererA {
     gl.uniformMatrix4fv(this.location.shadowSunMatrix,false,shadow.matrices[0]);
     gl.uniformMatrix4fv(this.location.shadowMoonMatrix,false,shadow.matrices[1]);
     gl.uniform2fv(this.location.shadowEnabled,shadow.enabled);
+    gl.uniform1f(this.location.shadowDepthBias,this.shadowBias);
     for(let i=0;i<2;i++){gl.activeTexture(gl.TEXTURE2+i);gl.bindTexture(gl.TEXTURE_2D,this.shadows.targets[i].texture);}
     gl.uniform1i(this.location.shadowSun,2);gl.uniform1i(this.location.shadowMoon,3);
     gl.activeTexture(gl.TEXTURE0);gl.uniform1i(this.location.image,0);gl.uniform1i(this.location.emissionMask,1);

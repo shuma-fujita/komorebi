@@ -5,7 +5,7 @@
  */
 import { createRenderSettings } from "./RenderSettings.js";
 import { castsDirectionalShadow } from "./ShadowCasters.js";
-import { createShadowProjection } from "./ShadowProjection.js";
+import { createShadowProjection, normalizedShadowBias } from "./ShadowProjection.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
@@ -19,6 +19,7 @@ export class MeshRendererB {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.shadowProjection=createShadowProjection(this.renderSettings);
+    this.shadowBias=normalizedShadowBias(this.shadowProjection.radius);
     this.lighting = DEFAULT_LIGHTING;
     this.nightEmissionEnabled=false;
     this.sceneLights = null;
@@ -74,7 +75,7 @@ export class MeshRendererB {
     for(const light of [this.sceneLights.directional,this.sceneLights.reflected]){
       this.scene.add(light.target);
       light.shadow.mapSize.set(1024,1024);
-      light.shadow.bias=-.0005;
+      light.shadow.bias=-this.shadowBias;
       light.shadow.normalBias=.03;
     }
     this.applyLighting();

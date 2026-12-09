@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRenderSettings} from '../engine/renderer/RenderSettings.js';
-import {createShadowProjection} from '../engine/renderer/ShadowProjection.js';
+import {createShadowProjection,normalizedShadowBias,SHADOW_BIAS_METERS} from '../engine/renderer/ShadowProjection.js';
 import {castsDirectionalShadow} from '../engine/renderer/ShadowCasters.js';
 import {MeshRendererA} from '../engine/renderer/MeshRendererA.js';
 import {MeshRendererB} from '../engine/renderer/MeshRendererB.js';
@@ -8,6 +8,12 @@ const config=createRenderSettings({shadow:{center:[0,0,0],radius:1600}});
 const projection=createShadowProjection(config);
 assert.deepEqual(projection.center,[0,0,0]);
 assert.equal(projection.radius,1600);
+// Old .0005 normalized bias at 1600 m corresponded to ~3.2 m.
+// The new world-space depth tolerance must stay constant at any valid extent.
+assert.ok(Math.abs(normalizedShadowBias(1600)*(4*1600-.1)-SHADOW_BIAS_METERS)<1e-10);
+assert.ok(Math.abs(normalizedShadowBias(220)*(4*220-.1)-SHADOW_BIAS_METERS)<1e-10);
+assert.ok(SHADOW_BIAS_METERS<.5,'shadow bias must not erase small objects');
+assert.ok(normalizedShadowBias(1600)<.0001,'normalized bias should scale with world extent');
 assert.equal(Object.isFrozen(projection.center),true);
 assert.throws(()=>createRenderSettings({shadow:{radius:-1}}));
 assert.throws(()=>createRenderSettings({shadow:{center:[0,NaN,0]}}));
