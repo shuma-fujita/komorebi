@@ -1,10 +1,13 @@
 // One WebGL lighting formula and uniform binding for solid and textured meshes.
 export const LIGHTING_GLSL=`
  uniform vec3 uAmbientLight,uDirectionalLight,uLightDirection,uReflectedLight,uReflectedDirection;
- vec3 illumination(vec3 normal){
+ vec3 illumination(vec3 normal,vec2 visibility){
   vec3 n=normalize(normal);
-  return uAmbientLight+uDirectionalLight*max(dot(n,uLightDirection),0.0)+uReflectedLight*max(dot(n,uReflectedDirection),0.0);
- }`;
+  return uAmbientLight+
+    uDirectionalLight*max(dot(n,uLightDirection),0.0)*visibility.x+
+    uReflectedLight*max(dot(n,uReflectedDirection),0.0)*visibility.y;
+ }
+ vec3 illumination(vec3 normal){return illumination(normal,vec2(1.0));}`;
 export function lightingLocations(gl,program){
  return {ambientLight:gl.getUniformLocation(program,"uAmbientLight"),
  directionalLight:gl.getUniformLocation(program,"uDirectionalLight"),
