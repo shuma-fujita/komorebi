@@ -1934,7 +1934,7 @@ const asyncLogoSeen=new WeakMap();
 function traceAsyncLogo(stage,id,detail='',name=null){
  const displayName=name??asyncLogoNames.get(id);
  const label=displayName?displayName+' ('+id+')':id;
- const line='['+new Date().toLocaleTimeString('ja-JP',{hour12:false})+'] '+stage+' '+label+elapsed+(detail?' / '+detail:'');
+ const line='['+new Date().toLocaleTimeString('ja-JP',{hour12:false})+'] '+stage+' '+label+(detail?' / '+detail:'');
  asyncLogoLog.push(line);
  // Append only the new line: keep every entry visible without rebuilding the full log.
  const output=document.getElementById('async-logo-log');
