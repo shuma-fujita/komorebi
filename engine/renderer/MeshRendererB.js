@@ -59,6 +59,8 @@ export class MeshRendererB {
     this.canvas = canvas; this.THREE = THREE; this.renderer = renderer;
     renderer.setPixelRatio(Math.max(1,Math.min(this.maxPixelRatio,window.devicePixelRatio||1)));
     renderer.setClearColor(this.renderSettings?.background?.color??0xc0d6c5);
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     const fog=this.renderSettings?.fog;
     this.scene.fog = !fog ? new THREE.FogExp2(0xc0d6c5, .008)
@@ -66,6 +68,12 @@ export class MeshRendererB {
       : fog.mode==='exp2' ? new THREE.FogExp2(fog.color??'#c0d6c5',fog.density??.008)
       : new THREE.Fog(fog.color??'#c0d6c5',fog.start??1000,fog.end??2200);
     this.sceneLights=this.createSceneLights(this.scene);
+    for(const light of [this.sceneLights.directional,this.sceneLights.reflected]){
+      this.scene.add(light.target);
+      light.shadow.mapSize.set(1024,1024);
+      light.shadow.bias=-.0005;
+      light.shadow.normalBias=.03;
+    }
     this.applyLighting();
     this.initializeSun();
     this.initializeMoon();
@@ -257,9 +265,41 @@ export class MeshRendererB {
     };
     material.customProgramCacheKey=()=>background?(emission?"world-grade-v1-emission":"world-grade-v1-inlay"):"world-grade-v1-vertex";
     const mesh=new this.THREE.Mesh(this.geometryFor(item.geometry),material);
+    mesh.castShadow=true;mesh.receiveShadow=true;
     mesh.frustumCulled=false; // Mesh bounds can be offset after a dynamic pose update.
     this.scene.add(mesh);
     return mesh;
+  }
+
+  updateShadows(objects){
+    const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
+    let hasCasters=false;
+    for(const item of objects){
+      if(!item.visible||item.opacity<.999||item.surface?.glow)continue;
+      const sphere=this.geometryFor(item.geometry).boundingSphere;
+      const [x,y,z]=sphere.center,c=Math.cos(item.yaw||0),s=Math.sin(item.yaw||0);
+      const center=[c*x+s*z+item.position[0],y+item.position[1],-s*x+c*z+item.position[2]];
+      for(let i=0;i<3;i++){
+        low[i]=Math.min(low[i],center[i]-sphere.radius);
+        high[i]=Math.max(high[i],center[i]+sphere.radius);
+      }
+      hasCasters=true;
+    }
+    const center=low.map((v,i)=>(v+high[i])/2);
+    const radius=hasCasters?Math.max(20,Math.hypot(...high.map((v,i)=>(v-low[i])/2))*1.03):20;
+    for(const [source,light] of [[this.lighting.directional,this.sceneLights.directional],
+                                 [this.lighting.reflected,this.sceneLights.reflected]]){
+      light.castShadow=Boolean(hasCasters&&source?.intensity&&source.direction[1]>0);
+      if(!light.castShadow)continue;
+      light.position.set(...center.map((v,i)=>v+source.direction[i]*2*radius));
+      light.target.position.set(...center);
+      light.target.updateMatrixWorld();
+      const camera=light.shadow.camera;
+      camera.left=-radius;camera.right=radius;
+      camera.top=radius;camera.bottom=-radius;
+      camera.near=.1;camera.far=4*radius;
+      camera.updateProjectionMatrix();
+    }
   }
 
   render(snapshot,surfaces=[]) {
@@ -277,8 +317,9 @@ export class MeshRendererB {
     this.updateSky(snapshot.camera);
     this.updateSun(snapshot.camera);
     this.updateMoon(snapshot.camera);
+    const objects=frameObjects(snapshot,surfaces);
     const active=new Set();
-    for(const item of frameObjects(snapshot,surfaces)){
+    for(const item of objects){
       if(item.shape!=="mesh")throw new TypeError("Renderer B supports mesh profile only");
       active.add(item.id);
       let mesh=this.meshes.get(item.id);
@@ -305,6 +346,8 @@ export class MeshRendererB {
       }
       const alpha=item.opacity;
       mesh.visible=item.visible && alpha>.005;
+      mesh.castShadow=item.visible&&alpha>=.999;
+      mesh.receiveShadow=item.visible&&alpha>=.999;
       mesh.material.transparent=alpha<.999;
       mesh.material.opacity=alpha;
       mesh.material.depthWrite=alpha>=.999;
@@ -314,6 +357,7 @@ export class MeshRendererB {
     for(const [id,mesh] of this.meshes)if(!active.has(id)){
       this.scene.remove(mesh);mesh.material.dispose();this.meshes.delete(id);
     }
+    this.updateShadows(objects);
     this.renderer.render(this.scene,this.camera);
     this.lastFrameId=snapshot.frameId;
   }
