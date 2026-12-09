@@ -366,7 +366,7 @@ export class MeshRendererA {
     }
     if(!any)return null;
     return {center:low.map((v,k)=>(v+high[k])/2),
-      radius:Math.max(20,Math.hypot(...max.map((v,k)=>(v-low[k])/2))*1.03)};
+      radius:Math.max(20,Math.hypot(...high.map((v,k)=>(v-low[k])/2))*1.03)};
   }
 
   renderShadows(objects){
