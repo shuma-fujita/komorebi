@@ -35,8 +35,17 @@ export function identifyLogoBrand(tags={},element=null){
  if(existing&&(qid||hasLocalFacadePng(existing.id)))return existing;
  return qid?{id:'wikidata:'+qid,names:[],wikidataId:qid}:null;
 }
-export function matchLogoBuildings(elements,project,halfSize){
- return matchLogoFootprints(elements,project,halfSize,identifyLogoBrand);
+export function matchLogoBuildings(elements,project,halfSize,onWikiSkip=null){
+ if(!onWikiSkip)return matchLogoFootprints(elements,project,halfSize,identifyLogoBrand);
+ return matchLogoFootprints(elements,project,halfSize,(tags,element)=>{
+  const brand=identifyLogoBrand(tags,element);
+  const id=String(tags?.['brand:wikidata']??'').trim();
+  if(/^Q[1-9]\d*$/.test(id)){
+   const reason=isIgnoredWikidataLogo(id)?'ignore登録済み':brand&&!brand.wikidataId&&!brand.registryDomain?'既存ローカルロゴ使用':null;
+   if(reason)onWikiSkip({id,name:String(tags['name:ja']||tags.name||tags['brand:ja']||tags.brand||'').trim(),reason,elementKey:element.type+'/'+element.id});
+  }
+  return brand;
+ });
 }
 // Merge only touching floors of the same logo brand. Ground level belongs to
 // the same group when it is contiguous with upper levels: no separate fascia.

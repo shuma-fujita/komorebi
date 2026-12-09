@@ -149,7 +149,7 @@ function roadStyle(highway){
 // Defaults preserve the original Matsudo 500m test snapshot.
 // One geometry implementation feeds both the legacy synchronous builder and
 // the time-budgeted Step 3 renderer. Each yield occurs AFTER a whole OSM item.
-export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,independentPlainBuildings=false,independentTransport=false,independentSurfaces=false}={}){
+export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,independentPlainBuildings=false,independentTransport=false,independentSurfaces=false,onWikiSkip=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
  const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
@@ -291,7 +291,7 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
  }
  const [foodBuildings,logoBuildings]=reuse('stores',()=>withStoreFootprintReuse(xy,()=>[
   measurePreparation('飲食店紐付け',()=>matchFoodBuildings(map.elements,xy,HALF)),
-  measurePreparation('ロゴ紐付け',()=>matchLogoBuildings(map.elements,xy,HALF))
+  measurePreparation('ロゴ紐付け',()=>matchLogoBuildings(map.elements,xy,HALF,onWikiSkip))
  ]));
  if(splitPreparation)yield {type:'preparation',phase:'stores'};
  const loveHotelBuildings=reuse('hotel',()=>measurePreparation('ラブホテル紐付け',()=>matchLoveHotelBuildings(map.elements,xy,HALF)));

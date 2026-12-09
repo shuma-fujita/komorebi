@@ -1926,19 +1926,12 @@ function disposeFacadeTextureLayer(screen){
  facadeTextureLayers[screen]=null;
 }
 const asyncLogoLog=[];
-// Report every skipped building, but only the first drawable candidate per QID.
-// Skipping a building must never suppress the first actual image fetch and sign result.
-const asyncLogoReportedQids=new Map();
-
-const asyncLogoStarted=new Map();
-const asyncLogoBuildings=new Map();
+// Diagnostics only: track the resolver's actual request lifecycle, not renderer work.
 const asyncLogoNames=new Map();
 const asyncLogoFailed=new Map();
-const asyncLogoFetchStarted=new Map();
+const asyncLogoRequests=new Map();
+const asyncLogoSeen=new WeakMap();
 function traceAsyncLogo(stage,id,detail='',name=null){
- const now=performance.now();
- if(stage==='開始'&&!asyncLogoStarted.has(id))asyncLogoStarted.set(id,now);
- const elapsed=stage==='終了'&&asyncLogoStarted.has(id)?' / '+Math.round(now-asyncLogoStarted.get(id))+'ms':'';
  const displayName=name??asyncLogoNames.get(id);
  const label=displayName?displayName+' ('+id+')':id;
  const line='['+new Date().toLocaleTimeString('ja-JP',{hour12:false})+'] '+stage+' '+label+elapsed+(detail?' / '+detail:'');
@@ -2016,30 +2009,52 @@ document.getElementById('logo-cache-copy')?.addEventListener('click',async()=>{
 updateLogoCacheSteps();
 window.addEventListener('komorebi:wikidata-logo',event=>{
  const {id,stage,state,detail}=event.detail||{};
- if(!id||!['wikidata','p154','commons','A','B','error'].includes(stage))return;
- if(stage==='wikidata'&&state==='loading'&&!asyncLogoFetchStarted.has(id))asyncLogoFetchStarted.set(id,performance.now());
+ if(!id)return;
+ if(stage==='wikidata'&&state==='loading'){
+  asyncLogoRequests.set(id,{state:'pending',start:performance.now()});
+  return;
+ }
  if(stage==='error'&&state==='failed')asyncLogoFailed.set(id,String(detail||'取得失敗'));
- if(stage==='commons'&&state==='success'&&asyncLogoFetchStarted.has(id))traceAsyncLogo('画像取得時間',id,Math.round(performance.now()-asyncLogoFetchStarted.get(id))+'ms');
- traceAsyncLogo(state==='loading'?'通信開始':state==='success'?'通信完了':state==='failed'?'失敗':state==='cancelled'?'中断':'状態',id,stage+(detail?' '+detail:''));
+ const request=asyncLogoRequests.get(id);
+ if(!request||request.state!=='pending')return;
+ const success=stage==='commons'&&state==='success';
+ const failed=stage==='error'&&state==='failed';
+ if(!success&&!failed)return;
+ request.state=success?'success':'failed';
+ request.reason=failed?String(detail||'取得失敗'):'';
+ traceAsyncLogo(success?'🛜 取得成功':'🛜 取得失敗',id,
+  Math.round(performance.now()-request.start)+'ms'+(failed?' / '+request.reason:''),request.name);
 });
-// One entry point for ALL remote logos. Neither Registry notifications nor
-// initial map batches may replace another tenant's pending candidate.
+// One entry point for ALL remote logos; diagnostics do not change queue eligibility.
 function enqueueMapLogoCandidate(source,world,candidate,{registryOnly=false,domain=null}={}){
  const sourceKey=source+' '+candidate.osmKey;
- if(!registryOnly)for(const skipped of candidate.skipped||[])
-  traceAsyncLogo('取得スキップ',skipped.id,sourceKey+' / '+skipped.reason,skipped.name||null);
+ if(!registryOnly){
+  let seen=asyncLogoSeen.get(world);
+  if(!seen)asyncLogoSeen.set(world,seen=new Set());
+  for(const skipped of candidate.skipped||[]){
+   const key=sourceKey+'|'+skipped.id;
+   if(seen.has(key))continue;
+   seen.add(key);
+   traceAsyncLogo('取得スキップ',skipped.id,sourceKey+' / '+skipped.reason,skipped.name||null);
+  }
+  for(const id of candidate.ids||[]){
+   if(id.startsWith('registry:'))continue;
+   const key=sourceKey+'|'+id;
+   if(seen.has(key))continue;
+   seen.add(key);
+   const name=candidate.names?.[id];
+   if(name&&!asyncLogoNames.has(id))asyncLogoNames.set(id,name);
+   const request=asyncLogoRequests.get(id);
+   if(request)traceAsyncLogo('取得スキップ',id,sourceKey+' / '+(request.state==='pending'?'通信中の取得を共有':request.state==='success'?'取得済みロゴ再利用':'取得失敗済み・再通信なし / '+request.reason),name||null);
+  }
+ }
  const ids=enqueueRemoteLogoCandidate(world,candidate,{registryOnly,domain,
   isFailed:id=>id.startsWith('registry:')?Boolean(registryImageError(id)):asyncLogoFailed.has(id)});
- if(!ids.length)return;
- if(!asyncLogoBuildings.has(sourceKey))asyncLogoBuildings.set(sourceKey,performance.now());
  for(const id of ids){
-  const name=candidate.names?.[id];
-  if(name&&!asyncLogoNames.has(id))asyncLogoNames.set(id,name);
-  if(!asyncLogoReportedQids.has(id)){
-   asyncLogoReportedQids.set(id,sourceKey);
-   traceAsyncLogo('開始',id,sourceKey);
-  }
-  if(!id.startsWith('registry:'))void loadWikidataLogo(id).catch(()=>{});
+  if(id.startsWith('registry:'))continue;
+  const first=!asyncLogoRequests.has(id);
+  void loadWikidataLogo(id).catch(()=>{});
+  if(first&&asyncLogoRequests.has(id))asyncLogoRequests.get(id).name=candidate.names?.[id]||null;
  }
 }
 // A catalog snapshot already includes every record published before this turn.
@@ -2136,11 +2151,9 @@ function prepareFacadeTextureLayer(screen,renderer){
    if(!world.buildingSlices?.has(key)&&![...world.liveMeshes.keys()].some(id=>id===key||id.startsWith(key+'|logo:')))continue;
    let ids=pendingIds;
    const sourceKey=(world===matsudoMaps.old?'old':'new')+' '+key;
-   const started=asyncLogoBuildings.get(sourceKey);
    const failed=ids.filter(id=>(id.startsWith('registry:')?registryImageError(id):asyncLogoFailed.has(id))||
      Object.values(facadeTextureLayers).some(layer=>layer?.genericFailure?.(id)));
    if(failed.length){
-    for(const id of failed)if(asyncLogoReportedQids.get(id)===sourceKey)traceAsyncLogo('終了',id,sourceKey+' / 取得失敗・通常壁維持 / '+asyncLogoFailed.get(id)+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
     const fallbacks=world.genericFallbacks?.get(key)||{};
     ids=advanceRemoteLogoCandidates(ids,failed,fallbacks)
      .filter(id=>!id.startsWith('registry:')||!registryImageError(id));
@@ -2157,7 +2170,6 @@ function prepareFacadeTextureLayer(screen,renderer){
    try{
     const swapped=measureStartup("logo:building-swap",sourceKey,()=>refreshRemoteLogoBuilding(world,key,ready,createMeshGeometry));
     if(swapped)shareLiveBuildingGeometry(world,key);
-    for(const id of ready)if(asyncLogoReportedQids.get(id)===sourceKey)traceAsyncLogo('終了',id,sourceKey+' / '+(swapped?'看板差し替え':'看板生成なし')+(started?' / 建物待機 '+Math.round(performance.now()-started)+'ms':''));
     if(!swapped)console.warn('Remote logo ready but no eligible sign facade:',key,ready);
    }catch(error){console.warn('Deferred remote facade update failed:',key,error);}
    // A completed logo with no eligible wall is terminal; other pending
@@ -2578,6 +2590,7 @@ async function loadMatsudoMapInBackground(source){
     const profile=createMapBuildProfiler();
     const builder=createMapBuildSteps(map,{
      halfSize:1000,priorityX:game.x,priorityZ:game.z,timeBatched:true,splitPreparation:true,profile,
+     onWikiSkip:({id,name,reason,elementKey})=>traceAsyncLogo('取得スキップ',id,source+' '+elementKey+' / '+reason,name||null),
      independentPlainBuildings:activeWorld==='matsudo',
      independentTransport:activeWorld==='matsudo',
      independentSurfaces:activeWorld==='matsudo',
