@@ -92,7 +92,7 @@ export class MeshRendererA {
         vec3 p=projected.xyz/projected.w*.5+.5;
         if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z<=0.||p.z>=1.)return 1.;
         vec2 depth=texture2D(atlas,p.xy).rg;
-        return p.z-.002<=depth.r+depth.g/255.?1.:0.;
+        return p.z-.0003<=depth.r+depth.g/255.?1.:0.;
       }
       varying vec2 vUV;
       varying vec3 vNormal;
@@ -126,12 +126,9 @@ export class MeshRendererA {
         }
         vec3 base=vColor;
         if(uUseImage){vec4 texel=texture2D(uImage,vUV);base=mix(base,texel.rgb,texel.a);}
-        vec3 normal=normalize(vNormal*(gl_FrontFacing?1.0:-1.0));
         float sun=shadowVisibility(uShadowSun,vShadowSun,uShadowEnabled.x);
         float moon=shadowVisibility(uShadowMoon,vShadowMoon,uShadowEnabled.y);
-        vec3 lit=base*(uAmbientLight+
-          uDirectionalLight*max(dot(normal,uLightDirection),0.0)*sun+
-          uReflectedLight*max(dot(normal,uReflectedDirection),0.0)*moon);
+        vec3 lit=base*illumination(vNormal*(gl_FrontFacing?1.0:-1.0),vec2(sun,moon));
         if(uEmissionStrength>0.0){
           float coverage=uEmissionFull>0.5?1.0:texture2D(uEmissionMask,vUV).r;
           if(coverage>0.0)lit=emissionLinearToSrgb(addSurfaceEmission(emissionSrgbToLinear(clamp(lit,0.0,1.0)),emissionSrgbToLinear(base),uEmissionTint,uEmissionStrength,coverage));
