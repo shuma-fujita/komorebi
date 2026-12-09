@@ -3014,6 +3014,12 @@ async function setWorld(name,{oauthPose=null}={}){
   rendererA?.dispose?.();rendererB?.dispose?.();
   rendererA=null;rendererB=null;loadingA=null;loadingB=null;okA=false;okB=false;
   for(const screen of ['A','B']){matsudoLabels[screen]?.dispose();matsudoLabels[screen]=null;}
+  // Context attributes are immutable after the first getContext call.
+  // Only the opt-in Matsudo experiment needs a fresh stencil-enabled canvas.
+  if(new URLSearchParams(location.search).get('shadow')==='volume'&&
+     (activeWorld==='matsudo')!==(name==='matsudo')){
+   for(const screen of ['A','B'])if(screenConfigs[screen].engine==='A')gameView?.replaceCanvas(screen);
+  }
    matsudoMaps.old=null;matsudoMaps.new=null;
   // Both worlds use the same fixed Engine ground constraints; only their sizes differ.
   groundSystem=new GroundBounds({centerX:0,centerZ:0,
@@ -3121,7 +3127,7 @@ function ensureScreen(screen){
   const sharedSettings={fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:fogStart,end:maxFogDistance},background:{color:'#c0d6c5'},
    // Fixed world-space coverage; camera altitude changes do not refit light projection.
    shadow:{center:[0,0,0],radius:activeWorld==='forest'?220:1600}};
-  const useVolume=engine==='A'&&activeWorld!=='forest'&&new URLSearchParams(location.search).get('shadow')==='volume';
+  const useVolume=engine==='A'&&activeWorld==='matsudo'&&new URLSearchParams(location.search).get('shadow')==='volume';
   const instance=useVolume?new (await import('./experimental-volume-renderer.js')).ExperimentalVolumeRenderer({settings:sharedSettings}):await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
   instance.setAtmosphereEnabled(true);
   daylight.apply(instance);
