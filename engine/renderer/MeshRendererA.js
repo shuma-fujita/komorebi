@@ -91,7 +91,7 @@ export class MeshRendererA {
       uniform sampler2D uShadowSun,uShadowMoon;
       uniform vec2 uShadowEnabled;
       uniform float uShadowDepthBias;
-      const float SHADOW_SIZE=1024.0;
+      const float SHADOW_SIZE=2048.0;
       float shadowCompare(sampler2D atlas,vec2 uv,float depth){
         vec2 stored=texture2D(atlas,uv).rg;
         return step(depth-uShadowDepthBias,stored.r+stored.g/255.0);
@@ -340,13 +340,13 @@ export class MeshRendererA {
     for(let i=0;i<2;i++){
       const texture=gl.createTexture(),depth=gl.createRenderbuffer(),framebuffer=gl.createFramebuffer();
       gl.bindTexture(gl.TEXTURE_2D,texture);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,2048,2048,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
-      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,1024,1024);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,2048,2048);
       gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
@@ -372,7 +372,7 @@ export class MeshRendererA {
       const matrix=multiply(orthographic(-radius,radius,-radius,radius,.1,4*radius),look(eye,center));
       matrices[k]=matrix;enabled[k]=1;
       gl.bindFramebuffer(gl.FRAMEBUFFER,sh.targets[k].framebuffer);
-      gl.viewport(0,0,1024,1024);
+      gl.viewport(0,0,2048,2048);
       gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.useProgram(sh.program);
       gl.uniformMatrix4fv(sh.matrix,false,matrix);

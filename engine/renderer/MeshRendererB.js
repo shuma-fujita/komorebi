@@ -74,7 +74,7 @@ export class MeshRendererB {
     this.sceneLights=this.createSceneLights(this.scene);
     for(const light of [this.sceneLights.directional,this.sceneLights.reflected]){
       this.scene.add(light.target);
-      light.shadow.mapSize.set(1024,1024);
+      light.shadow.mapSize.set(2048,2048);
       light.shadow.bias=-this.shadowBias;
       light.shadow.normalBias=.03;
     }
