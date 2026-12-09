@@ -313,9 +313,9 @@ export class MeshRendererA {
       }`,`
       precision highp float;
       void main(){
-        vec2 packed=fract(gl_FragCoord.z*vec2(1.,255.));
-        packed.x-=packed.y/255.;
-        gl_FragColor=vec4(packed,0.,1.);
+        vec2 depthBytes=fract(gl_FragCoord.z*vec2(1.,255.));
+        depthBytes.x-=depthBytes.y/255.;
+        gl_FragColor=vec4(depthBytes,0.,1.);
       }`);
     const targets=[];
     for(let i=0;i<2;i++){
