@@ -1,15 +1,15 @@
-// Wikidata entities whose Commons logo is unsuitable for Komorebi storefronts.
-// Exclude only image-logo facades; preserve OSM POIs, tags and buildings.
+// Wikidataからのロゴ取得・看板描画を除外するブランドのQID一覧。
+// OSMのPOI・タグ・建物および独自Registryのロゴ取得には影響しない。
 const IGNORED_WIKIDATA_LOGO_IDS=new Set([
- 'Q11243682', // Promise: P154 shows SMBC Consumer Finance instead of the storefront brand.
- 'Q2882956', // Mizuho Bank: use no Wikidata image-logo facade.
- 'Q776272', // Yoshinoya: exclude the Wikidata image-logo facade.
- 'Q524757', // KFC: exclude the Wikidata image-logo facade.
- 'Q1320541', // Toyoko Inn: use the external logo registry instead of P154.
- 'Q11675129', // Torikizoku: use Registry instead of Wikidata.
- 'Q11326050', // Hidakaya: use Registry instead of Wikidata.
- 'Q3541983', // Tully's Coffee: use Registry instead of Wikidata.
- 'Q88326334', // Karaoke Manekineko: use Registry instead of Wikidata.
- 'Q1071712', // Chiba Bank: use Registry instead of Wikidata.
+ 'Q11243682', // プロミス
+ 'Q2882956', // みずほ銀行
+ 'Q776272', // 吉野家
+ 'Q524757', // ケンタッキー
+ 'Q1320541', // 東横INN
+ 'Q11675129', // 鳥貴族
+ 'Q11326050', // 日高屋
+ 'Q3541983', // タリーズコーヒー
+ 'Q88326334', // カラオケまねきねこ
+ 'Q1071712', // 千葉銀行
 ]);
 export const isIgnoredWikidataLogo=id=>IGNORED_WIKIDATA_LOGO_IDS.has(id);
