@@ -3015,9 +3015,8 @@ async function setWorld(name,{oauthPose=null}={}){
   rendererA=null;rendererB=null;loadingA=null;loadingB=null;okA=false;okB=false;
   for(const screen of ['A','B']){matsudoLabels[screen]?.dispose();matsudoLabels[screen]=null;}
   // Context attributes are immutable after the first getContext call.
-  // Only the opt-in Matsudo experiment needs a fresh stencil-enabled canvas.
-  if(new URLSearchParams(location.search).get('shadow')==='volume'&&
-     (activeWorld==='matsudo')!==(name==='matsudo')){
+  // Matsudo WebGL uses stencil volumes; the other worlds retain their renderer.
+  if((activeWorld==='matsudo')!==(name==='matsudo')){
    for(const screen of ['A','B'])if(screenConfigs[screen].engine==='A')gameView?.replaceCanvas(screen);
   }
    matsudoMaps.old=null;matsudoMaps.new=null;
@@ -3127,9 +3126,8 @@ function ensureScreen(screen){
   const sharedSettings={fog:{enabled:true,mode:'linear',color:'#c0d6c5',start:fogStart,end:maxFogDistance},background:{color:'#c0d6c5'},
    // Fixed world-space coverage; camera altitude changes do not refit light projection.
    shadow:{center:[0,0,0],radius:activeWorld==='forest'?220:1600}};
-  const useVolume=engine==='A'&&activeWorld==='matsudo'&&new URLSearchParams(location.search).get('shadow')==='volume';
-  const volumeBias=({ '2.5':0.025,'10':0.1,'15':0.15,'20':0.2,'25':0.25,'50':0.5 })[new URLSearchParams(location.search).get('bias')]??0.025;
-  const instance=useVolume?new (await import('./experimental-volume-renderer.js?v=bias-v2')).ExperimentalVolumeRenderer({settings:sharedSettings,volumeBias}):await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
+  const useVolume=engine==='A'&&activeWorld==='matsudo';
+  const instance=useVolume?new (await import('./shadow-volume-renderer.js?v=1')).ShadowVolumeRenderer({settings:sharedSettings}):await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
   instance.setAtmosphereEnabled(true);
   daylight.apply(instance);
   try{await instance.initialize({canvas:isA?gameView.canvasA:gameView.canvasB});
@@ -3142,7 +3140,7 @@ function ensureScreen(screen){
   daylight.apply(instance);
   if(isA){rendererA=instance;okA=true;}else{rendererB=instance;okB=true;}
   publishRuntimeStatus(isA?'ea':'eb','');
-  publishRuntimeStatus('renderer-status','🎨 画面'+screen+' / Engine '+engine+(useVolume?' [Shadow Volume / bias '+(volumeBias*100)+'cm]':'')+' 準備OK');
+  publishRuntimeStatus('renderer-status','🎨 画面'+screen+' / Engine '+engine+(useVolume?' [Shadow Volume]':'')+' 準備OK');
   if(engine==='B'){
    const diagnostic=document.getElementById('launch-diagnostic');
    if(diagnostic)diagnostic.textContent='診断：Engine Input・Camera・Renderer準備完了';

@@ -5,7 +5,6 @@
  */
 import { createRenderSettings } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/RenderSettings.js";
 import { castsDirectionalShadow } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/ShadowCasters.js";
-import { createShadowProjection, normalizedShadowBias } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/ShadowProjection.js";
 import { createLighting, DEFAULT_LIGHTING } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/SunDisplay.js";
@@ -15,14 +14,10 @@ import { createMoon, projectMoon, MOON_FRAGMENT } from "https://cdn.jsdelivr.net
 import {skyCamera,SKY_FRAGMENT,atmosphereLocations,bindAtmosphere} from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/Atmosphere.js";
 import {SKY_GUIDE_FRAGMENT,createSkyGuideProjector} from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/SkyPathGuide.js";
 
-export class ExperimentalVolumeRenderer {
-  constructor({ maxPixelRatio = 2, settings = null, volumeBias = 0.025 } = {}) {
-    this.volumeBias = [0.025,0.1,0.15,0.2,0.25,0.5].includes(volumeBias) ? volumeBias : 0.025;
+export class ShadowVolumeRenderer {
+  constructor({ maxPixelRatio = 2, settings = null } = {}) {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
-    this.shadowProjection=createShadowProjection(this.renderSettings);
-    this.shadowBias=normalizedShadowBias(this.shadowProjection.radius);
-    this.shadowMapSize=0;
     this.lighting = DEFAULT_LIGHTING;
     this.nightEmissionEnabled=false;
     this.canvas = null;
@@ -66,8 +61,6 @@ export class ExperimentalVolumeRenderer {
       attribute vec2 aUV;
       varying vec2 vUV;
       varying vec3 vNormal;
-      varying vec4 vShadowSun,vShadowMoon;
-      uniform mat4 uShadowSunMatrix,uShadowMoonMatrix;
       uniform mat4 uViewProjection;
       uniform mat4 uView;
       uniform vec3 uOffset;
@@ -80,8 +73,6 @@ export class ExperimentalVolumeRenderer {
         vec3 world=vec3(co*aPosition.x+si*aPosition.z,aPosition.y,
                         -si*aPosition.x+co*aPosition.z)+uOffset;
         gl_Position=uViewProjection*vec4(world,1.);
-        vShadowSun=uShadowSunMatrix*vec4(world,1.);
-        vShadowMoon=uShadowMoonMatrix*vec4(world,1.);
         vec3 normal=vec3(co*aNormal.x+si*aNormal.z,aNormal.y,-si*aNormal.x+co*aNormal.z);
         vColor=aColor;
         vNormal=normal;
@@ -92,31 +83,7 @@ export class ExperimentalVolumeRenderer {
     const fs=`
       precision highp float;
       ${this.lightingGLSL}
-      varying vec4 vShadowSun,vShadowMoon;
-      uniform sampler2D uShadowSun,uShadowMoon;
       uniform vec2 uShadowEnabled;
-      uniform float uShadowDepthBias;
-      uniform float uShadowMapSize;
-      float shadowCompare(sampler2D atlas,vec2 uv,float depth){
-        vec2 stored=texture2D(atlas,uv).rg;
-        return step(depth-uShadowDepthBias,stored.r+stored.g/255.0);
-      }
-      float shadowVisibility(sampler2D atlas,vec4 projected,float enabled){
-        if(enabled<.5||projected.w<=0.)return 1.;
-        vec3 p=projected.xyz/projected.w*.5+.5;
-        if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z<=0.||p.z>=1.)return 1.;
-        // Bilinear percentage-closer filtering: an edge crossing a shadow-map
-        // texel fades over its footprint instead of flipping whole pixels.
-        // Nearest depth textures still hold the original scene geometry.
-        vec2 grid=p.xy*uShadowMapSize-0.5;
-        vec2 base=(floor(grid)+0.5)/uShadowMapSize;
-        vec2 f=fract(grid),texel=vec2(1.0/uShadowMapSize);
-        float a=shadowCompare(atlas,base,p.z);
-        float b=shadowCompare(atlas,base+vec2(texel.x,0.0),p.z);
-        float c=shadowCompare(atlas,base+vec2(0.0,texel.y),p.z);
-        float d=shadowCompare(atlas,base+texel,p.z);
-        return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
-      }
       varying vec2 vUV;
       varying vec3 vNormal;
       uniform sampler2D uImage;
@@ -183,13 +150,7 @@ export class ExperimentalVolumeRenderer {
       glow:gl.getUniformLocation(p,"uGlow"),glowTint:gl.getUniformLocation(p,"uGlowTint"),glowStrength:gl.getUniformLocation(p,"uGlowStrength"),
       matrix:gl.getUniformLocation(p,"uViewProjection"),
       view:gl.getUniformLocation(p,"uView"),
-      shadowSunMatrix:gl.getUniformLocation(p,"uShadowSunMatrix"),
-      shadowMoonMatrix:gl.getUniformLocation(p,"uShadowMoonMatrix"),
-      shadowSun:gl.getUniformLocation(p,"uShadowSun"),
-      shadowMoon:gl.getUniformLocation(p,"uShadowMoon"),
       shadowEnabled:gl.getUniformLocation(p,"uShadowEnabled"),
-      shadowDepthBias:gl.getUniformLocation(p,"uShadowDepthBias"),
-      shadowMapSize:gl.getUniformLocation(p,"uShadowMapSize"),
       sharedFogMode:gl.getUniformLocation(p,"uSharedFogMode"),
       fogStart:gl.getUniformLocation(p,"uFogStart"),
       fogEnd:gl.getUniformLocation(p,"uFogEnd"),
@@ -374,7 +335,7 @@ export class ExperimentalVolumeRenderer {
   }
 
 
-  // Experimental z-fail stencil volumes. No light-space framebuffer or texture.
+  // Z-fail stencil volumes. No light-space framebuffer or texture.
   initializeShadows(){
     const gl=this.gl;
     const program=makeProgram(gl,`
@@ -424,7 +385,7 @@ export class ExperimentalVolumeRenderer {
     gl.stencilOpSeparate(gl.FRONT,gl.KEEP,gl.DECR_WRAP,gl.KEEP);
     gl.stencilOpSeparate(gl.BACK,gl.KEEP,gl.INCR_WRAP,gl.KEEP);
     gl.useProgram(sh.program);
-    gl.uniformMatrix4fv(sh.matrix,false,matrix);gl.uniform3fv(sh.direction,dir);gl.uniform1f(sh.bias,this.volumeBias);
+    gl.uniformMatrix4fv(sh.matrix,false,matrix);gl.uniform3fv(sh.direction,dir);gl.uniform1f(sh.bias,0.15);
     for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)gl.disableVertexAttribArray(i);
     gl.enableVertexAttribArray(sh.position);
     for(const obj of objects){
@@ -601,14 +562,6 @@ function makeProgram(gl,vs,fs){
   }
   return p;
 }
-function orthographic(left,right,bottom,top,near,far){
-  return new Float32Array([2/(right-left),0,0,0,0,2/(top-bottom),0,0,0,0,-2/(far-near),0,
-    -(right+left)/(right-left),-(top+bottom)/(top-bottom),-(far+near)/(far-near),1]);
-}
-function perspective(fov,aspect,near,far){
-  const f=1/Math.tan(fov/2);
-  return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
-}
 function look(eye,target){
   const normalize=a=>{const m=Math.hypot(...a)||1;return a.map(x=>x/m)};
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -634,7 +587,7 @@ function infinitePerspective(fov,aspect,near){
 }
 // Union of extruded light-facing triangles. Cancel shared directed edges so
 // internal sides disappear. Closed consistently wound meshes work best;
-// open/reversed faces and transparent casters are experimental limitations.
+// open/reversed faces and transparent casters are current limitations.
 export function buildVolume(p,d){
   const out=[],edges=new Map();
   const v=(i)=>[p[i],p[i+1],p[i+2]];
