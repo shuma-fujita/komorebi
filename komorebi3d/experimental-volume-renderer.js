@@ -17,7 +17,7 @@ import {SKY_GUIDE_FRAGMENT,createSkyGuideProjector} from "https://cdn.jsdelivr.n
 
 export class ExperimentalVolumeRenderer {
   constructor({ maxPixelRatio = 2, settings = null, volumeBias = 0.025 } = {}) {
-    this.volumeBias = [0.025,0.1,0.25,0.5].includes(volumeBias) ? volumeBias : 0.025;
+    this.volumeBias = [0.025,0.1,0.15,0.2,0.25,0.5].includes(volumeBias) ? volumeBias : 0.025;
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.shadowProjection=createShadowProjection(this.renderSettings);

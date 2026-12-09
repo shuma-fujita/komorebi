@@ -3128,8 +3128,8 @@ function ensureScreen(screen){
    // Fixed world-space coverage; camera altitude changes do not refit light projection.
    shadow:{center:[0,0,0],radius:activeWorld==='forest'?220:1600}};
   const useVolume=engine==='A'&&activeWorld==='matsudo'&&new URLSearchParams(location.search).get('shadow')==='volume';
-  const volumeBias=({ '2.5':0.025,'10':0.1,'25':0.25,'50':0.5 })[new URLSearchParams(location.search).get('bias')]??0.025;
-  const instance=useVolume?new (await import('./experimental-volume-renderer.js?v=bias-v1')).ExperimentalVolumeRenderer({settings:sharedSettings,volumeBias}):await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
+  const volumeBias=({ '2.5':0.025,'10':0.1,'15':0.15,'20':0.2,'25':0.25,'50':0.5 })[new URLSearchParams(location.search).get('bias')]??0.025;
+  const instance=useVolume?new (await import('./experimental-volume-renderer.js?v=bias-v2')).ExperimentalVolumeRenderer({settings:sharedSettings,volumeBias}):await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
   instance.setAtmosphereEnabled(true);
   daylight.apply(instance);
   try{await instance.initialize({canvas:isA?gameView.canvasA:gameView.canvasB});
