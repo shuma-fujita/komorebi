@@ -15,8 +15,8 @@ float komorebiShadowDepth(sampler2D atlas,vec2 uv){
 #ifdef KOMOREBI_SHADOW_PACKED_RGBA
   return unpackRGBAToDepth(texture2D(atlas,uv));
 #else
-  vec2 packed=texture2D(atlas,uv).rg;
-  return min(1.0,packed.r+packed.g/255.0);
+  vec2 depthChannels=texture2D(atlas,uv).rg;
+  return min(1.0,depthChannels.r+depthChannels.g/255.0);
 #endif
 }
 float komorebiSoftDirectionalShadow(sampler2D atlas,vec2 mapSize,float radius,float bias,vec3 p){

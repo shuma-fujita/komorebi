@@ -12,6 +12,9 @@ assert.ok(values.every(v=>v<=SOFT_SHADOW_MAX_TEXELS),'bounded penumbra');
 assert.equal(shadowPenumbraTexels(0,size,radius),.55);
 assert.throws(()=>shadowPenumbraTexels(10,size,0));
 assert.match(SOFT_DIRECTIONAL_SHADOW_GLSL,/blockerCount/);
+// GLSL ES reserves identifiers such as packed; validate the generated fragment source.
+assert.doesNotMatch(SOFT_DIRECTIONAL_SHADOW_GLSL,/\b(?:float|vec[234]|int|bool)\s+(?:packed|input|output|common|partition|active)\b/);
+assert.match(SOFT_DIRECTIONAL_SHADOW_GLSL,/vec2 depthChannels=texture2D\(atlas,uv\)\.rg/);
 assert.match(SOFT_DIRECTIONAL_SHADOW_GLSL,/smoothstep\(0\.06,0\.18,darkness\)/);
 const stock='directLight.color *= getShadow( directionalShadowMap[ i ], vec2(1.0) );\n'
   +'other *= getShadow( spotShadowMap[ i ], vec2(1.0) );';
