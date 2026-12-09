@@ -301,6 +301,115 @@ export class MeshRendererA {
     return entry;
   }
 
+
+  initializeShadows(){
+    const gl=this.gl;
+    const program=makeProgram(gl,`
+      attribute vec3 aPosition;
+      uniform mat4 uLightMatrix;
+      uniform vec3 uOffset;
+      uniform float uYaw;
+      void main(){
+        float c=cos(uYaw),s=sin(uYaw);
+        vec3 p=vec3(c*aPosition.x+s*aPosition.z,aPosition.y,-s*aPosition.x+c*aPosition.z)+uOffset;
+        gl_Position=uLightMatrix*vec4(p,1.0);
+      }`,`
+      precision highp float;
+      void main(){
+        vec2 packed=fract(gl_FragCoord.z*vec2(1.,255.));
+        packed.x-=packed.y/255.;
+        gl_FragColor=vec4(packed,0.,1.);
+      }`);
+    const targets=[];
+    for(let i=0;i<2;i++){
+      const texture=gl.createTexture(),depth=gl.createRenderbuffer(),framebuffer=gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1024,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,1024,1024);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
+        throw new Error("Renderer A: shadow framebuffer unavailable");
+      targets.push({texture,depth,framebuffer});
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    this.shadows={program,targets,position:gl.getAttribLocation(program,"aPosition"),
+      matrix:gl.getUniformLocation(program,"uLightMatrix"),
+      offset:gl.getUniformLocation(program,"uOffset"),yaw:gl.getUniformLocation(program,"uYaw")};
+  }
+
+  shadowSceneBounds(objects){
+    const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
+    let any=false;
+    for(const obj of objects){
+      if(!obj.visible||obj.opacity<.999||obj.surface?.glow)continue;
+      let sphere=this.shadowBounds.get(obj.geometry);
+      if(!sphere){
+        const p=obj.geometry.positions,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+        for(let i=0;i<p.length;i+=3)for(let k=0;k<3;k++){
+          min[k]=Math.min(min[k],p[i+k]);max[k]=Math.max(max[k],p[i+k]);
+        }
+        sphere={center:min.map((v,k)=>(v+max[k])/2),
+          radius:Math.hypot(...max.map((v,k)=>(v-min[k])/2))};
+        this.shadowBounds.set(obj.geometry,sphere);
+      }
+      const [x,y,z]=sphere.center,c=Math.cos(obj.yaw||0),sn=Math.sin(obj.yaw||0);
+      const center=[c*x+sn*z+obj.position[0],y+obj.position[1],-sn*x+c*z+obj.position[2]];
+      for(let k=0;k<3;k++){
+        low[k]=Math.min(low[k],center[k]-sphere.radius);
+        high[k]=Math.max(high[k],center[k]+sphere.radius);
+      }
+      any=true;
+    }
+    if(!any)return null;
+    return {center:low.map((v,k)=>(v+high[k])/2),
+      radius:Math.max(20,Math.hypot(...max.map((v,k)=>(v-low[k])/2))*1.03)};
+  }
+
+  renderShadows(objects){
+    const gl=this.gl,sh=this.shadows,bounds=this.shadowSceneBounds(objects);
+    const sources=[this.lighting.directional,this.lighting.reflected];
+    const matrices=[new Float32Array(16),new Float32Array(16)],enabled=[0,0];
+    for(let k=0;k<2;k++){
+      const source=sources[k],dir=source?.direction;
+      if(!bounds||!source?.intensity||!dir||dir[1]<=0)continue;
+      const {center,radius}=bounds;
+      const eye=center.map((x,i)=>x+dir[i]*2*radius);
+      const matrix=multiply(orthographic(-radius,radius,-radius,radius,.1,4*radius),look(eye,center));
+      matrices[k]=matrix;enabled[k]=1;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,sh.targets[k].framebuffer);
+      gl.viewport(0,0,1024,1024);
+      gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(sh.program);
+      gl.uniformMatrix4fv(sh.matrix,false,matrix);
+      gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+      for(const obj of objects){
+        if(!obj.visible||obj.opacity<.999||obj.surface?.glow)continue;
+        const entry=this.prepare(obj.geometry);
+        gl.uniform3fv(sh.offset,obj.position);
+        gl.uniform1f(sh.yaw,obj.yaw||0);
+        gl.bindBuffer(gl.ARRAY_BUFFER,entry.buffers.position);
+        gl.enableVertexAttribArray(sh.position);
+        gl.vertexAttribPointer(sh.position,3,gl.FLOAT,false,0,0);
+        gl.drawArrays(gl.TRIANGLES,0,entry.count);
+      }
+      gl.disableVertexAttribArray(sh.position);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    const background=this.renderSettings?.background?.color;
+    gl.clearColor(...(background?hexRgb(background):[.75,.84,.77]),1);
+    return {matrices,enabled};
+  }
+
   draw(object) {
     const gl=this.gl,l=this.location,entry=this.prepare(object.geometry);
     gl.uniform3fv(l.offset,object.position);
