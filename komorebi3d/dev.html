@@ -3128,7 +3128,8 @@ function ensureScreen(screen){
    // Fixed world-space coverage; camera altitude changes do not refit light projection.
    shadow:{center:[0,0,0],radius:activeWorld==='forest'?220:1600}};
   const useVolume=engine==='A'&&activeWorld==='matsudo'&&new URLSearchParams(location.search).get('shadow')==='volume';
-  const instance=useVolume?new (await import('./experimental-volume-renderer.js')).ExperimentalVolumeRenderer({settings:sharedSettings}):await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
+  const volumeBias=({ '2.5':0.025,'10':0.1,'25':0.25,'50':0.5 })[new URLSearchParams(location.search).get('bias')]??0.025;
+  const instance=useVolume?new (await import('./experimental-volume-renderer.js?v=bias-v1')).ExperimentalVolumeRenderer({settings:sharedSettings,volumeBias}):await createRenderer(engine,{profile:'mesh',settings:sharedSettings});
   instance.setAtmosphereEnabled(true);
   daylight.apply(instance);
   try{await instance.initialize({canvas:isA?gameView.canvasA:gameView.canvasB});
@@ -3141,7 +3142,7 @@ function ensureScreen(screen){
   daylight.apply(instance);
   if(isA){rendererA=instance;okA=true;}else{rendererB=instance;okB=true;}
   publishRuntimeStatus(isA?'ea':'eb','');
-  publishRuntimeStatus('renderer-status','🎨 画面'+screen+' / Engine '+engine+(useVolume?' [Shadow Volume]':'')+' 準備OK');
+  publishRuntimeStatus('renderer-status','🎨 画面'+screen+' / Engine '+engine+(useVolume?' [Shadow Volume / bias '+(volumeBias*100)+'cm]':'')+' 準備OK');
   if(engine==='B'){
    const diagnostic=document.getElementById('launch-diagnostic');
    if(diagnostic)diagnostic.textContent='診断：Engine Input・Camera・Renderer準備完了';

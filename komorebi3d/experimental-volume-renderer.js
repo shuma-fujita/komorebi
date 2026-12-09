@@ -16,7 +16,8 @@ import {skyCamera,SKY_FRAGMENT,atmosphereLocations,bindAtmosphere} from "https:/
 import {SKY_GUIDE_FRAGMENT,createSkyGuideProjector} from "https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi@d65e59c5ab96180502aee62b62b3a393874dbcc8/engine/renderer/SkyPathGuide.js";
 
 export class ExperimentalVolumeRenderer {
-  constructor({ maxPixelRatio = 2, settings = null } = {}) {
+  constructor({ maxPixelRatio = 2, settings = null, volumeBias = 0.025 } = {}) {
+    this.volumeBias = [0.025,0.1,0.25,0.5].includes(volumeBias) ? volumeBias : 0.025;
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.shadowProjection=createShadowProjection(this.renderSettings);
@@ -380,18 +381,18 @@ export class ExperimentalVolumeRenderer {
       attribute vec4 aVolume;
       uniform mat4 uMatrix;
       uniform vec3 uOffset,uDirection;
-      uniform float uYaw;
+      uniform float uYaw,uVolumeBias;
       void main(){
         float c=cos(uYaw),s=sin(uYaw);
         vec3 p=vec3(c*aVolume.x+s*aVolume.z,aVolume.y,-s*aVolume.x+c*aVolume.z)+uOffset;
-        p-=uDirection*(0.025+100000.0*aVolume.w);
+        p-=uDirection*(uVolumeBias+100000.0*aVolume.w);
         gl_Position=uMatrix*vec4(p,1.0);
       }`,`precision mediump float;void main(){gl_FragColor=vec4(0.0);}`);
     const mark=makeProgram(gl,`attribute vec2 aCorner;void main(){gl_Position=vec4(aCorner,0.0,1.0);}`,
       `precision mediump float;void main(){gl_FragColor=vec4(0.0);}`);
     this.shadows={program,mark,position:gl.getAttribLocation(program,"aVolume"),
       matrix:gl.getUniformLocation(program,"uMatrix"),offset:gl.getUniformLocation(program,"uOffset"),
-      direction:gl.getUniformLocation(program,"uDirection"),yaw:gl.getUniformLocation(program,"uYaw"),
+      direction:gl.getUniformLocation(program,"uDirection"),bias:gl.getUniformLocation(program,"uVolumeBias"),yaw:gl.getUniformLocation(program,"uYaw"),
       corner:gl.getAttribLocation(mark,"aCorner")};
   }
 
@@ -423,7 +424,7 @@ export class ExperimentalVolumeRenderer {
     gl.stencilOpSeparate(gl.FRONT,gl.KEEP,gl.DECR_WRAP,gl.KEEP);
     gl.stencilOpSeparate(gl.BACK,gl.KEEP,gl.INCR_WRAP,gl.KEEP);
     gl.useProgram(sh.program);
-    gl.uniformMatrix4fv(sh.matrix,false,matrix);gl.uniform3fv(sh.direction,dir);
+    gl.uniformMatrix4fv(sh.matrix,false,matrix);gl.uniform3fv(sh.direction,dir);gl.uniform1f(sh.bias,this.volumeBias);
     for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)gl.disableVertexAttribArray(i);
     gl.enableVertexAttribArray(sh.position);
     for(const obj of objects){
