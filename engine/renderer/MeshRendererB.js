@@ -4,6 +4,7 @@
  * Loads Three.js only when this backend is initialized.
  */
 import { createRenderSettings } from "./RenderSettings.js";
+import { castsDirectionalShadow } from "./ShadowCasters.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
@@ -275,7 +276,7 @@ export class MeshRendererB {
     const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
     let hasCasters=false;
     for(const item of objects){
-      if(!item.visible||item.opacity<.999||item.surface?.glow)continue;
+      if(!castsDirectionalShadow(item))continue;
       const sphere=this.geometryFor(item.geometry).boundingSphere;
       const [x,y,z]=sphere.center,c=Math.cos(item.yaw||0),s=Math.sin(item.yaw||0);
       const center=[c*x+s*z+item.position[0],y+item.position[1],-s*x+c*z+item.position[2]];
@@ -298,6 +299,7 @@ export class MeshRendererB {
       camera.left=-radius;camera.right=radius;
       camera.top=radius;camera.bottom=-radius;
       camera.near=.1;camera.far=4*radius;
+      light.shadow.normalBias=Math.min(.35,Math.max(.03,radius/1024*.25));
       camera.updateProjectionMatrix();
     }
   }
@@ -346,7 +348,7 @@ export class MeshRendererB {
       }
       const alpha=item.opacity;
       mesh.visible=item.visible && alpha>.005;
-      mesh.castShadow=item.visible&&alpha>=.999;
+      mesh.castShadow=castsDirectionalShadow(item);
       mesh.receiveShadow=item.visible&&alpha>=.999;
       mesh.material.transparent=alpha<.999;
       mesh.material.opacity=alpha;

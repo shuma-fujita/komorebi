@@ -4,6 +4,7 @@
  * Uses the shared MeshRenderSnapshot contract also consumed by Renderer B.
  */
 import { createRenderSettings } from "./RenderSettings.js";
+import { castsDirectionalShadow } from "./ShadowCasters.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
@@ -92,7 +93,7 @@ export class MeshRendererA {
         vec3 p=projected.xyz/projected.w*.5+.5;
         if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z<=0.||p.z>=1.)return 1.;
         vec2 depth=texture2D(atlas,p.xy).rg;
-        return p.z-.0003<=depth.r+depth.g/255.?1.:0.;
+        return p.z-.0005<=depth.r+depth.g/255.?1.:0.;
       }
       varying vec2 vUV;
       varying vec3 vNormal;
@@ -345,7 +346,7 @@ export class MeshRendererA {
     const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
     let any=false;
     for(const obj of objects){
-      if(!obj.visible||obj.opacity<.999||obj.surface?.glow)continue;
+      if(!castsDirectionalShadow(obj))continue;
       let sphere=this.shadowBounds.get(obj.geometry);
       if(!sphere){
         const p=obj.geometry.positions,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -386,10 +387,12 @@ export class MeshRendererA {
       gl.useProgram(sh.program);
       gl.uniformMatrix4fv(sh.matrix,false,matrix);
       gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(2,4);
       // WebGL vertex attributes persist across programs; shadow depth uses only position.
       for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)if(i!==sh.position)gl.disableVertexAttribArray(i);
       for(const obj of objects){
-        if(!obj.visible||obj.opacity<.999||obj.surface?.glow)continue;
+        if(!castsDirectionalShadow(obj))continue;
         const entry=this.prepare(obj.geometry);
         gl.uniform3fv(sh.offset,obj.position);
         gl.uniform1f(sh.yaw,obj.yaw||0);
@@ -399,6 +402,7 @@ export class MeshRendererA {
         gl.drawArrays(gl.TRIANGLES,0,entry.count);
       }
       gl.disableVertexAttribArray(sh.position);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
