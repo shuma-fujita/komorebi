@@ -386,6 +386,8 @@ export class MeshRendererA {
       gl.useProgram(sh.program);
       gl.uniformMatrix4fv(sh.matrix,false,matrix);
       gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+      // WebGL vertex attributes persist across programs; shadow depth uses only position.
+      for(let i=0;i<gl.getParameter(gl.MAX_VERTEX_ATTRIBS);i++)if(i!==sh.position)gl.disableVertexAttribArray(i);
       for(const obj of objects){
         if(!obj.visible||obj.opacity<.999||obj.surface?.glow)continue;
         const entry=this.prepare(obj.geometry);
