@@ -7,7 +7,6 @@ import { createRenderSettings } from "./RenderSettings.js";
 import { castsDirectionalShadow } from "./ShadowCasters.js";
 import { createShadowProjection, normalizedShadowBias } from "./ShadowProjection.js";
 import { SHADOW_MAP_TARGET_SIZE, selectShadowMapSize } from "./ShadowMapSize.js";
-import { SOFT_DIRECTIONAL_SHADOW_GLSL } from "./SoftDirectionalShadows.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
@@ -96,11 +95,25 @@ export class MeshRendererA {
       uniform vec2 uShadowEnabled;
       uniform float uShadowDepthBias;
       uniform float uShadowMapSize;
-      ${SOFT_DIRECTIONAL_SHADOW_GLSL}
+      float shadowCompare(sampler2D atlas,vec2 uv,float depth){
+        vec2 stored=texture2D(atlas,uv).rg;
+        return step(depth-uShadowDepthBias,stored.r+stored.g/255.0);
+      }
       float shadowVisibility(sampler2D atlas,vec4 projected,float enabled){
         if(enabled<.5||projected.w<=0.)return 1.;
         vec3 p=projected.xyz/projected.w*.5+.5;
-        return komorebiSoftDirectionalShadow(atlas,vec2(uShadowMapSize),uKomorebiShadowRadius,uShadowDepthBias,p);
+        if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z<=0.||p.z>=1.)return 1.;
+        // Bilinear percentage-closer filtering: an edge crossing a shadow-map
+        // texel fades over its footprint instead of flipping whole pixels.
+        // Nearest depth textures still hold the original scene geometry.
+        vec2 grid=p.xy*uShadowMapSize-0.5;
+        vec2 base=(floor(grid)+0.5)/uShadowMapSize;
+        vec2 f=fract(grid),texel=vec2(1.0/uShadowMapSize);
+        float a=shadowCompare(atlas,base,p.z);
+        float b=shadowCompare(atlas,base+vec2(texel.x,0.0),p.z);
+        float c=shadowCompare(atlas,base+vec2(0.0,texel.y),p.z);
+        float d=shadowCompare(atlas,base+texel,p.z);
+        return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
       }
       varying vec2 vUV;
       varying vec3 vNormal;
@@ -175,7 +188,6 @@ export class MeshRendererA {
       shadowEnabled:gl.getUniformLocation(p,"uShadowEnabled"),
       shadowDepthBias:gl.getUniformLocation(p,"uShadowDepthBias"),
       shadowMapSize:gl.getUniformLocation(p,"uShadowMapSize"),
-      shadowRadius:gl.getUniformLocation(p,"uKomorebiShadowRadius"),
       sharedFogMode:gl.getUniformLocation(p,"uSharedFogMode"),
       fogStart:gl.getUniformLocation(p,"uFogStart"),
       fogEnd:gl.getUniformLocation(p,"uFogEnd"),
@@ -472,7 +484,6 @@ export class MeshRendererA {
     gl.uniform2fv(this.location.shadowEnabled,shadow.enabled);
     gl.uniform1f(this.location.shadowDepthBias,this.shadowBias);
     gl.uniform1f(this.location.shadowMapSize,this.shadowMapSize);
-    gl.uniform1f(this.location.shadowRadius,this.shadowProjection.radius);
     for(let i=0;i<2;i++){gl.activeTexture(gl.TEXTURE2+i);gl.bindTexture(gl.TEXTURE_2D,this.shadows.targets[i].texture);}
     gl.uniform1i(this.location.shadowSun,2);gl.uniform1i(this.location.shadowMoon,3);
     gl.activeTexture(gl.TEXTURE0);gl.uniform1i(this.location.image,0);gl.uniform1i(this.location.emissionMask,1);
