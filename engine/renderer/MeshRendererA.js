@@ -5,6 +5,7 @@
  */
 import { createRenderSettings } from "./RenderSettings.js";
 import { castsDirectionalShadow } from "./ShadowCasters.js";
+import { createShadowProjection } from "./ShadowProjection.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
@@ -17,6 +18,7 @@ export class MeshRendererA {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
+    this.shadowProjection=createShadowProjection(this.renderSettings);
     this.lighting = DEFAULT_LIGHTING;
     this.nightEmissionEnabled=false;
     this.canvas = null;
@@ -30,7 +32,6 @@ export class MeshRendererA {
     this.sky=null;
     this.whiteTexture = null;
     this.shadows=null;
-    this.shadowBounds=new WeakMap();
     this.buffers = new Map();
     this.lastFrameId = -1;
   }
@@ -342,42 +343,14 @@ export class MeshRendererA {
       offset:gl.getUniformLocation(program,"uOffset"),yaw:gl.getUniformLocation(program,"uYaw")};
   }
 
-  shadowSceneBounds(objects){
-    const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
-    let any=false;
-    for(const obj of objects){
-      if(!castsDirectionalShadow(obj))continue;
-      let sphere=this.shadowBounds.get(obj.geometry);
-      if(!sphere){
-        const p=obj.geometry.positions,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
-        for(let i=0;i<p.length;i+=3)for(let k=0;k<3;k++){
-          min[k]=Math.min(min[k],p[i+k]);max[k]=Math.max(max[k],p[i+k]);
-        }
-        sphere={center:min.map((v,k)=>(v+max[k])/2),
-          radius:Math.hypot(...max.map((v,k)=>(v-min[k])/2))};
-        this.shadowBounds.set(obj.geometry,sphere);
-      }
-      const [x,y,z]=sphere.center,c=Math.cos(obj.yaw||0),sn=Math.sin(obj.yaw||0);
-      const center=[c*x+sn*z+obj.position[0],y+obj.position[1],-sn*x+c*z+obj.position[2]];
-      for(let k=0;k<3;k++){
-        low[k]=Math.min(low[k],center[k]-sphere.radius);
-        high[k]=Math.max(high[k],center[k]+sphere.radius);
-      }
-      any=true;
-    }
-    if(!any)return null;
-    return {center:low.map((v,k)=>(v+high[k])/2),
-      radius:Math.max(20,Math.hypot(...high.map((v,k)=>(v-low[k])/2))*1.03)};
-  }
-
   renderShadows(objects){
-    const gl=this.gl,sh=this.shadows,bounds=this.shadowSceneBounds(objects);
+    const gl=this.gl,sh=this.shadows,hasCasters=objects.some(castsDirectionalShadow);
     const sources=[this.lighting.directional,this.lighting.reflected];
     const matrices=[new Float32Array(16),new Float32Array(16)],enabled=[0,0];
     for(let k=0;k<2;k++){
       const source=sources[k],dir=source?.direction;
-      if(!bounds||!source?.intensity||!dir||dir[1]<=0)continue;
-      const {center,radius}=bounds;
+      if(!hasCasters||!source?.intensity||!dir||dir[1]<=0)continue;
+      const {center,radius}=this.shadowProjection;
       const eye=center.map((x,i)=>x+dir[i]*2*radius);
       const matrix=multiply(orthographic(-radius,radius,-radius,radius,.1,4*radius),look(eye,center));
       matrices[k]=matrix;enabled[k]=1;

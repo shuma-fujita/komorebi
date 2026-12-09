@@ -5,6 +5,7 @@
  */
 import { createRenderSettings } from "./RenderSettings.js";
 import { castsDirectionalShadow } from "./ShadowCasters.js";
+import { createShadowProjection } from "./ShadowProjection.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
@@ -17,6 +18,7 @@ export class MeshRendererB {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
+    this.shadowProjection=createShadowProjection(this.renderSettings);
     this.lighting = DEFAULT_LIGHTING;
     this.nightEmissionEnabled=false;
     this.sceneLights = null;
@@ -278,21 +280,8 @@ export class MeshRendererB {
   }
 
   updateShadows(objects){
-    const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
-    let hasCasters=false;
-    for(const item of objects){
-      if(!castsDirectionalShadow(item))continue;
-      const sphere=this.geometryFor(item.geometry).boundingSphere;
-      const [x,y,z]=sphere.center,c=Math.cos(item.yaw||0),s=Math.sin(item.yaw||0);
-      const center=[c*x+s*z+item.position[0],y+item.position[1],-s*x+c*z+item.position[2]];
-      for(let i=0;i<3;i++){
-        low[i]=Math.min(low[i],center[i]-sphere.radius);
-        high[i]=Math.max(high[i],center[i]+sphere.radius);
-      }
-      hasCasters=true;
-    }
-    const center=low.map((v,i)=>(v+high[i])/2);
-    const radius=hasCasters?Math.max(20,Math.hypot(...high.map((v,i)=>(v-low[i])/2))*1.03):20;
+    const hasCasters=objects.some(castsDirectionalShadow);
+    const {center,radius}=this.shadowProjection;
     for(const [source,light] of [[this.lighting.directional,this.sceneLights.directional],
                                  [this.lighting.reflected,this.sceneLights.reflected]]){
       light.castShadow=Boolean(hasCasters&&source?.intensity&&source.direction[1]>0);

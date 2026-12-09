@@ -12,7 +12,8 @@ const GROUPS = Object.freeze({
   background: ["color"],
   lighting: ["ambientIntensity","directionalIntensity","direction"],
   colorProcessing: ["outputColorSpace","toneMapping"],
-  resolution: ["maxPixelRatio"]
+  resolution: ["maxPixelRatio"],
+  shadow: ["radius","center"]
 });
 const modes = new Set(["linear","exp2"]);
 const spaces = new Set(["srgb","linear"]);
@@ -37,7 +38,7 @@ export function createRenderSettings(input) {
     for(const key of Object.keys(source)){
       const v=source[key],path=group+"."+key;
       if(key==="fovDegrees")check(positive(v)&&v<180,path);
-      else if(key==="near"||key==="far"||key==="maxPixelRatio")check(positive(v),path);
+      else if(key==="near"||key==="far"||key==="maxPixelRatio"||key==="radius")check(positive(v),path);
       else if(key==="density"||key==="start"||key==="end"||key==="ambientIntensity"||key==="directionalIntensity")check(finite(v)&&v>=0,path);
       else if(key==="enabled")check(typeof v==="boolean",path);
       else if(key==="mode")check(modes.has(v),path);
@@ -45,6 +46,7 @@ export function createRenderSettings(input) {
       else if(key==="outputColorSpace")check(spaces.has(v),path);
       else if(key==="toneMapping")check(mappings.has(v),path);
       else if(key==="direction")check(Array.isArray(v)&&v.length===3&&v.every(finite)&&Math.hypot(...v)>0,path);
+      else if(key==="center")check(Array.isArray(v)&&v.length===3&&v.every(finite),path);
       value[key]=Array.isArray(v)?Object.freeze([...v]):v;
     }
     if(group==="camera"&&value.near!==undefined&&value.far!==undefined)
