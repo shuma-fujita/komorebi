@@ -28,6 +28,8 @@ export class MeshRendererA {
     this.atmosphereState=null;
     this.sky=null;
     this.whiteTexture = null;
+    this.shadows=null;
+    this.shadowBounds=new WeakMap();
     this.buffers = new Map();
     this.lastFrameId = -1;
   }
@@ -56,6 +58,8 @@ export class MeshRendererA {
       attribute vec2 aUV;
       varying vec2 vUV;
       varying vec3 vNormal;
+      varying vec4 vShadowSun,vShadowMoon;
+      uniform mat4 uShadowSunMatrix,uShadowMoonMatrix;
       uniform mat4 uViewProjection;
       uniform mat4 uView;
       uniform vec3 uOffset;
@@ -68,6 +72,8 @@ export class MeshRendererA {
         vec3 world=vec3(co*aPosition.x+si*aPosition.z,aPosition.y,
                         -si*aPosition.x+co*aPosition.z)+uOffset;
         gl_Position=uViewProjection*vec4(world,1.);
+        vShadowSun=uShadowSunMatrix*vec4(world,1.);
+        vShadowMoon=uShadowMoonMatrix*vec4(world,1.);
         vec3 normal=vec3(co*aNormal.x+si*aNormal.z,aNormal.y,-si*aNormal.x+co*aNormal.z);
         vColor=aColor;
         vNormal=normal;
@@ -76,8 +82,18 @@ export class MeshRendererA {
         vFogDepth=-(uView*vec4(world,1.)).z;
       }`;
     const fs=`
-      precision mediump float;
+      precision highp float;
       ${this.lightingGLSL}
+      varying vec4 vShadowSun,vShadowMoon;
+      uniform sampler2D uShadowSun,uShadowMoon;
+      uniform vec2 uShadowEnabled;
+      float shadowVisibility(sampler2D atlas,vec4 projected,float enabled){
+        if(enabled<.5||projected.w<=0.)return 1.;
+        vec3 p=projected.xyz/projected.w*.5+.5;
+        if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z<=0.||p.z>=1.)return 1.;
+        vec2 depth=texture2D(atlas,p.xy).rg;
+        return p.z-.002<=depth.r+depth.g/255.?1.:0.;
+      }
       varying vec2 vUV;
       varying vec3 vNormal;
       uniform sampler2D uImage;
@@ -110,7 +126,12 @@ export class MeshRendererA {
         }
         vec3 base=vColor;
         if(uUseImage){vec4 texel=texture2D(uImage,vUV);base=mix(base,texel.rgb,texel.a);}
-        vec3 lit=base*illumination(vNormal*(gl_FrontFacing?1.0:-1.0));
+        vec3 normal=normalize(vNormal*(gl_FrontFacing?1.0:-1.0));
+        float sun=shadowVisibility(uShadowSun,vShadowSun,uShadowEnabled.x);
+        float moon=shadowVisibility(uShadowMoon,vShadowMoon,uShadowEnabled.y);
+        vec3 lit=base*(uAmbientLight+
+          uDirectionalLight*max(dot(normal,uLightDirection),0.0)*sun+
+          uReflectedLight*max(dot(normal,uReflectedDirection),0.0)*moon);
         if(uEmissionStrength>0.0){
           float coverage=uEmissionFull>0.5?1.0:texture2D(uEmissionMask,vUV).r;
           if(coverage>0.0)lit=emissionLinearToSrgb(addSurfaceEmission(emissionSrgbToLinear(clamp(lit,0.0,1.0)),emissionSrgbToLinear(base),uEmissionTint,uEmissionStrength,coverage));
@@ -130,6 +151,7 @@ export class MeshRendererA {
     this.initializeMoon();
     this.initializeSky();
     this.whiteTexture=this.createSurfaceTexture();
+    this.initializeShadows();
     const p=this.program;
     this.location={
       position:gl.getAttribLocation(p,"aPosition"),
@@ -141,6 +163,11 @@ export class MeshRendererA {
       glow:gl.getUniformLocation(p,"uGlow"),glowTint:gl.getUniformLocation(p,"uGlowTint"),glowStrength:gl.getUniformLocation(p,"uGlowStrength"),
       matrix:gl.getUniformLocation(p,"uViewProjection"),
       view:gl.getUniformLocation(p,"uView"),
+      shadowSunMatrix:gl.getUniformLocation(p,"uShadowSunMatrix"),
+      shadowMoonMatrix:gl.getUniformLocation(p,"uShadowMoonMatrix"),
+      shadowSun:gl.getUniformLocation(p,"uShadowSun"),
+      shadowMoon:gl.getUniformLocation(p,"uShadowMoon"),
+      shadowEnabled:gl.getUniformLocation(p,"uShadowEnabled"),
       sharedFogMode:gl.getUniformLocation(p,"uSharedFogMode"),
       fogStart:gl.getUniformLocation(p,"uFogStart"),
       fogEnd:gl.getUniformLocation(p,"uFogEnd"),
@@ -311,6 +338,8 @@ export class MeshRendererA {
     const matrix=multiply(
       perspective(cam.fovDegrees*Math.PI/180,aspect,cam.near,cam.far),view
     );
+    const objects=frameObjects(snapshot,surfaces);
+    const shadow=this.renderShadows(objects);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     this.drawSky(cam,aspect);
     this.drawSun(cam,aspect);
@@ -319,8 +348,12 @@ export class MeshRendererA {
     gl.uniformMatrix4fv(this.location.matrix,false,matrix);
     gl.uniformMatrix4fv(this.location.view,false,view);
     this.bindLighting(this.location);
+    gl.uniformMatrix4fv(this.location.shadowSunMatrix,false,shadow.matrices[0]);
+    gl.uniformMatrix4fv(this.location.shadowMoonMatrix,false,shadow.matrices[1]);
+    gl.uniform2fv(this.location.shadowEnabled,shadow.enabled);
+    for(let i=0;i<2;i++){gl.activeTexture(gl.TEXTURE2+i);gl.bindTexture(gl.TEXTURE_2D,this.shadows.targets[i].texture);}
+    gl.uniform1i(this.location.shadowSun,2);gl.uniform1i(this.location.shadowMoon,3);
     gl.activeTexture(gl.TEXTURE0);gl.uniform1i(this.location.image,0);gl.uniform1i(this.location.emissionMask,1);
-    const objects=frameObjects(snapshot,surfaces);
     const fog=this.renderSettings?.fog;
     const mode=!fog?0:fog.enabled===false?3:fog.mode==='exp2'?2:1;
     gl.uniform1f(this.location.sharedFogMode,mode);
@@ -365,6 +398,10 @@ export class MeshRendererA {
       for(const buffer of Object.values(item.buffers))this.gl.deleteBuffer(buffer);
     }
     this.buffers.clear();
+    if(this.shadows){
+      for(const t of this.shadows.targets){this.gl.deleteTexture(t.texture);this.gl.deleteRenderbuffer(t.depth);this.gl.deleteFramebuffer(t.framebuffer);}
+      this.gl.deleteProgram(this.shadows.program);this.shadows=null;
+    }
     if(this.sun){this.gl.deleteBuffer(this.sun.buffer);this.gl.deleteProgram(this.sun.program);this.sun=null;}
     if(this.moon){this.gl.deleteProgram(this.moon.program);this.moon=null;}
     if(this.sky){this.gl.deleteProgram(this.sky.program);this.sky=null;}
@@ -396,6 +433,10 @@ function makeProgram(gl,vs,fs){
   }
   return p;
 }
+function orthographic(left,right,bottom,top,near,far){
+  return new Float32Array([2/(right-left),0,0,0,0,2/(top-bottom),0,0,0,0,-2/(far-near),0,
+    -(right+left)/(right-left),-(top+bottom)/(top-bottom),-(far+near)/(far-near),1]);
+}
 function perspective(fov,aspect,near,far){
   const f=1/Math.tan(fov/2);
   return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
@@ -404,7 +445,7 @@ function look(eye,target){
   const normalize=a=>{const m=Math.hypot(...a)||1;return a.map(x=>x/m)};
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const z=normalize(eye.map((v,i)=>v-target[i]));
-  const x=normalize(cross([0,1,0],z)),y=cross(z,x);
+  const x=normalize(cross(Math.abs(z[1])>.99?[0,0,1]:[0,1,0],z)),y=cross(z,x);
   return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,
     -x.reduce((s,v,i)=>s+v*eye[i],0),-y.reduce((s,v,i)=>s+v*eye[i],0),-z.reduce((s,v,i)=>s+v*eye[i],0),1]);
 }
