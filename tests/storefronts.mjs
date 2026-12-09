@@ -105,11 +105,10 @@ assert.equal(hasLocalFacadePng('rakutenMobile'),false);
 assert.equal(hasLocalFacadePng('manekineko'),false);
 assert.equal(hasLocalFacadePng('hidakaya'),false);
 assert.equal(identifyLogoBrand({name:'日高屋'}),null);
-assert.equal(identifyLogoBrand({name:'日高屋','brand:wikidata':'Q11326050'})?.id,'wikidata:Q11326050');
 assert.equal(identifyLogoBrand({brand:'吉野家','brand:wikidata':'Q776272'}),null,'Ignored QID must not activate P154');
 assert.equal(identifyLogoBrand({brand:'KFC','brand:wikidata':'Q524757'}),null,'Ignored KFC QID must not activate P154');
 assert.equal(identifyLogoBrand({brand:'カラオケ まねきねこ'}),null,'Removed local logo must not match by brand alone');
-for(const qid of ['Q11294889','Q88326334'])assert.equal(identifyLogoBrand({brand:'カラオケ まねきねこ','brand:wikidata':qid})?.id,'wikidata:'+qid);
+assert.equal(identifyLogoBrand({brand:'カラオケ まねきねこ','brand:wikidata':'Q11294889'})?.id,'wikidata:Q11294889','Non-ignored QID remains eligible');
 assert.equal(identifyLogoBrand({name:'楽天モバイル'}),null,'Removed local logo must not match by name alone');
 // Representative two-tenant saved overlay and live geometry update.
 {

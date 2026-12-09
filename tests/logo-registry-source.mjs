@@ -116,8 +116,8 @@ try{
  assert.equal(east.registryDomain,'torikizoku.co.jp');
  const eastFloor=describeRemoteLogoCandidate([{brand:east,level:'5',name:'鳥貴族'}],
   {'building:levels':'6'},24,null,'way/72709448',0,0);
- assert.deepEqual(eastFloor.ids,['Q11675129','registry:torikizoku.co.jp:horizontal'],
-  'Wiki and Registry start independently for the same tenant');
+ assert.deepEqual(eastFloor.ids,['registry:torikizoku.co.jp:horizontal'],
+  'Ignored QID must not enqueue Wiki; Registry remains eligible');
  assert.deepEqual(eastFloor.fallbacks,{},'no P154-failure gate on Registry');
  const qidStore=[{brand:linked,level:'0',name:'鳥貴族'}];
  const ground=describeRemoteLogoCandidate(qidStore,{'building:levels':'3'},12,null,'way/10',0,0);
