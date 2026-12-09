@@ -49,4 +49,4 @@ npm test
 ### Mesh lighting and sun
 
 - `LightingBackend.js` is the common WebGL shader/uniform and Three.js native light/material implementation. Application-owned textured surfaces use the renderer methods instead of defining a separate lighting formula.
-- `SunDisplay.js` projects the directional-light vector at infinity. A shows a simple disc, B adds a soft halo. The direction and visibility follow the renderer's current lighting; no time/location policy is stored in Engine. No cast shadows or new map geometry are generated.
+- `SunDisplay.js` projects the directional-light vector at infinity. A shows a simple disc, B adds a soft halo. The direction and visibility follow the renderer's current lighting; no time/location policy is stored in Engine. Cast shadows are handled separately by the shared stencil shadow-volume pass; the celestial display does not generate map geometry.

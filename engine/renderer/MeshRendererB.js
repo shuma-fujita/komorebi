@@ -4,9 +4,7 @@
  * Loads Three.js only when this backend is initialized.
  */
 import { createRenderSettings } from "./RenderSettings.js";
-import { castsDirectionalShadow } from "./ShadowCasters.js";
-import { createShadowProjection, normalizedShadowBias } from "./ShadowProjection.js";
-import { SHADOW_MAP_TARGET_SIZE, selectShadowMapSize } from "./ShadowMapSize.js";
+import { ShadowVolumePass } from "./ShadowVolume.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
@@ -20,12 +18,10 @@ export class MeshRendererB {
   constructor({ maxPixelRatio = 2, settings = null } = {}) {
     this.maxPixelRatio = maxPixelRatio;
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
-    this.shadowProjection=createShadowProjection(this.renderSettings);
-    this.shadowBias=normalizedShadowBias(this.shadowProjection.radius);
-    this.shadowMapSize=SHADOW_MAP_TARGET_SIZE;
     this.lighting = DEFAULT_LIGHTING;
     this.nightEmissionEnabled=false;
     this.sceneLights = null;
+    this.shadowVolumes=null;
     this.sun = null;
     this.moon = null;
     this.moonState = null;
@@ -63,14 +59,13 @@ export class MeshRendererB {
   async initialize({ canvas } = {}) {
     if (!canvas?.getContext) throw new TypeError("Renderer B needs a canvas");
     const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js");
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: true });
     this.canvas = canvas; this.THREE = THREE; this.renderer = renderer;
-    this.shadowMapSize=selectShadowMapSize(renderer.getContext());
-    if(this.shadowMapSize!==SHADOW_MAP_TARGET_SIZE)console.warn("Renderer B: shadow map reduced to",this.shadowMapSize);
     renderer.setPixelRatio(Math.max(1,Math.min(this.maxPixelRatio,window.devicePixelRatio||1)));
     renderer.setClearColor(this.renderSettings?.background?.color??0xc0d6c5);
-    renderer.shadowMap.enabled=true;
-    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.autoClear=false;
+    this.shadowVolumes=new ShadowVolumePass(renderer.getContext());
+    renderer.resetState();
     this.scene = new THREE.Scene();
     const fog=this.renderSettings?.fog;
     this.scene.fog = !fog ? new THREE.FogExp2(0xc0d6c5, .008)
@@ -80,9 +75,7 @@ export class MeshRendererB {
     this.sceneLights=this.createSceneLights(this.scene);
     for(const light of [this.sceneLights.directional,this.sceneLights.reflected]){
       this.scene.add(light.target);
-      light.shadow.mapSize.set(this.shadowMapSize,this.shadowMapSize);
-      light.shadow.bias=-this.shadowBias;
-      light.shadow.normalBias=.03;
+
     }
     this.applyLighting();
     this.initializeSun();
@@ -186,7 +179,7 @@ export class MeshRendererB {
       const mesh=new T.Mesh(geometry,material);
       // Opaque render queue: after sky but BEFORE sun/moon and all world meshes.
       // A transparent material would sort after buildings even with renderOrder set.
-      mesh.frustumCulled=false;mesh.renderOrder=-100000.5;mesh.castShadow=false;mesh.receiveShadow=false;
+      mesh.frustumCulled=false;mesh.renderOrder=-100000.5;
       this.scene.add(mesh);
       return mesh;
     });
@@ -288,11 +281,6 @@ export class MeshRendererB {
       vertexColors:!item.surface,side:this.THREE.DoubleSide,transparent:false,
       depthWrite:true
     });
-    // Solid building shells cast their back faces into the shadow depth map.
-    // This moves the stored depth behind the lit roof instead of letting
-    // nearly coplanar front faces repeatedly shadow themselves (shadow acne).
-    // Thin facade/sign surfaces keep TwoSide casting, so they remain casters.
-    if(!item.surface)material.shadowSide=this.THREE.BackSide;
     const background=item.surface?new this.THREE.Color(item.surface.color):null;
     if(background)material.userData.inlayBackground=background;
     const emission=item.surface?.emission;
@@ -330,28 +318,57 @@ export class MeshRendererB {
     };
     material.customProgramCacheKey=()=>background?(emission?"world-grade-v1-emission":"world-grade-v1-inlay"):"world-grade-v1-vertex";
     const mesh=new this.THREE.Mesh(this.geometryFor(item.geometry),material);
-    mesh.castShadow=true;mesh.receiveShadow=true;
     mesh.frustumCulled=false; // Mesh bounds can be offset after a dynamic pose update.
     this.scene.add(mesh);
     return mesh;
   }
 
-  updateShadows(objects){
-    const hasCasters=objects.some(castsDirectionalShadow);
-    const {center,radius}=this.shadowProjection;
-    for(const [source,light] of [[this.lighting.directional,this.sceneLights.directional],
-                                 [this.lighting.reflected,this.sceneLights.reflected]]){
-      light.castShadow=Boolean(hasCasters&&source?.intensity&&source.direction[1]>0);
-      if(!light.castShadow)continue;
-      light.position.set(...center.map((v,i)=>v+source.direction[i]*2*radius));
-      light.target.position.set(...center);
-      light.target.updateMatrixWorld();
-      const camera=light.shadow.camera;
-      camera.left=-radius;camera.right=radius;
-      camera.top=radius;camera.bottom=-radius;
-      camera.near=.1;camera.far=4*radius;
-      light.shadow.normalBias=Math.min(.35,Math.max(.03,radius/1024*.25));
-      camera.updateProjectionMatrix();
+  renderVolumes(objects){
+    const T=this.THREE,r=this.renderer,gl=r.getContext(),camera=this.camera;
+    const background=[this.sky,...(this.skyGuide?.meshes??[]),this.sun,this.moon].filter(Boolean);
+    const skyVisibility=background.map(m=>m.visible);
+    const opaque=[],transparent=[];
+    for(const mesh of this.meshes.values())if(mesh.visible){
+      (mesh.material.transparent?transparent:opaque).push(mesh);
+    }
+    const lights=[this.sceneLights.directional,this.sceneLights.reflected];
+    const intensities=lights.map(l=>l.intensity);
+    const sources=[this.lighting.directional,this.lighting.reflected];
+    let bits=0;
+    try{
+      for(const mesh of transparent)mesh.visible=false;
+      r.clear(true,true,true);
+      r.render(this.scene,camera);
+      const matrix=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements;
+      r.resetState();
+      for(let k=0;k<2;k++)if(sources[k]?.intensity&&sources[k].direction?.[1]>0){
+        this.shadowVolumes.markVolumes(objects,matrix,sources[k],k);bits|=64<<k;
+      }
+      r.resetState();
+      for(const mesh of background)mesh.visible=false;
+      if(bits){
+        for(const mesh of opaque){
+          const m=mesh.material;m.depthFunc=T.EqualDepth;m.depthWrite=false;
+          m.stencilWrite=true;m.stencilWriteMask=0;m.stencilFunc=T.EqualStencilFunc;
+          m.stencilFuncMask=192;m.stencilFail=m.stencilZFail=m.stencilZPass=T.KeepStencilOp;
+        }
+        for(const mask of [64,128,192]){
+          if((mask&bits)!==mask)continue;
+          for(let k=0;k<2;k++)lights[k].intensity=mask&(64<<k)?0:intensities[k];
+          for(const mesh of opaque)mesh.material.stencilRef=mask;
+          r.render(this.scene,camera);
+        }
+      }
+      for(const mesh of opaque)mesh.visible=false;
+      for(const mesh of transparent)mesh.visible=true;
+      for(let k=0;k<2;k++)lights[k].intensity=intensities[k];
+      r.render(this.scene,camera);
+    }finally{
+      for(const mesh of opaque){mesh.visible=true;const m=mesh.material;m.depthFunc=T.LessEqualDepth;m.depthWrite=true;m.stencilWrite=false;m.stencilWriteMask=255;}
+      for(const mesh of transparent)mesh.visible=true;
+      background.forEach((m,i)=>m.visible=skyVisibility[i]);
+      for(let k=0;k<2;k++)lights[k].intensity=intensities[k];
+      r.resetState();
     }
   }
 
@@ -367,6 +384,10 @@ export class MeshRendererB {
     this.camera.lookAt(...target);
     this.camera.near=near;this.camera.far=far;this.camera.fov=fovDegrees;
     this.camera.updateProjectionMatrix();
+    // Match A's infinite projection so z-fail volume end caps remain valid.
+    this.camera.projectionMatrix.elements[10]=-1;
+    this.camera.projectionMatrix.elements[14]=-2*near;
+    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     this.updateSky(snapshot.camera);
     this.updateSkyGuide(snapshot.camera);
     this.updateSun(snapshot.camera);
@@ -400,8 +421,6 @@ export class MeshRendererB {
       }
       const alpha=item.opacity;
       mesh.visible=item.visible && alpha>.005;
-      mesh.castShadow=castsDirectionalShadow(item);
-      mesh.receiveShadow=item.visible&&alpha>=.999;
       mesh.material.transparent=alpha<.999;
       mesh.material.opacity=alpha;
       mesh.material.depthWrite=alpha>=.999;
@@ -411,8 +430,7 @@ export class MeshRendererB {
     for(const [id,mesh] of this.meshes)if(!active.has(id)){
       this.scene.remove(mesh);mesh.material.dispose();this.meshes.delete(id);
     }
-    this.updateShadows(objects);
-    this.renderer.render(this.scene,this.camera);
+    this.renderVolumes(objects);
     this.lastFrameId=snapshot.frameId;
   }
 
@@ -425,6 +443,7 @@ export class MeshRendererB {
       if(mesh.geometry===geometry||mesh.userData.geometryDescriptor===descriptor)return false;
     }
     geometry.dispose();
+    this.shadowVolumes?.releaseGeometry(descriptor);
     this.geometries.delete(descriptor);
     return true;
   }
@@ -436,6 +455,7 @@ export class MeshRendererB {
     this.meshes.clear();
     for(const geometry of this.geometries.values())geometry.dispose();
     this.geometries.clear();
+    this.shadowVolumes?.dispose();this.shadowVolumes=null;
     this.renderer?.dispose();
     if(this.sun){this.scene?.remove(this.sun);this.sun.geometry.dispose();this.sun.material.dispose();this.sun=null;}
     if(this.moon){this.scene?.remove(this.moon);this.moon.geometry.dispose();this.moon.material.dispose();this.moon=null;}
