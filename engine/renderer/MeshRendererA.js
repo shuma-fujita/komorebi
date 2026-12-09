@@ -366,8 +366,9 @@ export class MeshRendererA {
           gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
           gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
           gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
-          if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE||
-             gl.getError()!==gl.NO_ERROR)throw new Error("Renderer A: shadow framebuffer unavailable at "+size);
+          const status=gl.checkFramebufferStatus(gl.FRAMEBUFFER),error=gl.getError();
+          if(status!==gl.FRAMEBUFFER_COMPLETE||error!==gl.NO_ERROR)
+            throw new Error("Renderer A: shadow framebuffer unavailable at "+size);
         }
         targets=created;
         this.shadowMapSize=size;
