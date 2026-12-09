@@ -6,6 +6,7 @@
 import { createRenderSettings } from "./RenderSettings.js";
 import { castsDirectionalShadow } from "./ShadowCasters.js";
 import { createShadowProjection, normalizedShadowBias } from "./ShadowProjection.js";
+import { SHADOW_MAP_TARGET_SIZE, selectShadowMapSize } from "./ShadowMapSize.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { LIGHTING_GLSL, lightingLocations, bindLighting } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, SUN_FRAGMENT, skyRgb, SUN_HALO } from "./SunDisplay.js";
@@ -20,6 +21,7 @@ export class MeshRendererA {
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.shadowProjection=createShadowProjection(this.renderSettings);
     this.shadowBias=normalizedShadowBias(this.shadowProjection.radius);
+    this.shadowMapSize=SHADOW_MAP_TARGET_SIZE;
     this.lighting = DEFAULT_LIGHTING;
     this.nightEmissionEnabled=false;
     this.canvas = null;
@@ -56,6 +58,7 @@ export class MeshRendererA {
     const gl=canvas.getContext("webgl",{antialias:true,alpha:false,depth:true});
     if (!gl) throw new Error("Renderer A: WebGL unavailable");
     this.canvas=canvas; this.gl=gl;
+    this.shadowMapSize=selectShadowMapSize(gl);
     const vs=`
       attribute vec3 aPosition, aNormal, aColor;
       attribute vec2 aUV;
@@ -91,7 +94,7 @@ export class MeshRendererA {
       uniform sampler2D uShadowSun,uShadowMoon;
       uniform vec2 uShadowEnabled;
       uniform float uShadowDepthBias;
-      const float SHADOW_SIZE=4096.0;
+      uniform float uShadowMapSize;
       float shadowCompare(sampler2D atlas,vec2 uv,float depth){
         vec2 stored=texture2D(atlas,uv).rg;
         return step(depth-uShadowDepthBias,stored.r+stored.g/255.0);
@@ -103,9 +106,9 @@ export class MeshRendererA {
         // Bilinear percentage-closer filtering: an edge crossing a shadow-map
         // texel fades over its footprint instead of flipping whole pixels.
         // Nearest depth textures still hold the original scene geometry.
-        vec2 grid=p.xy*SHADOW_SIZE-0.5;
-        vec2 base=(floor(grid)+0.5)/SHADOW_SIZE;
-        vec2 f=fract(grid),texel=vec2(1.0/SHADOW_SIZE);
+        vec2 grid=p.xy*uShadowMapSize-0.5;
+        vec2 base=(floor(grid)+0.5)/uShadowMapSize;
+        vec2 f=fract(grid),texel=vec2(1.0/uShadowMapSize);
         float a=shadowCompare(atlas,base,p.z);
         float b=shadowCompare(atlas,base+vec2(texel.x,0.0),p.z);
         float c=shadowCompare(atlas,base+vec2(0.0,texel.y),p.z);
@@ -184,6 +187,7 @@ export class MeshRendererA {
       shadowMoon:gl.getUniformLocation(p,"uShadowMoon"),
       shadowEnabled:gl.getUniformLocation(p,"uShadowEnabled"),
       shadowDepthBias:gl.getUniformLocation(p,"uShadowDepthBias"),
+      shadowMapSize:gl.getUniformLocation(p,"uShadowMapSize"),
       sharedFogMode:gl.getUniformLocation(p,"uSharedFogMode"),
       fogStart:gl.getUniformLocation(p,"uFogStart"),
       fogEnd:gl.getUniformLocation(p,"uFogEnd"),
@@ -336,25 +340,49 @@ export class MeshRendererA {
         depthBytes.x-=depthBytes.y/255.;
         gl_FragColor=vec4(depthBytes,0.,1.);
       }`);
-    const targets=[];
-    for(let i=0;i<2;i++){
-      const texture=gl.createTexture(),depth=gl.createRenderbuffer(),framebuffer=gl.createFramebuffer();
-      gl.bindTexture(gl.TEXTURE_2D,texture);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,4096,4096,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-      gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
-      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,4096,4096);
-      gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
-      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
-        throw new Error("Renderer A: shadow framebuffer unavailable");
-      targets.push({texture,depth,framebuffer});
+    let targets=null,allocationError=null;
+    const requested=this.shadowMapSize;
+    for(const size of [requested,4096,2048,1024].filter((n,i,all)=>n<=requested&&all.indexOf(n)===i)){
+      const created=[];
+      let ok=false;
+      try{
+        for(let i=0;i<2;i++){
+          const texture=gl.createTexture(),depth=gl.createRenderbuffer(),framebuffer=gl.createFramebuffer();
+          if(!texture||!depth||!framebuffer){
+            if(texture)gl.deleteTexture(texture);
+            if(depth)gl.deleteRenderbuffer(depth);
+            if(framebuffer)gl.deleteFramebuffer(framebuffer);
+            throw new Error("Renderer A: shadow resources unavailable");
+          }
+          created.push({texture,depth,framebuffer});
+          gl.bindTexture(gl.TEXTURE_2D,texture);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+          gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+          gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,size,size);
+          gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+          if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE||
+             gl.getError()!==gl.NO_ERROR)throw new Error("Renderer A: shadow framebuffer unavailable at "+size);
+        }
+        targets=created;
+        this.shadowMapSize=size;
+        ok=true;
+      }catch(error){allocationError=error;}
+      finally{
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+        if(!ok)for(const t of created){
+          gl.deleteFramebuffer(t.framebuffer);gl.deleteRenderbuffer(t.depth);gl.deleteTexture(t.texture);
+        }
+      }
+      if(ok||gl.isContextLost?.())break;
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if(!targets){gl.deleteProgram(program);throw allocationError??new Error("Renderer A: shadow map unavailable");}
+    if(this.shadowMapSize!==SHADOW_MAP_TARGET_SIZE)console.warn("Renderer A: shadow map reduced to",this.shadowMapSize);
     this.shadows={program,targets,position:gl.getAttribLocation(program,"aPosition"),
       matrix:gl.getUniformLocation(program,"uLightMatrix"),
       offset:gl.getUniformLocation(program,"uOffset"),yaw:gl.getUniformLocation(program,"uYaw")};
@@ -372,7 +400,7 @@ export class MeshRendererA {
       const matrix=multiply(orthographic(-radius,radius,-radius,radius,.1,4*radius),look(eye,center));
       matrices[k]=matrix;enabled[k]=1;
       gl.bindFramebuffer(gl.FRAMEBUFFER,sh.targets[k].framebuffer);
-      gl.viewport(0,0,4096,4096);
+      gl.viewport(0,0,this.shadowMapSize,this.shadowMapSize);
       gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.useProgram(sh.program);
       gl.uniformMatrix4fv(sh.matrix,false,matrix);
@@ -454,6 +482,7 @@ export class MeshRendererA {
     gl.uniformMatrix4fv(this.location.shadowMoonMatrix,false,shadow.matrices[1]);
     gl.uniform2fv(this.location.shadowEnabled,shadow.enabled);
     gl.uniform1f(this.location.shadowDepthBias,this.shadowBias);
+    gl.uniform1f(this.location.shadowMapSize,this.shadowMapSize);
     for(let i=0;i<2;i++){gl.activeTexture(gl.TEXTURE2+i);gl.bindTexture(gl.TEXTURE_2D,this.shadows.targets[i].texture);}
     gl.uniform1i(this.location.shadowSun,2);gl.uniform1i(this.location.shadowMoon,3);
     gl.activeTexture(gl.TEXTURE0);gl.uniform1i(this.location.image,0);gl.uniform1i(this.location.emissionMask,1);

@@ -6,6 +6,7 @@
 import { createRenderSettings } from "./RenderSettings.js";
 import { castsDirectionalShadow } from "./ShadowCasters.js";
 import { createShadowProjection, normalizedShadowBias } from "./ShadowProjection.js";
+import { SHADOW_MAP_TARGET_SIZE, selectShadowMapSize } from "./ShadowMapSize.js";
 import { createLighting, DEFAULT_LIGHTING } from "./LightingSettings.js";
 import { createSceneLights, syncSceneLights, litMaterial } from "./LightingBackend.js";
 import { sunDiscBelowHorizon, projectSun, skyRgb, SUN_HALO, SUN_FRAGMENT } from "./SunDisplay.js";
@@ -20,6 +21,7 @@ export class MeshRendererB {
     this.renderSettings = settings === null ? null : createRenderSettings(settings);
     this.shadowProjection=createShadowProjection(this.renderSettings);
     this.shadowBias=normalizedShadowBias(this.shadowProjection.radius);
+    this.shadowMapSize=SHADOW_MAP_TARGET_SIZE;
     this.lighting = DEFAULT_LIGHTING;
     this.nightEmissionEnabled=false;
     this.sceneLights = null;
@@ -61,6 +63,8 @@ export class MeshRendererB {
     const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     this.canvas = canvas; this.THREE = THREE; this.renderer = renderer;
+    this.shadowMapSize=selectShadowMapSize(renderer.getContext());
+    if(this.shadowMapSize!==SHADOW_MAP_TARGET_SIZE)console.warn("Renderer B: shadow map reduced to",this.shadowMapSize);
     renderer.setPixelRatio(Math.max(1,Math.min(this.maxPixelRatio,window.devicePixelRatio||1)));
     renderer.setClearColor(this.renderSettings?.background?.color??0xc0d6c5);
     renderer.shadowMap.enabled=true;
@@ -74,7 +78,7 @@ export class MeshRendererB {
     this.sceneLights=this.createSceneLights(this.scene);
     for(const light of [this.sceneLights.directional,this.sceneLights.reflected]){
       this.scene.add(light.target);
-      light.shadow.mapSize.set(4096,4096);
+      light.shadow.mapSize.set(this.shadowMapSize,this.shadowMapSize);
       light.shadow.bias=-this.shadowBias;
       light.shadow.normalBias=.03;
     }
