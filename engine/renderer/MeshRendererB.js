@@ -229,6 +229,11 @@ export class MeshRendererB {
       vertexColors:!item.surface,side:this.THREE.DoubleSide,transparent:false,
       depthWrite:true
     });
+    // Solid building shells cast their back faces into the shadow depth map.
+    // This moves the stored depth behind the lit roof instead of letting
+    // nearly coplanar front faces repeatedly shadow themselves (shadow acne).
+    // Thin facade/sign surfaces keep TwoSide casting, so they remain casters.
+    if(!item.surface)material.shadowSide=this.THREE.BackSide;
     const background=item.surface?new this.THREE.Color(item.surface.color):null;
     if(background)material.userData.inlayBackground=background;
     const emission=item.surface?.emission;
