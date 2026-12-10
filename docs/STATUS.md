@@ -1,16 +1,14 @@
 # 🌳 Komorebi 3D｜現在地・次の開発
 
-> 更新：2026-12-10。正本はGitHub main。最初に [docs/rules/](rules/README.md) を全て読み、必要な最新コードを確認する。過去の経緯はGit履歴を参照。
+> 更新：2026-12-11。正本はGitHub main。最初に [docs/rules/](rules/README.md) を全て読み、必要な最新コードを確認する。過去の経緯はGit履歴を参照。
 
-### 最優先：プロジェクト分離（2026-12-10、ユーザー承認済み）
-- 旧 `shuma-fujita/komorebi` の稼働・配信・コード・履歴を維持し、新リポジトリへ段階的に移行する。移行元の削除・最終用途の決定は別途承認。球面化・Engine再設計の実装は分離を優先して保留。
-- 目標：Komorebi Engine（layers / komorebi-engine）は4つの汎用Engine、Komorebi Builder（hammer / komorebi-builder）はOSM編集・地図整備、Komorebi World（earth / komorebi-world）は地図＋天体・自然環境と世界パッケージ、Komorebi Play（gamepad-2 / komorebi-play）は世界を利用したゲーム・ユーザー拡張。4リポジトリは作成済み。
-- Builderは天体計算やPlayを必要としない。WorldはBuilderの編集UI・OAuthに依存せず、公開用地図データと必要な共通地物生成機能を利用する方向。共通地物生成機能の所有・配布境界は詳細設計で確定する。PlayはWorldの公開契約を利用し、Builderの内部構造を知らない。Engineは固定バージョンで利用する方向。
-- 改訂工程（ユーザー合意）：1 Engine資材移行・自動テスト（完了）→ 2 Builder移行（次）→ 3 World移行 → 4 Playの既存機能移行 → 5 全プロジェクトの連携・実機・性能検証 → 6 Engineの4分割 → 7 分割後の統合検証 → 8 自然法則・球面化開発再開。移行と機能改修は分け、全体の動作基準が成立するまでEngine再設計を保留する。専用Labは新設せず、自動テストはEngine、実機確認はBuilder/World/Playで行う。
-- 調査済みの境界：`dev.html` は固定Engine CDN参照、入力、ゲーム、天体、地図生成、描画、OAuth復帰を混在。 `map-builder.js` はOSM由来の地物生成・店舗/ロゴ・地表・座標・時間分割を混在。 `map-loader.js` は地図読込と保存済みOSM差分を結合。純粋な読込・地物生成と編集・差分反映の分離を検討する。編集用移動・カメラはBuilderにも残す方向。既存の6ms生成・近傍優先・メッシュ共有を維持する。
-- Pages配信、OAuthテスト/本番のredirect URI・Secrets、Geofabrikの新旧世代・自動更新、ロゴ連携、固定Engine参照・テストは移行計画で個別に確認する。
-- 2026-12-10：4新リポジトリ作成・アクセス設定済み。[komorebi-engine](https://github.com/shuma-fujita/komorebi-engine) に旧 main 0897b77 の engine/ 全64ファイルを構造・内容無変更で移行し、全blob SHA一致を確認（702f0a3）。独立Actions追加後、既存テストの重複import、Three.js模擬属性、入力Adapterのpause模擬実装のみ修正。Engine本体・旧コード・固定参照・配信は変更なし。新Engine main aeb84fc の [Actions 48498381643](https://github.com/shuma-fujita/komorebi-engine/actions/runs/48498381643) は3d 51/51、Universe 1/1、全52件成功（ログ確認済み）。実機は未検証。次はBuilderの具体的な移行範囲・依存契約の整理。World/Play移行とEngine再編は未実施。
-- 現行の開発ルール・保護資材・旧URLは移行期間中も有効。恒久ルールの文言変更は別途確認する。
+### 現在地：分離後の球面化開発（2026-12-11）
+- 4リポジトリへの移行・Engineの4分割・共通World接続を実施済み。旧Komorebiは移行漏れの調査用に維持し、削除・配信変更は行わない。新規開発は各リポジトリで行う。
+- 現行の固定参照：Engine `1e8f95fcbc4238f693f27ad85a182c8270c7a17d`、World `1491f6b04e73250f3eaaedd77baa56f0fdef1b1a`。Builder `4c619150b6fa5458d72d26e700957d07bc0d736b`、Play `de5f781e74d299b25b668d21a72d9e60352585dc` が接続済み。World main `daa17c204a6b9c12df5e7408a93fac69bee3ebee` はPNG廃止時のTODO追加のみ。
+- Actions：Engine 48586199829、World 48589964703、Builder 48590103827 / Pages 48590101854、Play 48591698821 は成功。ユーザー実機PASS：既存PNGロゴ復活（Play/Builder）、回帰7項目すべて正常（森の移動・カメラ、松戸ヘリ移動・高度、太陽/月/影、Play A/B、Builder建物/空白タップ、Before/After、上野/松戸切替）。端末別網羅・性能測定・球面物理の検証とは区別する。
+- PNGはWorldに維持。CDN画像の寸法取得・GPU転送用画像をCORS対応。Registry方式への移行完了時にPNG9枚・専用ブランド処理・設定・PNG専用CORS経路をまとめて廃止する（Worldの該当コードにTODO）。旧Komorebiは変更なし。
+- 球面化の共通基盤：UniverseはWGS84天体定数、World Engineは楕円体座標・地表法線・ローカル姿勢・地表曲率・剛体変換、Graphicsは任意回転とカメラup、Worldリポジトリは地図座標への接続とメッシュ/付属物の適用。Worldの旧building-placement.jsは削除済み。Builder編集プレビューは共通object-placement.jsへ接続済み。
+- 次：Builderの旧コピー（building-placement.js / map-builder.js）の全参照・必要な独自差分を確認し、不要と判定できたものを削除する。続いて動的物体・移動・重力・カメラの共通球面化、性能・実機確認。現状は地表・建物配置の基盤であり、全物体の球面配置・球面運動・影/地平線の全方向対応は未完了。既存6ms生成・近傍優先・メッシュ共有を維持する。
 
 ### 太陽・月の落ち影（全世界A/B共通シャドウボリューム）
 - 松戸WebGLのユーザー実機比較で10cmは遠方建物のちらつきあり、15cm・25cmは解消。15cm正式採用済み。ユーザー指示によりThree.jsおよび全世界へ統一、旧シャドウマップの実装・専用モジュール・旧方式専用テスト・試験URLを撤去。
@@ -47,7 +45,7 @@
 - 7-D：OSM建物を中心のWGS84法線に沿って剛体変換。通常メッシュ・法線・UV面・屋根候補・発光ラインを共通変換し、再生成も同じ経路。変換済み共有範囲は二重変換しない。建物ラベル・プレビュー中心も追従。固定Engine・森・地図原本不変。選択・衝突・ヘリ・カメラ全体の整合は未対応。Actions 48485748326成功（c1f9589）、ユーザー実機未確認。
 - 方針再編（Q31承認）：自然法則を世界の共通基盤とし、物体追加時に球面化などを種類別に実装しない構造へ再設計する。恒久原則は [設計原則](rules/design-principles.md)。責務上必要なら固定Engineも大規模改修対象とするが、具体的な変更範囲・移行計画の承認後に実装する。現行7-E〜7-Gは保留。7-A/Bの分離・座標基盤を活用し、7-C/Dの地表・建物個別処理は共通Worldへの統合・置換を検討する。日付固定廃止・天体運動の時計連動は継続目標。
 - 新設計の合意：Universe（orbit）、World（globe）、Graphics（monitor）、Controller（gamepad-2）の4 Engine構成。名称・アイコン・責務・疎結合原則は設計原則に記録。Universeは地上物体を管理せず、全物体への共通ID付与や一律の登録を強制しない。Worldは空間・物理、Graphicsは描画、Controllerは汎用入力、Komorebiはゲーム固有仕様と接続を担当。
-- 現在地：Step 1の基本設計案を整理済み。地球はWGS84/ECEF・地理座標指定・物体ローカル形状・プレイヤー周辺の描画座標、倍精度の世界座標と必要に応じたGPU単精度を採用する方針。次は旧3d内の各ファイルとUniverse座標基盤の所属、固定参照・テスト・Actionsの移行範囲を具体化し承認を得る。既存メッシュ共有・時間分割・近傍優先を維持する方向。Engine本体の改修・ディレクトリ変更・実機検証は未着手。
+- 現在地・次工程は冒頭の「分離後の球面化開発」を参照。旧工程の記録はGit履歴上の経緯であり、新リポジトリの現行状態を示すものではない。
 
 ### 共通日照システム（開発中）
 - Step 1〜2：調査・設計承認済み。既存照明を完全置換し、UI／Komorebi日照管理／汎用Engine照明の3層。森・松戸、WebGL A・Three.js B、全3D資材とロゴを対象とし、A/B同時反映。地図・画像・geometry再生成なし。太陽方向は当初固定、将来変更可能。空・霧・天候・落ち影・人工照明は対象外。
@@ -128,7 +126,7 @@
 - 松戸カメラnearは高度連動、far=2200m。編集前/ドラフトのA/Bビルプレビュー、編集前固定・編集後タグ変更で再生成。固定Engine不変。
 
 ## 4. 保護対象
-- 固定Engine参照 e9e23915be846c8ee24ee02cd37c6dd84fc055cb（engine/3d/）、固定Engineテスト、森、Geofabrik最新・前回世代の地図原本、OAuth/PKCE、地図JSONログ。Q31の設計再編に伴うEngine改修は具体的範囲の承認後に可能。その他の保護は維持。
+- 現行の固定Engine参照は冒頭を参照。固定Engineテスト、森、Geofabrik最新・前回世代の地図原本、OAuth/PKCE、地図JSONログ。Q31の設計再編に伴うEngine改修は具体的範囲の承認後に可能。その他の保護は維持。
 - 本番OSM実送信禁止（Step 6合意まで）、旧v1キー自動移行・一括削除・ストレージ全消去禁止。
 - 巨大地面メッシュの独立オブジェクトへの分割は禁止。Q30承認範囲に限り内部細分化・曲面化を許可。公開時のゲームHTML自動再生成・上書き禁止。Devkitは任意、本体依存禁止。
 - 書き込み許可・検証区分・テスト方針・mock先行・開発情報更新は [開発ルール](rules/development.md) に従う。完了済み経緯はGit履歴、現行仕様・未完了事項のみここへ残す。
