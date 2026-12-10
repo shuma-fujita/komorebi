@@ -38,35 +38,65 @@
 - **強制チェック・コミット阻止・専用スクリプトは設けない。** 更新漏れに気づいたら、その時点で修正する。開発情報更新のためだけに固定Engineへ手を加えない。
 
 
-## 5. 実装完了時の報告形式
+## 5. 実装完了時の報告・URLセットの表示形式
 
-Komorebi 3Dの実装完了を報告するときは、毎回以下の3点セットのリンクを表示する。
+従来の単一リポジトリの3点セットを、分割後のプロジェクト別URLセットに置き換える。旧KomorebiのURLはこのセットに含めない。
 
-1. **GitHub Actions**
-   - URL: https://github.com/shuma-fujita/komorebi/actions
-   - アイコン: GitHub公式の猫ロゴ
-2. **ゲーム画面**
-   - URL: https://shuma-fujita.github.io/komorebi/komorebi3d/dev.html
-   - アイコン: ゲームパッド
-3. **モック画面**
-   - URL: https://shuma-fujita.github.io/komorebi/komorebi3d/mock.html
-   - アイコン: 複数パネルを表すアイコン
+### 呼び出し方
 
-### アイコンの固定指定
+- 「URLちょうだい」「URL」「全URLセット」など、プロジェクト指定のないURL要求では、以下の全5グループを表示する。
+- 「Playの3点セット」「Builderの3点セット」「WorldのURL」等、プロジェクトを指定された場合は、そのグループだけを同じ形式で表示する。「3点セット」だけの場合は現在の開発対象を優先し、対象が明確でなければ全セットを表示する。
+- 実装完了報告の末尾には、変更・実機確認の対象となるプロジェクトのURLセットを表示する。複数の場合も以下の固定順に従う。
+- 3点セットは従来の呼称として扱い、リンク数を3件に強制しない。存在しないモックやゲーム画面のURLは作らない。
 
-- GitHub Actions：`favicon`、URL `https://github.com`、サイズ `24px`（GitHub公式の猫ロゴ）。
-- ゲーム画面：`icon`、名前 `gamepad-2`、サイズ `lg`。
-- モック画面：`icon`、名前 `panels-top-left`、サイズ `lg`。
-- 各アイコンと対応するリンクを横並びにする。**絵文字や別のアイコンへ任意に置き換えない。**
-- 指定したアイコンを利用できない環境では、別の図柄に置き換えず、リンク名を優先して表示する。
+### 固定表示順・URL
 
-### 表示ルール
+各グループの見出しとリンク名称・順序を以下に固定する。
 
-- 実装完了報告の最後に、上記の3点セットを表示する。
-- 各リンクはアイコンと名称を横並びにする。
-- リンクの順序・名称・アイコンを統一する。
-- GitHubへの反映、GitHub Actionsの実行結果、実機PASSの確認状況を区別して報告する。
-- 未確認のテストをPASSと記載しない。
+#### Play
+- リポジトリ: https://github.com/shuma-fujita/komorebi-play
+- Actions: https://github.com/shuma-fujita/komorebi-play/actions
+- ゲーム: https://shuma-fujita.github.io/komorebi-play/komorebi3d/dev.html
+
+#### Builder
+- リポジトリ: https://github.com/shuma-fujita/komorebi-builder
+- Actions: https://github.com/shuma-fujita/komorebi-builder/actions
+- ゲーム: https://shuma-fujita.github.io/komorebi-builder/komorebi3d/dev.html
+- モック: https://shuma-fujita.github.io/komorebi-builder/komorebi3d/mock.html
+
+#### World
+- リポジトリ: https://github.com/shuma-fujita/komorebi-world
+- Actions: https://github.com/shuma-fujita/komorebi-world/actions
+
+#### Engine
+- リポジトリ: https://github.com/shuma-fujita/komorebi-engine
+- Actions: https://github.com/shuma-fujita/komorebi-engine/actions
+
+#### Logo
+- リポジトリ: https://github.com/shuma-fujita/chappy-devkit
+- ロゴ管理画面: https://shuma-fujita.github.io/chappy-devkit/logo-registry/
+
+### 見出しアイコン・カラーの固定指定
+
+絵文字ではなく線画アイコンを使い、見出しの左に22px程度で配置する。色付きアイコンは線幅1.8px程度、塗りなし。形状は以下の指定を維持する。
+
+| 順序 | 見出し | アイコン形状 | 色 |
+| --- | --- | --- | --- |
+| 1 | Play | ゲームパッド（gamepad-2相当） | 緑 #24AE70 |
+| 2 | Builder | トンカチ（hammer相当） | 黄橙 #D99A35 |
+| 3 | World | 経緯線のある地球（globe相当） | 青 #5398DF |
+| 4 | Engine | CPU（cpu） | 標準の文字色（テーマに追従） |
+| 5 | Logo | 重なった画像（images相当） | 紫 #A879DF |
+
+リンク行のアイコンはすべて標準の単色、通常サイズとする。リポジトリは github、Actionsは workflow、ゲームは gamepad-2、モックは panels-top-left、ロゴ管理画面は image を使う。見出し・リンクとも絵文字に置き換えない。指定の図柄を利用できない場合は名称とリンクを優先する。
+
+### 文字サイズ・行間・罫線
+
+- 見出しは通常本文より一段大きい lg 相当の太字。リンク文字は通常本文サイズ。巨大な見出しや追加説明は付けない。
+- アイコンと文字は横並び、間隔は8px程度。各リンクは1行ずつ、見出しからリンクおよびリンク同士の追加余白は0とし、通常の行高を維持する。
+- グループ間にだけ標準色の細い水平罫線を1本入れる。罫線上下の余白は各4px程度、追加のグループ間余白は0。先頭・末尾やリンク行の間に罫線を入れない。
+- 全体を縦一列のコンパクトな表示とし、カード枠・背景色・箇条書き記号・余分な空行を追加しない。色付きの見出しアイコン以外はテーマ標準の色を使用する。
+- 実装完了報告ではGitHub反映、Actions、Pages配信、実機PASSの確認状況を区別する。未確認のテストをPASSと記載しない。実機確認に必要な場合はゲーム・モックのURLに実際のキャッシュ更新用クエリを付けてよい。
 
 ## 6. 自動テストの追加・維持方針
 
