@@ -51,3 +51,16 @@ export function tileCenterWgs84(tile){
  return inverse(origin.east+tile.gridX*TILE_SIZE_M,
   origin.north+tile.gridY*TILE_SIZE_M);
 }
+
+ // Grid-space positions are measured from the immutable EPSG:6677 tile centre.
+ // The south axis is the negative northing. Adjacent tile edges use identical
+ // absolute projected coordinates before the WGS84 ECEF conversion.
+export function createTileGrid(tile){
+ const center=tileCenterWgs84(tile);
+ const east=origin.east+tile.gridX*TILE_SIZE_M;
+ const north=origin.north+tile.gridY*TILE_SIZE_M;
+ return {center,
+  xy(p){const q=project(p.lon,p.lat);return [q.east-east,north-q.north];},
+  geodetic(x,z){return inverse(east+x,north-z);}
+ };
+}

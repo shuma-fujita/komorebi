@@ -782,7 +782,7 @@ import {solarPathTracks} from "./solar-path-guide.js?v=sky-background-20261209";
 import {mountLocalStorageManager} from "./local-storage-panel.js?v=osm-base-changes-20261206";
 import {matchingBuildingGeometry,releasePublishedMeshData,countRetainedMapGeometry,findReusablePlainBuildingSpan,matchBuildingGroup,matchingTransportGeometry} from "./maps/map-geometry-share.js?v=production-share-3";
 import {loadMap,TEST_TILE_ID,FREE_TILE_ID} from "./maps/map-loader.js?v=geofabrik-generations-20261207";
-import {tileCenterWgs84} from "./maps/tile-grid.js?v=tile-grid-epsg6677-20261114";
+import {createMapCoordinates} from "./maps/map-coordinates.js?v=wgs84-grid-20261210";
 import {createMapFilenameIndicator} from "./maps/map-filename-indicator.js?v=json-filename-indicator-20261122";
 import {recordConfirmedOsmTagChanges,applyOsmTagChanges} from "./maps/osm-pending-changes.js?v=osm-base-changes-20261206";
 import {patchLiveGeofabrikMap,refreshRemoteLogoBuilding} from "./maps/map-live-osm-changes.js?v=remove-hidakaya-20261206";
@@ -2489,15 +2489,13 @@ let freeOpeningView=null;
 function setUenoOpeningView(map){
  const building=map.elements.find(e=>e.type==='way'&&String(e.id)==='175223851'&&e.geometry?.length);
  if(!building)return false;
- const center=tileCenterWgs84(map.tile);
+ const coordinates=createMapCoordinates(map.tile);
  const latitude=building.geometry.reduce((sum,p)=>sum+p.lat,0)/building.geometry.length;
  const longitude=building.geometry.reduce((sum,p)=>sum+p.lon,0)/building.geometry.length;
- const x=(longitude-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180);
- const z=-(latitude-center.latitude)*111320;
+ const [x,z]=coordinates.xy({lat:latitude,lon:longitude});
  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
  // Approximate Ameyoko shopping street center, southwest of Ueno Station.
- const targetX=(139.7744-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180);
- const targetZ=-(35.7088-center.latitude)*111320;
+ const [targetX,targetZ]=coordinates.xy({lat:35.7088,lon:139.7744});
  freeOpeningView={x,z,altitude:200,yaw:Math.atan2(targetX-x,targetZ-z),pitch:-0.32};
  core.teleport(freeOpeningView.x,freeOpeningView.z);
  flightAltitude=freeOpeningView.altitude;

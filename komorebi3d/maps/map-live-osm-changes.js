@@ -2,14 +2,13 @@
 // Keep all operations local: no Overpass, remote API, or complete-tile rebuild.
 import {measureStartup} from './startup-profile.js?v=registry-batch-20261207';
 import {buildMap} from './map-builder.js?v=startup-direct-20261207';
-import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
+import {createMapCoordinates} from './map-coordinates.js?v=wgs84-grid-20261210';
 import {matchLogoBuildings} from '../objects/buildings/logos/osm-adapter.js?v=remove-hidakaya-20261206';
 import {pointInFootprint,TENANT_OUTSIDE_TOLERANCE_METRES} from './map-occupants.js?v=shared-outside-1m-20261119';
 const facilities=['shop','amenity','tourism','office','leisure','healthcare'];
 let revision=0;
 const keyOf=e=>e.type+'/'+e.id;
-const projected=(e,origin)=>[(e.lon-origin.longitude)*111320*Math.cos(origin.latitude*Math.PI/180),
- -(e.lat-origin.latitude)*111320];
+const projected=(e,origin)=>origin.xy(e);
 const inBounds=(x,z,b,m=0)=>x>=b[0]-m&&x<=b[1]+m&&z>=b[2]-m&&z<=b[3]+m;
 function outlineDistance(x,z,points){
  let distance=Infinity;
@@ -129,7 +128,7 @@ export function patchLiveGeofabrikMap(world,entry,createMeshGeometry){
   if(value===null)delete tags[k];else tags[k]=value;
  }
  source.tags=tags;source.version=entry.version;
- const origin=tileCenterWgs84(map.tile);
+ const origin=createMapCoordinates(map.tile);
  const affected=new Set();
  if(source.type==='way'&&Array.isArray(source.geometry)&&source.geometry.length>=4)
   affected.add(keyOf(source));
@@ -181,8 +180,7 @@ export function refreshRemoteLogoBuilding(world,id,ids,createMeshGeometry){
  const previous=world.genericReady?.get(id)||new Set();
  const wanted=[...new Set(ids)].filter(candidate=>!previous.has(candidate));
  if(!wanted.length)return false;
- const origin=world.sourceMap.tile?tileCenterWgs84(world.sourceMap.tile):
-  {latitude:35.78444,longitude:139.90061};
+ const origin=createMapCoordinates(world.sourceMap.tile);
  // Reuse only within this synchronous swap. A later swap or OSM edit
  // always collects fresh surroundings; no persistent map cache is retained.
  const context=measureStartup('logo:swap-context',id,()=>localContext(world.sourceMap,building,origin));

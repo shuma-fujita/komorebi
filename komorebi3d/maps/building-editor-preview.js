@@ -4,7 +4,7 @@ import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from
 // the original map meshes. No animation dependencies.
 import {buildMap} from './map-builder.js?v=startup-direct-20261207';
 import {refreshRemoteLogoBuilding} from './map-live-osm-changes.js?v=remove-hidakaya-20261206';
-import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
+import {createMapCoordinates} from './map-coordinates.js?v=wgs84-grid-20261210';
 import {BUILDING_PREVIEW_RATIO,buildingPreviewCenterY} from './building-editor-layout.js?v=ratio-centered-20261121';
 let previewRevision=0;
 
@@ -15,14 +15,12 @@ export function createBuildingEditorPreview(feature,shops,createMeshGeometry,dra
  const [minX,maxX,minZ,maxZ]=feature.bounds;
  if(![minX,maxX,minZ,maxZ,feature.height].every(Number.isFinite))return null;
  const tile=feature.previewTile;
- const origin=tile?tileCenterWgs84(tile):{latitude:35.78444,longitude:139.90061};
- const cos=Math.cos(origin.latitude*Math.PI/180);
+ const coordinates=createMapCoordinates(tile);
  // Supply nearby store nodes so the existing facade/tenant matching logic runs.
  const tenantNodes=(shops||[]).filter(s=>s.kind==='poi'&&s.osmType==='node'&&
   Number.isFinite(s.x)&&Number.isFinite(s.z)).map(s=>({
    type:'node',id:s.osmId,version:s.osmVersion??null,
-   lat:origin.latitude-s.z/111320,
-   lon:origin.longitude+s.x/(111320*cos),
+   ...coordinates.osmAt(s.x,s.z),
    tags:{...(s.tags||{})}
  }));
  // Match by original OSM ID, never by a copied development-server ID.

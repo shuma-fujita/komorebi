@@ -14,7 +14,8 @@ import {registryLogoChoice,registryLogoTargets,getLogoRegistryCatalog} from './l
 import {resolveLogoLevels} from '../objects/buildings/logos/levels.js?v=storey-height-20261206';
 import {resolveTopLogoPlacement} from '../objects/buildings/store-levels.js?v=storey-height-20261206';
 import {paintFoodWall} from '../objects/buildings/food/common.js?v=wall-dedup-step1-v1-20261124';
-import {tileCenterWgs84} from './tile-grid.js?v=tile-grid-epsg6677-20261114';
+import {createMapCoordinates} from './map-coordinates.js?v=wgs84-grid-20261210';
+import {curvedTriangleEmitter} from './curved-surfaces.js?v=wgs84-grid-20261210';
 import {parkingAreaFromOsm} from '../objects/parking/osm-adapter.js?v=parking-surface-v1-20261122';
 import {paintTerrain,terrainKind,collectWaterPolygons,paintExcavation,LAND_Y} from './terrain-surfaces.js?v=simple-terrain-depth1m-20261206';
 import {paintParkingArea} from '../objects/parking/common.js?v=parking-orange-u-inward-v3-20261122';
@@ -106,9 +107,7 @@ export function describeRemoteLogoCandidate(stores,tags,height,inferredLevels,os
 // published, even if the rest of the map is still streaming.
 export function createLateLogoCandidateIndex(map,halfSize=1000){
  if(!getLogoRegistryCatalog()?.records.size||!map?.elements?.length)return null;
- const center=map.tile?tileCenterWgs84(map.tile):{latitude:35.78444,longitude:139.90061};
- const xy=p=>[(p.lon-center.longitude)*111320*Math.cos(center.latitude*Math.PI/180),
-  -(p.lat-center.latitude)*111320];
+ const {xy}=createMapCoordinates(map.tile);
  const matches=measureStartup("registry:match","",()=>matchLogoBuildings(map.elements,xy,halfSize));
  const matched=new Map([...matches].map(([id,stores])=>[String(id),stores]));
  const inferred=measureStartup("registry:levels","",()=>inferBuildingLevelsFromTenants(map.elements,xy,halfSize));
@@ -152,9 +151,8 @@ function roadStyle(highway){
 export function* createMapBuildSteps(map,{latitude=35.78444,longitude=139.90061,halfSize=250,priorityX=0,priorityZ=0,timeBatched=false,splitPreparation=false,profile=null,enabledGenericLogos=null,remoteLogoOnly=null,coveredRegistryDomains=null,wallShellReadyLogos=null,swapPreparation=null,remoteTargetKey=null,plainBuildingReuse=null,independentPlainBuildings=false,independentTransport=false,independentSurfaces=false,onWikiSkip=null}={}){
  // Legacy snapshots keep their exact origin; indexed 2km tiles derive it
  // from the immutable EPSG:6677 grid rather than caller-supplied coordinates.
- const center=map.tile?tileCenterWgs84(map.tile):{latitude,longitude};
- const LAT=center.latitude,LON=center.longitude,HALF=halfSize;
- const xy=p=>[(p.lon-LON)*111320*Math.cos(LAT*Math.PI/180),-(p.lat-LAT)*111320];
+ const coordinates=createMapCoordinates(map.tile,{latitude,longitude});
+ const HALF=halfSize,{xy,gridXY}=coordinates;
  // Caller-owned cache is confined to one synchronous remote-logo swap.
  const reuse=(key,work)=>{
   if(!swapPreparation)return work();
@@ -171,8 +169,12 @@ function tri(mesh,a,b,c,tint){
  for(const p of [a,b,c]){mesh.positions.push(...p);mesh.normals.push(...norm);mesh.colors.push(...rgb);}
 }
 function quad(m,a,b,c,d,t){tri(m,a,b,c,t);tri(m,a,c,d,t);}
+ const gridTri=coordinates.curved?curvedTriangleEmitter(tri,coordinates.gridToSurface):tri;
+ const localTri=coordinates.curved?curvedTriangleEmitter(tri,coordinates.localToSurface):tri;
+ const gridQuad=(m,a,b,c,d,t)=>{gridTri(m,a,b,c,t);gridTri(m,a,c,d,t);};
+ const localQuad=(m,a,b,c,d,t)=>{localTri(m,a,b,c,t);localTri(m,a,c,d,t);};
 function signedArea(p){let sum=0;for(let i=0,j=p.length-1;i<p.length;j=i++)sum+=p[j][0]*p[i][1]-p[i][0]*p[j][1];return sum/2;}
-function top(m,p,h,t){
+function top(m,p,h,t,emit=tri){
  // Simple ear clipping handles concave OSM footprints without a Three.js dependency.
  const idx=p.map((_,i)=>i),ccw=signedArea(p)>0;
  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
@@ -188,13 +190,13 @@ function top(m,p,h,t){
     if(ccw?Math.min(s1,s2,s3)>=-1e-7:Math.max(s1,s2,s3)<=1e-7){overlaps=true;break;}
    }
    if(overlaps)continue;
-   if(ccw)tri(m,[a[0],h,a[1]],[c[0],h,c[1]],[b[0],h,b[1]],t);
-   else tri(m,[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],t);
+   if(ccw)emit(m,[a[0],h,a[1]],[c[0],h,c[1]],[b[0],h,b[1]],t);
+   else emit(m,[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],t);
    idx.splice(i,1);found=true;break;
   }
   if(!found)break;
  }
- if(idx.length===3){const a=p[idx[0]],b=p[idx[1]],c=p[idx[2]];if(ccw)tri(m,[a[0],h,a[1]],[c[0],h,c[1]],[b[0],h,b[1]],t);else tri(m,[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],t);}
+ if(idx.length===3){const a=p[idx[0]],b=p[idx[1]],c=p[idx[2]];if(ccw)emit(m,[a[0],h,a[1]],[c[0],h,c[1]],[b[0],h,b[1]],t);else emit(m,[a[0],h,a[1]],[b[0],h,b[1]],[c[0],h,c[1]],t);}
 }
 // Reuse the building's original cap triangulation for a facade-owned roof.
 // Its original cap is OMITTED when the facade receives these triangles.
@@ -236,10 +238,10 @@ function strip(m,points,width,t,y=.045){
   const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
   if(len<.01)continue;
   const nx=-dz/len*width/2,nz=dx/len*width/2;
-  quad(m,[a[0]-nx,y,a[1]-nz],[a[0]+nx,y,a[1]+nz],[b[0]+nx,y,b[1]+nz],[b[0]-nx,y,b[1]-nz],t);
+  localQuad(m,[a[0]-nx,y,a[1]-nz],[a[0]+nx,y,a[1]+nz],[b[0]+nx,y,b[1]+nz],[b[0]-nx,y,b[1]-nz],t);
  }
 }
-function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAND_Y,z1],[x1,LAND_Y,z0],t);}
+function rectangle(m,x0,z0,x1,z1,t){gridQuad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAND_Y,z1],[x1,LAND_Y,z0],t);}
  let buildings=palette.map(builder),roads=builder(),walks=builder(),rails=builder(),parkings=builder(),terrain=builder();
  let transportMeshes=[];
  let buildingSlices=[]; // Per-building spans inside existing grouped batch meshes.
@@ -348,9 +350,9 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   }
  });
  if(splitPreparation)yield {type:'preparation',phase:'labels'};
- const waterPolygons=measurePreparation('水面情報収集',()=>remoteLogoOnly||wallShellReadyLogos?[]:collectWaterPolygons(map.elements,xy));
+ const waterPolygons=measurePreparation('水面情報収集',()=>remoteLogoOnly||wallShellReadyLogos?[]:collectWaterPolygons(map.elements,gridXY));
  if(!targetOnly)measurePreparation('地面・河岸生成',()=>{
- if(waterPolygons.length)paintExcavation(floor,waterPolygons,HALF,tri,quad,0x9fce8d);
+ if(waterPolygons.length)paintExcavation(floor,waterPolygons,HALF,gridTri,gridQuad,0x9fce8d);
   else rectangle(floor,-HALF,-HALF,HALF,HALF,0x9fce8d);
  });
  let buildingCount=0,roadCount=0,railCount=0;
@@ -361,19 +363,19 @@ function rectangle(m,x0,z0,x1,z1,t){quad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1,LAN
   function processElement(){
   const tags=e.tags||{},p=(e.geometry||[]).map(xy);
   if(!remoteLogoOnly&&!wallShellReadyLogos){
-   // Water excavation remains one unchanged ground mesh. Surface overlays
+   // Water excavation remains one ground mesh. Surface overlays
    // retain the existing clipping against this map's own water polygons.
    const kind=independentSurfaces?terrainKind(e.tags):null;
    if(independentSurfaces&&kind&&kind!=='water'){
     const mesh=builder();
-    paintTerrain(mesh,e,xy,HALF,tri,waterPolygons);
+    paintTerrain(mesh,e,gridXY,HALF,gridTri,waterPolygons);
     if(mesh.positions.length)transportMeshes.push({mesh,key:'terrain:'+e.type+'/'+e.id});
-   }else if(!independentSurfaces)paintTerrain(terrain,e,xy,HALF,tri,waterPolygons);
+   }else if(!independentSurfaces)paintTerrain(terrain,e,gridXY,HALF,gridTri,waterPolygons);
   }
   const parking=targetOnly?null:parkingAreaFromOsm(e,p,HALF);
   if(parking){
    const mesh=independentSurfaces?builder():parkings;
-   paintParkingArea(mesh,parking.points,top,quad);
+   paintParkingArea(mesh,parking.points,(m,p,h,t)=>top(m,p,h,t,localTri),localQuad);
    if(independentSurfaces&&mesh.positions.length)transportMeshes.push({mesh,key:'parking:'+e.type+'/'+e.id});
   }
   // Point-of-interest nodes have coordinates, not a way geometry.
