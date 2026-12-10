@@ -8,7 +8,8 @@
 - Builderは天体計算やPlayを必要としない。WorldはBuilderの編集UI・OAuthに依存せず、公開用地図データと必要な共通地物生成機能を利用する方向。共通地物生成機能の所有・配布境界は詳細設計で確定する。PlayはWorldの公開契約を利用し、Builderの内部構造を知らない。Engineは固定バージョンで利用する方向。
 - 工程：0 基本設計（合意）→ 1 資材・依存関係の仕分け（進行中）→ 2 移行計画・範囲承認 → 3 新リポジトリへの段階移行・検証 → 4 Engine再設計 → 5 Builder/World独立開発 → 6 Play開発。移行と機能改修はできるだけ分ける。
 - 調査済みの境界：`dev.html` は固定Engine CDN参照、入力、ゲーム、天体、地図生成、描画、OAuth復帰を混在。 `map-builder.js` はOSM由来の地物生成・店舗/ロゴ・地表・座標・時間分割を混在。 `map-loader.js` は地図読込と保存済みOSM差分を結合。純粋な読込・地物生成と編集・差分反映の分離を検討する。編集用移動・カメラはBuilderにも残す方向。既存の6ms生成・近傍優先・メッシュ共有を維持する。
-- Pages配信、OAuthテスト/本番のredirect URI・Secrets、Geofabrikの新旧世代・自動更新、ロゴ連携、固定Engine参照・テストは移行計画で個別に確認する。新規リポジトリ作成機能は現在のGitHub連携で確認できていない。新リポジトリ作成・コード移行・Actions/実機検証は未実施。
+- Pages配信、OAuthテスト/本番のredirect URI・Secrets、Geofabrikの新旧世代・自動更新、ロゴ連携、固定Engine参照・テストは移行計画で個別に確認する。
+- 2026-12-10：ユーザーが4新リポジトリ（komorebi-engine、komorebi-builder、komorebi-world、komorebi-play）を作成し、連携アクセスを設定。Step 3-Aとして [komorebi-engine](https://github.com/shuma-fujita/komorebi-engine) に旧 main 0897b77 の engine/ 全64ファイルを構造・内容無変更でコピーし、全blob SHA一致を確認、main 702f0a3へ反映済み。新規READMEを追加。旧コード・固定参照・配信は変更なし。次は新Engineのテスト実行・独立性確認。4 Engine再編、Builder/World/Playのコード移行、Actions・実機検証は未実施。
 - 現行の開発ルール・保護資材・旧URLは移行期間中も有効。恒久ルールの文言変更は別途確認する。
 
 ### 太陽・月の落ち影（全世界A/B共通シャドウボリューム）
