@@ -284,25 +284,29 @@ try{
   assert.equal(registryFaces.length,1,'Registry tenant displayed');
   // Validate the actual published shell, not only a geometry planner:
   // opaque walls must be absent behind remote upper-floor image inlays.
-  const noWallAcross=(mesh,wallZ,y)=>{
+  // The WGS84 projection slightly changes the wall's horizontal position
+  // and angle. Use the actual source footprint edge, not its old flat Z.
+  const [edgeA,edgeB]=buildingFeature.points;
+  const dx=edgeB[0]-edgeA[0],dz=edgeB[1]-edgeA[1],length=Math.hypot(dx,dz);
+  const noWallAcross=(mesh,y)=>{
    for(let i=0;i<mesh.positions.length;i+=9){
-    const z=[mesh.positions[i+2],mesh.positions[i+5],mesh.positions[i+8]];
-    if(z.some(value=>Math.abs(value-wallZ)>1e-4))continue;
-    const x=[mesh.positions[i],mesh.positions[i+3],mesh.positions[i+6]];
-    if(Math.max(...x)-Math.min(...x)<.1)continue;
+    const points=[0,3,6].map(j=>[mesh.positions[i+j],mesh.positions[i+j+2]]);
+    if(points.some(([x,z])=>Math.abs(dx*(z-edgeA[1])-dz*(x-edgeA[0]))/length>1e-4))continue;
+    const along=points.map(([x,z])=>(dx*(x-edgeA[0])+dz*(z-edgeA[1]))/length);
+    if(Math.max(...along)-Math.min(...along)<.1)continue;
     const h=[mesh.positions[i+1],mesh.positions[i+4],mesh.positions[i+7]];
     if(Math.min(...h)<y-.01&&Math.max(...h)>y+.01)return false;
    }
    return true;
   };
   const shell=world.liveMeshes.get(key);
-  assert.ok(noWallAcross(shell,-10,14),
+  assert.ok(noWallAcross(shell,14),
    'Registry upper-floor image replaces its opaque wall rather than z-fighting');
-  assert.ok(noWallAcross(shell,-10,22),
+  assert.ok(noWallAcross(shell,22),
    'independent Wiki upper-floor image uses the same exclusion');
-  assert.ok(noWallAcross(shell,-10,10),
+  assert.ok(noWallAcross(shell,10),
    'transitional PNG uses the identical image-to-wall exclusion');
-  assert.equal(noWallAcross(shell,-10,6),false,
+  assert.equal(noWallAcross(shell,6),false,
    'unoccupied floors retain their ordinary wall');
   const maxWikiY=Math.max(...wikiFaces[0].positions.filter((_,i)=>i%3===1));
   assert.ok(maxWikiY<4.1,'Registry overrides shared level three, not unrelated Wiki ground tenant');
