@@ -1,5 +1,5 @@
-import {unplaceBuildingPoint} from '../komorebi3d/maps/building-placement.js';
 #!/usr/bin/env node
+import {unplaceBuildingPoint} from '../komorebi3d/maps/building-placement.js';
 import assert from 'node:assert/strict';
 import {createRegistryRefreshQueue} from '../komorebi3d/maps/registry-refresh-queue.js';
 {
