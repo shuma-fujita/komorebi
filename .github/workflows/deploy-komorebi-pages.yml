@@ -24,6 +24,7 @@ jobs:
       - name: Verify mock-first UI sources and both checked-in pages
         run: |
           find komorebi3d -type f \( -name '*.js' -o -name '*.mjs' \) ! -path '*/tests/*' -print0 | xargs -0 -r -n 1 node --check
+          node --test engine/universe/tests/*.test.mjs
           node tests/matsudo-camera-depth.mjs
           node --check engine/3d/renderer/MeshRendererA.js
           node --check engine/3d/renderer/MeshRendererB.js
