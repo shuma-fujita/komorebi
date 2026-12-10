@@ -4,12 +4,12 @@
 
 ### 最優先：プロジェクト分離（2026-12-10、ユーザー承認済み）
 - 旧 `shuma-fujita/komorebi` の稼働・配信・コード・履歴を維持し、新リポジトリへ段階的に移行する。移行元の削除・最終用途の決定は別途承認。球面化・Engine再設計の実装は分離を優先して保留。
-- 目標：Komorebi Engine（layers / komorebi-engine）は4つの汎用Engine、Komorebi Builder（hammer / komorebi-builder）はOSM編集・地図整備、Komorebi World（earth / komorebi-world）は地図＋天体・自然環境と世界パッケージ、Komorebi Play（gamepad-2 / komorebi-play）は世界を利用したゲーム・ユーザー拡張。名称は新規リポジトリの予定名であり、作成済みではない。
+- 目標：Komorebi Engine（layers / komorebi-engine）は4つの汎用Engine、Komorebi Builder（hammer / komorebi-builder）はOSM編集・地図整備、Komorebi World（earth / komorebi-world）は地図＋天体・自然環境と世界パッケージ、Komorebi Play（gamepad-2 / komorebi-play）は世界を利用したゲーム・ユーザー拡張。4リポジトリは作成済み。
 - Builderは天体計算やPlayを必要としない。WorldはBuilderの編集UI・OAuthに依存せず、公開用地図データと必要な共通地物生成機能を利用する方向。共通地物生成機能の所有・配布境界は詳細設計で確定する。PlayはWorldの公開契約を利用し、Builderの内部構造を知らない。Engineは固定バージョンで利用する方向。
-- 工程：0 基本設計（合意）→ 1 資材・依存関係の仕分け（進行中）→ 2 移行計画・範囲承認 → 3 新リポジトリへの段階移行・検証 → 4 Engine再設計 → 5 Builder/World独立開発 → 6 Play開発。移行と機能改修はできるだけ分ける。
+- 改訂工程（ユーザー合意）：1 Engine資材移行・自動テスト（完了）→ 2 Builder移行（次）→ 3 World移行 → 4 Playの既存機能移行 → 5 全プロジェクトの連携・実機・性能検証 → 6 Engineの4分割 → 7 分割後の統合検証 → 8 自然法則・球面化開発再開。移行と機能改修は分け、全体の動作基準が成立するまでEngine再設計を保留する。専用Labは新設せず、自動テストはEngine、実機確認はBuilder/World/Playで行う。
 - 調査済みの境界：`dev.html` は固定Engine CDN参照、入力、ゲーム、天体、地図生成、描画、OAuth復帰を混在。 `map-builder.js` はOSM由来の地物生成・店舗/ロゴ・地表・座標・時間分割を混在。 `map-loader.js` は地図読込と保存済みOSM差分を結合。純粋な読込・地物生成と編集・差分反映の分離を検討する。編集用移動・カメラはBuilderにも残す方向。既存の6ms生成・近傍優先・メッシュ共有を維持する。
 - Pages配信、OAuthテスト/本番のredirect URI・Secrets、Geofabrikの新旧世代・自動更新、ロゴ連携、固定Engine参照・テストは移行計画で個別に確認する。
-- 2026-12-10：ユーザーが4新リポジトリ（komorebi-engine、komorebi-builder、komorebi-world、komorebi-play）を作成し、連携アクセスを設定。Step 3-Aとして [komorebi-engine](https://github.com/shuma-fujita/komorebi-engine) に旧 main 0897b77 の engine/ 全64ファイルを構造・内容無変更でコピーし、全blob SHA一致を確認、main 702f0a3へ反映済み。新規READMEを追加。旧コード・固定参照・配信は変更なし。次は新Engineのテスト実行・独立性確認。4 Engine再編、Builder/World/Playのコード移行、Actions・実機検証は未実施。
+- 2026-12-10：4新リポジトリ作成・アクセス設定済み。[komorebi-engine](https://github.com/shuma-fujita/komorebi-engine) に旧 main 0897b77 の engine/ 全64ファイルを構造・内容無変更で移行し、全blob SHA一致を確認（702f0a3）。独立Actions追加後、既存テストの重複import、Three.js模擬属性、入力Adapterのpause模擬実装のみ修正。Engine本体・旧コード・固定参照・配信は変更なし。新Engine main aeb84fc の [Actions 48498381643](https://github.com/shuma-fujita/komorebi-engine/actions/runs/48498381643) は3d 51/51、Universe 1/1、全52件成功（ログ確認済み）。実機は未検証。次はBuilderの具体的な移行範囲・依存契約の整理。World/Play移行とEngine再編は未実施。
 - 現行の開発ルール・保護資材・旧URLは移行期間中も有効。恒久ルールの文言変更は別途確認する。
 
 ### 太陽・月の落ち影（全世界A/B共通シャドウボリューム）
