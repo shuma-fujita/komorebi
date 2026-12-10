@@ -14,18 +14,18 @@ const IGNORED_WIKIDATA_LOGO_IDS=new Set([
  'Q1071712', // 千葉銀行
 
  // Wikidata P154 missing（ロゴ未登録による除外）
- 'Q87824893', // 宝くじ / Wikidata P154 missing
- 'Q11289620', // エイブル / Wikidata P154 missing
- 'Q11308974', // ジンズ / Wikidata P154 missing
- 'Q11374503', // 京樽 / Wikidata P154 missing
- 'Q93277389', // さぼてん / Wikidata P154 missing
- 'Q11294821', // カメラのキタムラ / Wikidata P154 missing
- 'Q11649983', // 銀座コージーコーナー / Wikidata P154 missing
- 'Q11297236', // カルディコーヒーファーム / Wikidata P154 missing
- 'Q11265517', // くまざわ書店 / Wikidata P154 missing
- 'Q1939269', // Mister Minit / Wikidata P154 missing
- 'Q886564', // サイゼリヤ / Wikidata P154 missing
- 'Q11301948', // ココカラファイン / Wikidata P154 missing
- 'Q11417251', // 和幸 / Wikidata P154 missing
+ 'Q87824893', // 宝くじ
+ 'Q11289620', // エイブル
+ 'Q11308974', // ジンズ
+ 'Q11374503', // 京樽
+ 'Q93277389', // さぼてん
+ 'Q11294821', // カメラのキタムラ
+ 'Q11649983', // 銀座コージーコーナー
+ 'Q11297236', // カルディコーヒーファーム
+ 'Q11265517', // くまざわ書店
+ 'Q1939269', // Mister Minit
+ 'Q886564', // サイゼリヤ
+ 'Q11301948', // ココカラファイン
+ 'Q11417251', // 和幸
 ]);
 export const isIgnoredWikidataLogo=id=>IGNORED_WIKIDATA_LOGO_IDS.has(id);
