@@ -33,7 +33,7 @@ function shell(mock){
  game=replaceOnce(game,'<!-- @game-touch -->',fragment('game.touch'),'game touch layer');
  game=replaceOnce(fragment('game.frame'),'<!-- @game-view -->',game,'game frame');
  let build=fragment('build');
- if(mock)build=replaceOnce(build,'id="dev-engine">56bb2bc</code>','id="dev-engine">000000</code>','mock engine placeholder');
+ if(mock)build=replaceOnce(build,'id="dev-engine">e9e2391</code>','id="dev-engine">000000</code>','mock engine placeholder');
  let runtime=fragment('runtime');
  runtime=replaceOnce(runtime,'<!-- @launch-diagnostic -->',mock?'':read('dev-launch-diagnostic.html').trimEnd(),'runtime diagnostic');
  for(const [key,value] of [['build',build],['game',game],['test',fragment('test')],['runtime',runtime],['storage',fragment('storage')]])
