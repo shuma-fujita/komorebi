@@ -1,7 +1,7 @@
 // Renderers A/B share this contract. River excavation includes deep side
 // walls in the same ground mesh; that must not turn all terrain into a caster.
 import assert from 'node:assert/strict';
-import {castsDirectionalShadow} from '../engine/renderer/ShadowCasters.js';
+import {castsDirectionalShadow} from '../engine/3d/renderer/ShadowCasters.js';
 const sceneItem=(positions,options={})=>({
  geometry:{positions},position:[0,0,0],visible:true,opacity:1,...options
 });

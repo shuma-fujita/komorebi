@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {buildVolume} from '../engine/renderer/ShadowVolume.js';
+import {buildVolume} from '../engine/3d/renderer/ShadowVolume.js';
 // A planar square facing the light: two caps, four side quads, no interior diagonal.
 const p=[0,0,0,0,0,1,1,0,0,1,0,0,0,0,1,1,0,1];
 const v=buildVolume(p,[0,1,0]);

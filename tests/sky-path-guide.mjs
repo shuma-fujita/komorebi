@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createSkyGuideProjector,SKY_GUIDE_FRAGMENT} from '../engine/renderer/SkyPathGuide.js';
+import {createSkyGuideProjector,SKY_GUIDE_FRAGMENT} from '../engine/3d/renderer/SkyPathGuide.js';
 import {solarPathTracks} from '../komorebi3d/solar-path-guide.js';
 const camera={eye:[0,20,0],target:[0,20,-1],fovDegrees:60};
 const tracks=[{color:[1,1,1],arcs:[[[0.25,0.3,-1],[0.25,-0.3,-1]]]}];

@@ -15,7 +15,9 @@
 
 ```text
 komorebi/
-├── engine/        # 再利用可能なエンジンのソース・デモ・ユニットテスト
+├── engine/        # 再利用可能なEngine基盤
+│   ├── 3d/        # 汎用3D・デモ・ユニットテスト
+│   └── universe/  # 地球・宇宙計算（開発予定）
 │   ├── core/
 │   ├── collision/
 │   ├── input/
@@ -36,7 +38,7 @@ komorebi/
 エンジンのユニットテスト（Node.js）:
 
 ```sh
-cd engine
+cd engine/3d
 npm test
 ```
 

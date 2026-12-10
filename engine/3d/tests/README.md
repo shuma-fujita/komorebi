@@ -5,7 +5,7 @@ These are small function-based tests using Node.js built-ins. No test classes or
 Run from the repository root:
 
 ```sh
-node --test engine/tests/*.test.mjs
+node --test engine/3d/tests/*.test.mjs
 ```
 
 Current coverage:

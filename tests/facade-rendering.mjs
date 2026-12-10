@@ -27,8 +27,8 @@ import {chooseFacadeCornerColor as choose,fitFacadeLogoImage,getFacadeImageAspec
 import {suppressDenseLogoWalls,paintImageFacade} from '../komorebi3d/objects/buildings/brand-facade.js?v=roof-facade-color-20261206';
 import {buildMap} from '../komorebi3d/maps/map-builder.js?v=startup-direct-20261207';
 import {createMapFacadeTextureLayer} from '../komorebi3d/maps/map-facade-textures.js?v=startup-direct-20261207';
-import {MeshRendererA} from '../engine/renderer/MeshRendererA.js';
-import {MeshRendererB} from '../engine/renderer/MeshRendererB.js';
+import {MeshRendererA} from '../engine/3d/renderer/MeshRendererA.js';
+import {MeshRendererB} from '../engine/3d/renderer/MeshRendererB.js';
 import {paintIsomaruFacade} from '../komorebi3d/objects/buildings/food/isomaru-sign.js';
 import {paintKaikatsuFacade} from '../komorebi3d/objects/buildings/leisure/kaikatsu-sign.js';
 // Test-only image fixture: exercise explicit UV sampling independently of brand adapters.
