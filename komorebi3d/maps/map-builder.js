@@ -1,3 +1,4 @@
+import {buildingPose,placeBuildingPoint,placeBuildingGeometry} from './building-placement.js?v=wgs84-building-20261210';
 import {withStoreFootprintReuse} from '../objects/buildings/store-matching.js?v=dual-tag-store-levels-20261206';
 import {measureStartup} from './startup-profile.js?v=registry-batch-20261207';
 import {estimateBuildingHeight,validBuildingHeight} from './building-height.js?v=storey-height-20261206';
@@ -410,13 +411,14 @@ function rectangle(m,x0,z0,x1,z1,t){gridQuad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1
    // Plain walls and cap only: no image, tenant paint or hotel overlays.
    // Compare projected footprint, resolved height/color and raw OSM identity.
    // The plain wall painter ignores front/blocked/side when no exclusions exist.
+   const pose=buildingPose(coordinates,(minX+maxX)/2,(minZ+maxZ)/2);
    const plainInput=plainBuildingReuse&&!remoteLogoOnly&&!wallShellReadyLogos&&!logoStores.length&&!foodSpans.length&&!pinkSpans.length
-    ?{element:e,shape:JSON.stringify([p,height,tint])}:null;
+    ?{element:e,shape:JSON.stringify([p,height,tint,pose])}:null;
    // Opt-in: one immutable published asset per ordinary building, independent
    // of distance order, palette groups, and time-based batch boundaries.
    const separate=independentPlainBuildings&&!!plainInput;
    const buildingMesh=separate?builder():buildings[e.id%palette.length];
-   const buildingStart=buildingMesh.positions.length;
+   const buildingStart=buildingMesh.positions.length,faceStart=texturedFaces.length;
    if(separate)buildings.push(buildingMesh);
    const reused=plainInput?plainBuildingReuse(e.type+'/'+e.id,plainInput):null;
    if(reused){
@@ -506,16 +508,17 @@ function rectangle(m,x0,z0,x1,z1,t){gridQuad(m,[x0,LAND_Y,z0],[x0,LAND_Y,z1],[x1
     building(buildingMesh,p,height,tint,[],frontEdge,tags,pinkSpans,foodSpans,
      blockedWalls,paintedGroups,texturedFaces,ownerKey,roofTint);
    }
+   placeBuildingGeometry(pose,buildingMesh,buildingStart,texturedFaces.slice(faceStart));
    }
    if(!remoteLogoOnly||buildingMesh.positions.length>buildingStart)
     buildingSlices.push({osmKey:e.type+'/'+e.id,mesh:buildingMesh,start:buildingStart,end:buildingMesh.positions.length,...(plainInput?{plainInput}:{})});
-   {const feature={type:'building',points:p,height,area,osmType:e.type,osmId:e.id,osmVersion:e.version??null,tags:{...tags},bounds:[minX,maxX,minZ,maxZ]};
+   {const feature={type:'building',points:p,height,area,...(pose?{pose}:{}),osmType:e.type,osmId:e.id,osmVersion:e.version??null,tags:{...tags},bounds:[minX,maxX,minZ,maxZ]};
     // Keep a non-enumerable source for an isolated editor preview; no change to feature JSON/logging.
     Object.defineProperty(feature,'previewSource',{value:e});
     Object.defineProperty(feature,'previewTile',{value:map.tile??null});
     mapFeatures.push(feature);originalOrder.set(feature,index);}
    const name=String(tags['name:ja']||tags.name||'').trim();
-   if(name){const label={kind:'building',osmType:e.type,osmId:e.id,osmVersion:e.version??null,name,tags:{...tags},x:(minX+maxX)/2,z:(minZ+maxZ)/2,y:height+.9};labels.push(label);originalOrder.set(label,index);}
+   if(name){const [x,y,z]=placeBuildingPoint(pose,[(minX+maxX)/2,height+.9,(minZ+maxZ)/2]);const label={kind:'building',osmType:e.type,osmId:e.id,osmVersion:e.version??null,name,tags:{...tags},x,z,y};labels.push(label);originalOrder.set(label,index);}
    buildingCount++;
   }
   if(targetOnly)return;

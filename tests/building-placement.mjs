@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {createMapCoordinates} from '../komorebi3d/maps/map-coordinates.js';
+import {buildingPose,placeBuildingPoint,unplaceBuildingPoint,rotateBuildingVector,placeBuildingGeometry} from '../komorebi3d/maps/building-placement.js';
+import {buildMap} from '../komorebi3d/maps/map-builder.js';
+const tile={id:'0_0',gridX:0,gridY:0,sizeM:2000};
+const c=createMapCoordinates(tile),pose=buildingPose(c,800,-900);
+const near=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<=t,a+' != '+b);
+const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+const a=[790,0,-910],b=[810,40,-890];
+const pa=placeBuildingPoint(pose,a),pb=placeBuildingPoint(pose,b);
+near(dist(pa,pb),dist(a,b));
+unplaceBuildingPoint(pose,pb).forEach((v,i)=>near(v,b[i]));
+near(placeBuildingPoint(pose,[800,0,-900])[1],c.surfaceY(800,-900));
+const up=rotateBuildingVector(pose,[0,1,0]);near(Math.hypot(...up),1);
+assert.ok(Math.abs(up[0])+Math.abs(up[2])>1e-5);
+const roof=[...a,...b],mesh={positions:[...a,...b],normals:[0,1,0,0,1,0]};
+placeBuildingGeometry(pose,mesh,0,[{positions:[...a,...b],roofPositions:roof,roofCandidatePositions:roof}]);
+roof.forEach((v,i)=>near(v,mesh.positions[i]));
+const points=[[790,-910],[810,-910],[810,-890],[790,-890],[790,-910]];
+const map={tile,elements:[{type:'way',id:123,tags:{building:'yes',height:'40'},geometry:points.map(([x,z])=>c.osmAt(x,z))}]};
+const original=JSON.stringify(map);
+const result=buildMap(map,{halfSize:1000});
+assert.equal(JSON.stringify(map),original);
+const f=result.mapFeatures.find(f=>f.type==='building');
+assert.ok(f.pose);
+const batch=result.displayBatches.find(b=>b.buildingSlices?.length);
+const slice=batch.buildingSlices[0],m=batch.meshes[slice.meshIndex];
+let low=Infinity,high=-Infinity;
+for(let i=slice.start;i<slice.end;i+=3){
+ const q=unplaceBuildingPoint(f.pose,m.positions.slice(i,i+3));low=Math.min(low,q[1]);high=Math.max(high,q[1]);
+}
+near(low,0);near(high,40);
+console.log('Building placement PASS: rigid dimensions, inverse, normal, aliased roof and generated building.');

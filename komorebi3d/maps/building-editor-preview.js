@@ -1,3 +1,4 @@
+import {placeBuildingPoint} from './building-placement.js?v=wgs84-building-20261210';
 import {DEFAULT_STOREY_HEIGHT_M,estimateBuildingHeight,validBuildingHeight} from './building-height.js?v=storey-height-20261206';
 // Isolated OSM-building view for the tenant editor.
 // Reuses the same map geometry builder, without moving the helicopter or changing
@@ -99,7 +100,7 @@ export function createBuildingEditorPreview(feature,shops,createMeshGeometry,dra
    .flatMap(candidate=>candidate.ids||[])))];
  return {geometry:meshes,meshes,liveMeshes:new Map(),buildingSlices,sourceMap:map,
   genericReady:new Map(),ownerKey,logoCandidates,mapFeatures:result.mapFeatures,
-  texturedFaces:result.texturedFaces,centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2,
+  texturedFaces:result.texturedFaces,pose:result.mapFeatures.find(f=>f.type==='building'&&String(f.osmId)===String(feature.osmId))?.pose,centerX:(minX+maxX)/2,centerZ:(minZ+maxZ)/2,
   width:Math.max(3,maxX-minX),depth:Math.max(3,maxZ-minZ),height:Math.max(3,result.mapFeatures.find(f=>f.type==='building'&&String(f.osmId)===String(feature.osmId))?.height??previewHeight)};
 }
 
@@ -123,7 +124,7 @@ export function buildingEditorCamera(preview,aspect,{yaw=0,zoom=1}={},previewRat
  const centerY=buildingPreviewCenterY(previewRatio);
  const visibleRatio=centerY*2;
  const safeAspect=Math.max(.24,Math.min(2,Number.isFinite(aspect)?aspect:1));
- const center=[x,height*.5,z];
+ const center=placeBuildingPoint(preview.pose,[x,height*.5,z]);
  // Rotate the camera around the vertical axis only. Pitch stays unchanged.
  const angle=Math.atan2(.65,.75)+(Number.isFinite(yaw)?yaw:0);
  const direction=[Math.sin(angle)*Math.hypot(.65,.75),.48,Math.cos(angle)*Math.hypot(.65,.75)];

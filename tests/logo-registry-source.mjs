@@ -1,3 +1,4 @@
+import {unplaceBuildingPoint} from '../komorebi3d/maps/building-placement.js';
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import {createRegistryRefreshQueue} from '../komorebi3d/maps/registry-refresh-queue.js';
@@ -290,11 +291,12 @@ try{
   const dx=edgeB[0]-edgeA[0],dz=edgeB[1]-edgeA[1],length=Math.hypot(dx,dz);
   const noWallAcross=(mesh,y)=>{
    for(let i=0;i<mesh.positions.length;i+=9){
-    const points=[0,3,6].map(j=>[mesh.positions[i+j],mesh.positions[i+j+2]]);
+    const vertices=[0,3,6].map(j=>unplaceBuildingPoint(buildingFeature.pose,mesh.positions.slice(i+j,i+j+3)));
+    const points=vertices.map(([x,y,z])=>[x,z]);
     if(points.some(([x,z])=>Math.abs(dx*(z-edgeA[1])-dz*(x-edgeA[0]))/length>1e-4))continue;
     const along=points.map(([x,z])=>(dx*(x-edgeA[0])+dz*(z-edgeA[1]))/length);
     if(Math.max(...along)-Math.min(...along)<.1)continue;
-    const h=[mesh.positions[i+1],mesh.positions[i+4],mesh.positions[i+7]];
+    const h=vertices.map(v=>v[1]);
     if(Math.min(...h)<y-.01&&Math.max(...h)>y+.01)return false;
    }
    return true;
