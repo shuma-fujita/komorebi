@@ -30,7 +30,7 @@
   "added_json_bytes": 89049,
   "terrain_ways": 231,
   "terrain_relations": 3,
-  "elapsed_seconds": 2152.91,
+  "elapsed_seconds": 1350.75,
   "additional_tiles": {
     "-6_-4": {
       "pbf_source": "https://download.geofabrik.de/asia/japan/kanto-latest.osm.pbf",
@@ -60,7 +60,7 @@
       "added_json_bytes": 155095,
       "terrain_ways": 416,
       "terrain_relations": 3,
-      "elapsed_seconds": 2175.16
+      "elapsed_seconds": 1351.92
     }
   }
 }
