@@ -38,7 +38,7 @@
 - Step 1〜3：Builder内のタップ、編集UI、プレビューの独立化と統合接続口を実装（Builder 1c1c61c、Actions・Pages成功、ユーザー実機PASS）。編集中・ホスト読み込み中の解除拒否あり。Play接続・通信中の完全な着脱安全性は未検証。
 - Step 4：Worldの描画済み地図ビュー情報取得APIを追加（World 262f85c、Actions成功）。建物・ラベル取得は既存APIを使用。描画座標とチャート座標の区別を保持する。Playの固定参照は未更新。
 - Builder球面化：共通カメラ・建物選択・タグ座標整合（World 6891cfb / Builder da13603、Actions・Pages成功、ユーザー実機PASS）。共通球面移動へ接続（Builder c437653、Actions・Pages成功、ユーザー実機PASS）。
-- Worldの汎用更新：既存の局所建物再生成・メッシュ範囲除去を外部公開（World 49793ac、Actions未確認）。Builderが管理する保存・差分・通知は移動しない。Playが更新を要求し、Worldが物体を更新する。既存Builderの差分反映は維持。汎用更新への接続と実機検証は未完了。
+- Worldの汎用更新：既存の局所建物再生成・メッシュ範囲除去を外部公開（World 49793ac、Actions成功）。Builderが管理する保存・差分・通知は移動しない。Playが更新を要求し、Worldが物体を更新する。既存Builderの差分反映は維持。Builderの重複3関数削除・World参照統一（Builder 754cfa5、Actions・Pages成功、ユーザー実機PASS）。Worldの既存建物の局所更新APIを追加（World 2b346f9、Actions未確認）。店舗ノード更新・Builder/Play接続は未完了。
 - 残り：汎用表示更新とプレビュー接続、OAuth復帰・通信中の解除保護を整理し、Playで任意接続・解除、総合実機確認を行う。通常PlayはBuilderを読み込まない。UI変更はmock先行。本番OSM実送信は未承認。
 
 ### 球面化・描画
