@@ -19,9 +19,9 @@
 - **描画基盤：** A=WebGL、B=Three.js。太陽・月の独立z-fail影、半透明・グローは遮蔽物から除外。位置バイアス・GPU深度補正を撤去し、near自動制御維持。補正なし版・FPS表示・World共通表示は実機PASS。
 - **地表面の裏面描画：** Worldの共通地表面属性とGraphics A/Bの半透明裏面描画を接続。地表面の裏面は80%透過、表面・建物・樹木・物理状態は維持。Play `c40a4df` は地表面透過のユーザー実機PASS。天体消失は後続の共通遮蔽修正で解消。Builder `708e56a` の実機確認は未実施。
 - **天体の視覚遮蔽：** 地球内部に入る仮想描画カメラでは楕円体による天体の視覚遮蔽を無効化する。地球外部の遮蔽・物理照明・通常メッシュの深度処理は維持。Engine `47d4040` / World `b4ffbc6` / Play `7652559` はユーザー実機PASS。日没後の太陽も観察できる外観を採用。地下探索の製品方針追加ではない。定量FPS・全条件の網羅は未確認。
-- **店舗・ロゴ：** OSM ID・元タグを保持。所属・階数・入口・ファサードは共通処理。Commons P154 / Registry v2、横長/シンボル別Reverse・背景色・紐付け・発光設定、日没点灯・日の出消灯・局所グローを維持。残存PNG9枚とCORS経路は移行完了まで維持。 ロゴ紐付け・発光設定の正本は World `main/komorebi3d/maps/logo-mappings.json`。コードはSHA固定、JSONだけ最新mainから取得し、保存もWorld mainへ統一する。旧KomorebiとBuilderの同一内容のJSON（ブランド27件・個別1件）は非正本として保持。Play/Builderは修正済みWorld `769b3ba` を参照し、BuilderのGraphics/Controller Engine参照もPlayと同じ `0171116` に揃えた。既存データは変更せず、chocoZAPの登録は実機からWorld書き込み権限のあるPATで再保存・再読み込みして確認する。
+- **店舗・ロゴ：** OSM ID・元タグを保持。所属・階数・入口・ファサードは共通処理。Commons P154 / Registry v2、横長/シンボル別Reverse・背景色・紐付け・発光設定、日没点灯・日の出消灯・局所グローを維持。残存PNG9枚とCORS経路は移行完了まで維持。 ロゴ紐付け・発光設定の正本は World `main/komorebi3d/maps/logo-mappings.json`。Worldは公開JSONの取得・形式検証・紐付け判定・描画のみを担当し、Builderが編集・Picker・PAT認証・GitHub保存を担当する。コードはSHA固定、データは最新mainを参照。Builderからの保存にはWorld Contents書き込み権限のあるPATが必要。既存のchocoZAPを含むブランド28件・個別1件を保持。今回の責務分離後の実機保存・表示は未確認。
 
-- **最新の製品基準：** Engine `0171116`、World `9b3b166`、Play `d86a6fa` の試験導入前のコードへ復帰（新規復元コミット Engine `ed4b88f` / World `ca519a6` / Play `75bee99`）。天体軌跡・水面色・near plane修正の実機PASS済み構成を維持。復元後にロゴ設定の読み書き先統一を適用（Worldコード固定 `769b3ba` / Play `1e2e703` / Builder `44fae8c`）。今回のロゴ保存・表示は実機未確認。
+- **最新の製品基準：** Engine `0171116`、World `9b3b166`、Play `d86a6fa` の試験導入前のコードへ復帰（新規復元コミット Engine `ed4b88f` / World `ca519a6` / Play `75bee99`）。天体軌跡・水面色・near plane修正の実機PASS済み構成を維持。復元後にロゴ設定の読み書き先統一を適用（Worldコード固定 `229a2ff` / Play `037d0b2` / Builder `7c6062b`）。今回のロゴ保存・表示は実機未確認。
 - **遮蔽カリング研究：** Devkitの個別メッシュFAST研究（[v15](https://shuma-fujita.github.io/chappy-devkit/graphics-research/occlusion-lab.html?v=15)）は保持するが、製品への試験導入はユーザー判断で撤回。製品実測では街中16.46→15.70FPS、上空44.94→21.11FPS、夕方18.63→15.30FPS。可視判定10.93〜15.83ms・静止時キャッシュ命中0、地図や表面メッシュの条件差もあり、GPU時間は未取得。後続改善版の実機比較は成立せず。FAST・独立影候補・静動分離・自動比較計測の追加コードを製品mainから除去し、再導入は別途明示合意まで行わない。既存の性能診断と従来のA/Bレンダラー比較は維持する。
 
 ## 2. 今後の4つの開発方針
