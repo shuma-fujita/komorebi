@@ -2,7 +2,24 @@
 
 > 更新：2026-12-14。現行Playが製品開発の正本。新しいチャットでは [開発ルール一式](rules/README.md) と本書を読み、必要な各リポジトリの最新 main を確認する。本書は現在地・開発方針・残課題を示す。完了工程の詳細、過去のコミットや試行錯誤はGit履歴を参照する。
 
-## 1. 今後の4つの開発方針
+## 1. 開発構成と共通の現在地
+
+| リポジトリ | 責務 |
+| --- | --- |
+| [Play](https://github.com/shuma-fujita/komorebi-play) | ゲーム・操作・プレイ用UI |
+| [Builder](https://github.com/shuma-fujita/komorebi-builder) | 建物・店舗・OSM編集機能の正本、編集UI・mock |
+| [World](https://github.com/shuma-fujita/komorebi-world) | 共通世界設定、地図・物体生成、表示更新・Engine接続 |
+| [Engine](https://github.com/shuma-fujita/komorebi-engine) | Universe / World / Graphics / Controller の汎用基盤 |
+| [Logo / Devkit](https://github.com/shuma-fujita/chappy-devkit) | ロゴ管理・任意の開発支援 |
+
+実機入口：[Play](https://shuma-fujita.github.io/komorebi-play/komorebi3d/dev.html) / [Builder](https://shuma-fujita.github.io/komorebi-builder/komorebi3d/dev.html) / [Builder mock](https://shuma-fujita.github.io/komorebi-builder/komorebi3d/mock.html)。
+
+- **Play/Builder連携：** Builder単体起動を維持し、Playはハンマーで編集機能を任意接続する。通常Play起動時はBuilderを読み込まない。BuilderはPlayに依存しない。認証復帰・接続失敗時の通常起動への復帰を維持。選択建物・所属店舗のみ取得し、編集・差分保存・通知はBuilder、局所更新はWorldが担当する。
+- **共通描画・ロゴ：** 通常マップと編集プレビューは起動主体のWorldの建物生成・座標・Registry状態を共有し、編集状態・描画リソースは独立。Registryの重複初期化を避ける。旧互換入口は削除済み。Play `2526958`、Builder `162df60` の連携修正はActions成功・ユーザー実機PASS（定量FPS未測定）。
+- **描画基盤：** A=WebGL、B=Three.js。太陽・月の独立z-fail影、半透明・グローは遮蔽物から除外。位置バイアス・GPU深度補正を撤去し、near自動制御維持。補正なし版・FPS表示・World共通表示は実機PASS。
+- **店舗・ロゴ：** OSM ID・元タグを保持。所属・階数・入口・ファサードは共通処理。Commons P154 / Registry v2、横長/シンボル別Reverse・背景色・紐付け・発光設定、日没点灯・日の出消灯・局所グローを維持。残存PNG9枚とCORS経路は移行完了まで維持。
+
+## 2. 今後の4つの開発方針
 
 | No. | 開発方針 | 目指すもの |
 | --- | --- | --- |
@@ -66,23 +83,6 @@
 - [研究用公開ページ](https://shuma-fujita.github.io/komorebi-play/sp2/komorebi3d/dev.html) / Play固定コミット [`3bd7f80fcbf2aaf20b7dbfff9d540c640b4d78c3`](https://github.com/shuma-fujita/komorebi-play/commit/3bd7f80fcbf2aaf20b7dbfff9d540c640b4d78c3)。
 - 固定参照：Engine `341f350ca85f7cf095bdd1c725d99e82c58b5ec0`、World `f319fdbc2512d9776c73eb769e4e8f397310a3d4`、物理計算用Engine `973b8d8351a3ff8e5c430fcbdc148461e1118e31`、旧互換用Engine `396cc0a8b9ed0c19948e972df481989b8d17b975`。固定コミット・公開ページ、設定キー分離、地図/ロゴキャッシュ共用、オリジン全体のストレージ削除禁止を維持。
 - 発展研究の参照：Play `679bae19f9b0a3b480b94ef3f1676cf67cb0a4ef`、World `bec5c610999375034b13c61ab9da181171d6740e`、Engine `094185e70d4bbabd8fa53cfd113ff2609288deef`。分光単一散乱・透過LUT・SH間接光・物理円盤、太陽・月・大気の物理モデルを保持。多重散乱等は未実装。物理単位の係数を軽量RGB式にそのまま移さない。
-
-## 2. 開発構成と共通の現在地
-
-| リポジトリ | 責務 |
-| --- | --- |
-| [Play](https://github.com/shuma-fujita/komorebi-play) | ゲーム・操作・プレイ用UI |
-| [Builder](https://github.com/shuma-fujita/komorebi-builder) | 建物・店舗・OSM編集機能の正本、編集UI・mock |
-| [World](https://github.com/shuma-fujita/komorebi-world) | 共通世界設定、地図・物体生成、表示更新・Engine接続 |
-| [Engine](https://github.com/shuma-fujita/komorebi-engine) | Universe / World / Graphics / Controller の汎用基盤 |
-| [Logo / Devkit](https://github.com/shuma-fujita/chappy-devkit) | ロゴ管理・任意の開発支援 |
-
-実機入口：[Play](https://shuma-fujita.github.io/komorebi-play/komorebi3d/dev.html) / [Builder](https://shuma-fujita.github.io/komorebi-builder/komorebi3d/dev.html) / [Builder mock](https://shuma-fujita.github.io/komorebi-builder/komorebi3d/mock.html)。
-
-- **Play/Builder連携：** Builder単体起動を維持し、Playはハンマーで編集機能を任意接続する。通常Play起動時はBuilderを読み込まない。BuilderはPlayに依存しない。認証復帰・接続失敗時の通常起動への復帰を維持。選択建物・所属店舗のみ取得し、編集・差分保存・通知はBuilder、局所更新はWorldが担当する。
-- **共通描画・ロゴ：** 通常マップと編集プレビューは起動主体のWorldの建物生成・座標・Registry状態を共有し、編集状態・描画リソースは独立。Registryの重複初期化を避ける。旧互換入口は削除済み。Play `2526958`、Builder `162df60` の連携修正はActions成功・ユーザー実機PASS（定量FPS未測定）。
-- **描画基盤：** A=WebGL、B=Three.js。太陽・月の独立z-fail影、半透明・グローは遮蔽物から除外。位置バイアス・GPU深度補正を撤去し、near自動制御維持。補正なし版・FPS表示・World共通表示は実機PASS。
-- **店舗・ロゴ：** OSM ID・元タグを保持。所属・階数・入口・ファサードは共通処理。Commons P154 / Registry v2、横長/シンボル別Reverse・背景色・紐付け・発光設定、日没点灯・日の出消灯・局所グローを維持。残存PNG9枚とCORS経路は移行完了まで維持。
 
 ## 3. 共通の保守・未完了事項
 
