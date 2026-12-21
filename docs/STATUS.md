@@ -101,11 +101,12 @@
 | OSM編集 | Safariを含むOAuth個別検証、TEST changeset source/created_by、タグ削除UI、本番実送信・確定保存・Geofabrik反映の承認と検証。物理的な接続ファイル削除試験は未実施 |
 | その他 | Devkitパネル本番確認 |
 
-## 4. 重要な制約・引き継ぎ
+## 4. 現在の保護対象・開発上の制約
 
-- [開発ルール一式](rules/README.md)・[設計原則](rules/design-principles.md) を優先する。責務の正しさ、共通自然法則、根本解決、性能・保守性・拡張性を両立する。Devkitは任意の補助ツールであり本体に依存させない。
-- GitHubへの書き込み、保護資材の変更は明示承認を得る。旧komorebiの配信・旧ソース、固定Engine参照、保護テスト、森、最新/前回地図原本、JSONログ、SP2研究資産を保護する。自動切り戻し・強制push・バックアップ用ブランチ/HTML追加はしない。
-- 本番OSM実送信・確定保存は明示合意まで禁止。TEST/PROD分離、PKCE、HTTP409競合検知、自動再送信なし。保存キー `komorebi3d:osm-tag-changes:v2:<type>/<id>`、初回baseTags・累積changesを保持。旧データの自動移行・一括削除禁止。OAuth復帰は同一state・30分以内・一度限り。
-- 巨大地面メッシュの独立オブジェクト分割、公開時ゲームHTML自動上書き、移行済み旧PNG・名前識別・LOGO_BRANDSの復活は禁止。
-- Actions・Pages配信・実機外観/操作/性能PASSは区別する。未確認の端末・条件・定量FPSをPASSとしない。固定参照・最新main・配信SHAを区別する。
-- STATUS.mdは実機PASS・方針変更・チャット移行時に現在地と残課題を置換更新する。完了工程の時系列や廃止済みの概念を積み増さない。
+共通の開発ルールは [docs/rules/](rules/README.md) に従う。
+
+- **保護対象：** 旧komorebiの配信・旧ソース、固定Engine参照、保護テスト、森、最新/前回地図原本、JSONログ、SP2研究資産。変更は明示承認を得る。自動切り戻し・強制pushは禁止。
+- **OSM編集・保存：** 本番OSM実送信・確定保存は明示合意まで禁止。TEST/PROD分離、PKCE、HTTP409競合検知、自動再送信なし。保存キー `komorebi3d:osm-tag-changes:v2:<type>/<id>`、初回baseTags・累積changesを保持。旧データの自動移行・一括削除禁止。OAuth復帰は同一state・30分以内・一度限り。
+- **製品固有の禁止事項：** 巨大地面メッシュの独立オブジェクト分割、公開時ゲームHTML自動上書き、移行済み旧PNG・名前識別・LOGO_BRANDSの復活は禁止。
+- **Devkit：** 任意の補助ツールであり、本体に依存させない。
+- **参照・配信：** 固定参照・最新main・配信SHAを区別する。
