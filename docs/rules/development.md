@@ -126,3 +126,8 @@
 - `fetch_workflow_run_jobs` に `repo_full_name` と `run_id` を渡し、失敗したjobの `id` を得る。続いて `fetch_workflow_job_logs` に `job_id` を渡して失敗ログを読む。必要なら `fetch_workflow_job_steps` も参照する。
 - `fetch_commit_workflow_runs` はPRトリガーに限定されるため、mainへの通常pushの実行探索には使わない。
 - この手順は利用可能な連携機能による読み取り調査であり、ユーザーに再接続や権限拡大を求める前に試す。失敗ログの確認とActions/Pages/実機PASSは別々に報告する。
+
+## 8. World固定SHAの一元管理
+
+- Worldの固定SHAは依存関係定義を正本とする。参照先の個別手動更新は原則禁止し、一括更新・整合性検証を利用する。
+- Play・Builderそれぞれの `dependencies.json` と `DEPENDENCIES.md` に従う。生成済み参照と定義を同じ変更で反映する。固定Engine・研究資産は対象外とする。
