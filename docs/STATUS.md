@@ -23,7 +23,7 @@
 
 - **遮蔽カリング研究：** Devkitに個別メッシュFAST研究（[v15](https://shuma-fujita.github.io/chappy-devkit/graphics-research/occlusion-lab.html?v=15)）を保持。製品への試験導入はFPS低下により撤回済み。再導入は別途明示合意まで行わない。既存の性能診断・A/Bレンダラー比較は維持する。
 
-- **World固定参照の一元管理：** Play・Builderの `dependencies.json` を正本とし、`scripts/world-pin.mjs` で固定URLを生成・検証する。初期移行はActions PASS（Builderはユーザー確認）。仮SHAによる移行テストと一時ブランチ `world-pin-update/**` の生成専用Actionsを追加。生成結果の確認後にmainへ統合する設計で、自動main更新はしない。追加後のActions・リモート生成実行・Safariは未確認。Engine・SP2の固定参照は維持。
+- **World固定参照の一元管理：** Play・Builderの `dependencies.json` を正本とし、`scripts/world-pin.mjs` で固定URLを生成・検証する。初期移行はActions PASS（Builderはユーザー確認）。仮SHAによる移行テストと一時ブランチ `world-pin-update/**` の生成専用Actionsを追加。生成結果の確認後にmainへ統合する設計で、自動main更新はしない。追加後のmain ActionsはPlay・Builder全3件成功。仮SHAの一時ブランチで両リポジトリのリモート生成Actions成功、製品入口の生成SHAとmainの固定SHA維持を確認。開発ルール第8節に反映。実在する別Worldコミットへの更新・Safariは未確認。一時検証ブランチは削除手段がないため残存。Engine・SP2の固定参照は維持。
 
 ## 2. 今後の4つの開発方針
 
