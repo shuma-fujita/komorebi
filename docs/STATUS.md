@@ -1,6 +1,6 @@
 # 🌳 Komorebi｜現在地と4つの開発方針
 
-> 更新：2026-12-25。現行Playが製品開発の正本。新しいチャットでは [開発ルール一式](rules/README.md) と本書を読み、必要な各リポジトリの最新 main を確認する。本書は現在地・開発方針・残課題を示す。完了工程の詳細、過去のコミットや試行錯誤はGit履歴を参照する。
+> 更新：2026-12-26。現行Playが製品開発の正本。新しいチャットでは [開発ルール一式](rules/README.md) と本書を読み、必要な各リポジトリの最新 main を確認する。本書は現在地・開発方針・残課題を示す。完了工程の詳細、過去のコミットや試行錯誤はGit履歴を参照する。
 
 ## 1. 開発構成と共通の現在地
 
@@ -22,6 +22,8 @@
 - **店舗・ロゴ：** OSM ID・元タグを保持し、所属・階数・入口・ファサードは共通処理。Commons P154 / Registry v2、Reverse・背景色・発光（昼夜連動・局所グロー）を維持。設定の正本は World `main/komorebi3d/maps/logo-mappings.json`（v3）。Worldは取得・検証・判定・描画、Builderはロゴ紐付けの編集・保存（World Contents書き込み権限のあるPAT）を担当。コードはSHA固定、データは最新main参照。発光・特殊ファサード・タグ設定はJSON直接編集とし、Builderは既存設定を保持する。紐付け優先順位は店舗ID > brand > brand未設定時name > タグ完全一致（複数一致時はキー辞書順）。Registry移行完了まで残存PNG9枚・CORS経路を維持。SafariのPAT自動入力は実機PASS、責務分離後の実機保存・表示は未確認。
 
 - **遮蔽カリング研究：** Devkitに個別メッシュFAST研究（[v15](https://shuma-fujita.github.io/chappy-devkit/graphics-research/occlusion-lab.html?v=15)）を保持。製品への試験導入はFPS低下により撤回済み。再導入は別途明示合意まで行わない。既存の性能診断・A/Bレンダラー比較は維持する。
+
+- **World固定参照の一元管理：** Play・Builderの `dependencies.json` を正本とし、`scripts/world-pin.mjs` で固定URLを生成・検証する。初期移行はActions PASS（Builderはユーザー確認）。仮SHAによる移行テストと一時ブランチ `world-pin-update/**` の生成専用Actionsを追加。生成結果の確認後にmainへ統合する設計で、自動main更新はしない。追加後のActions・リモート生成実行・Safariは未確認。Engine・SP2の固定参照は維持。
 
 ## 2. 今後の4つの開発方針
 
