@@ -95,6 +95,8 @@
 
 ### 未完了機能・保守
 
+- **最優先の継続工程：OSM保存形式の統一（ユーザー承認済み）。** 新規nodeの位置とタグを別レコードに分けず、既存更新と共通の `komorebi3d:osm-changes:v3:<type>/<id>` を使用する。仮IDは建物間で一意、正式IDへの切替は保存・読み戻し成功後に旧キー削除。WGS84位置を正本とし、Worldが統合・所属・描画・Geofabrik反映後の解放、Builderが編集・保存・送信、Playは接続のみ。World main `6cafe29` まで基盤・保存関数・起動時統合・新規nodeの局所更新を追加。`754e97d`、`875d4ed`、`bf51a31`、`eb9c8c0` はActions成功。最新 `6cafe29` のActionsは success。次は既存要素のv3リアルタイム更新、所属なしnode・起動時重複/削除の検証、送信中の復旧情報と二重送信防止、Builder保存経路・OAuth復帰・管理パネルの接続、Play/Builderのmanifest更新、実機検証。現時点で製品の保存経路は未切替。既存GUのv1/v2データは自動移行・削除しない。ユーザーによるGU本番登録 node/14520886401 と表示修正後の実機PASS報告あり（Geofabrik吸収未確認）。固定Engine・地図原本は変更しない。
+
 - **平面図からの新規node登録：** Builder mock `6add1a8` はActions静的・地図チェック、Pages公開、実機UX確認PASS。既存平面図操作、仮名 node A/B…、所属階のビル一覧、level初期設定、仮名非送信、未登録nodeの再読み込み時破棄を維持。製品では既存タグ編集・送信確認・OAuthを共用し、新規作成と正式IDへの局所置換を追加する。本番送信の製品開放は未実施。2026-12-25にBuilder `a1fef2d` / Play `e918429` で新規仮nodeのOAuth復帰（仮ID・位置・タグ・確認画面・所属建物）に対応。Builder `37c17a7` / Play `b666055` で新規node送信成功時のOSM要素・changesetリンクを確認画面／編集復帰後／再読込後に表示（成功ケースのみ）。新規node送信フラグは引き続き無効、Safari実機の往復確認と本番送信は未実施。
 - **OSM編集（API読み取り0回化）：** World `ac721b2` のPBF変換・地図元情報保存、Builder `de95f6a` の元情報からの確認JSON/XML生成、Play `b0f3c73` のWorld共有をコード反映。確認時・送信直前のOSM GETは不要。元のOSM情報が欠ける旧地図JSONでは送信を禁止する。最新/前回地図JSONは保護のため未再生成で、再生成・Safari実機・本番送信検証は未実施（本番実送信は別途明示承認が必要）。タグ削除UI、TEST changeset source/created_by は別途確認。
 - **ロゴ移行：** Registry移行完了後に残存PNG・専用ブランド処理/設定/CORS経路を廃止する。P154欠損時の白看板抑制は保留。
@@ -118,7 +120,7 @@
 共通の開発ルールは [docs/rules/](rules/README.md) に従う。
 
 - **保護対象：** 旧komorebiの配信・旧ソース、固定Engine参照、保護テスト、森、最新/前回地図原本、JSONログ、SP2研究資産。変更は明示承認を得る。自動切り戻し・強制pushは禁止。
-- **OSM編集・保存：** 本番OSM実送信・確定保存は明示合意まで禁止。TEST/PROD分離、PKCE、HTTP409競合検知、自動再送信なし。保存キー `komorebi3d:osm-tag-changes:v2:<type>/<id>`、初回baseTags・累積changesを保持。旧データの自動移行・一括削除禁止。OAuth復帰は同一state・30分以内・一度限り。
+- **OSM編集・保存：** 本番OSM実送信・確定保存は明示合意まで禁止。TEST/PROD分離、PKCE、HTTP409競合検知、自動再送信なし。現行製品の保存キー `komorebi3d:osm-tag-changes:v2:<type>/<id>`（v3統一へ移行開発中）、初回baseTags・累積changesを保持。旧データの自動移行・一括削除禁止。OAuth復帰は同一state・30分以内・一度限り。
 - **製品固有の禁止事項：** 巨大地面メッシュの独立オブジェクト分割、公開時ゲームHTML自動上書き、移行済み旧PNG・名前識別・LOGO_BRANDSの復活は禁止。
 - **Devkit：** 任意の補助ツールであり、本体に依存させない。
 - **参照・配信：** 固定参照・最新main・配信SHAを区別する。
