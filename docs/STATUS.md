@@ -21,9 +21,11 @@
 - **天体の視覚遮蔽：** 地球内部に入る仮想描画カメラでは楕円体による天体の視覚遮蔽を無効化する。地球外部の遮蔽・物理照明・通常メッシュの深度処理は維持。Engine `47d4040` / World `b4ffbc6` / Play `7652559` はユーザー実機PASS。日没後の太陽も観察できる外観を採用。地下探索の製品方針追加ではない。定量FPS・全条件の網羅は未確認。
 - **店舗・ロゴ：** OSM ID・元タグを保持し、所属・階数・入口・ファサードは共通処理。Commons P154 / Registry v2、Reverse・背景色・発光（昼夜連動・局所グロー）を維持。設定の正本は World `main/komorebi3d/maps/logo-mappings.json`（v3）。Worldは取得・検証・判定・描画、Builderはロゴ紐付けの編集・保存（World Contents書き込み権限のあるPAT）を担当。コードはSHA固定、データは最新main参照。発光・特殊ファサード・タグ設定はJSON直接編集とし、Builderは既存設定を保持する。紐付け優先順位は店舗ID > brand > brand未設定時name > タグ完全一致（複数一致時はキー辞書順）。Registry移行完了まで残存PNG9枚・CORS経路を維持。SafariのPAT自動入力は実機PASS、責務分離後の実機保存・表示は未確認。
 
+- **テナント領域の基準軸：** 最長外壁方式を廃止し、World `tenant-layout.js` で外壁方向を90°周期・許容誤差±5°でグループ化し、外壁長合計が最大のグループの長さ加重円周平均を採用する。支持が拮抗する場合は方向のまとまり、次いで代表角度で決定する。建物外形・Node間隔による面積配分・直交分割・Way優先処理は維持。World `65cf9a5` / Play `58bc591` / Builder `c06fb56` はActions成功、Play・Builder Pagesデプロイ成功、ユーザー実機PASS（2026-12-26）。端末別・全形状の網羅、定量FPS、配信ページ自身のSHAは未確認。
+
 - **遮蔽カリング研究：** Devkitに個別メッシュFAST研究（[v15](https://shuma-fujita.github.io/chappy-devkit/graphics-research/occlusion-lab.html?v=15)）を保持。製品への試験導入はFPS低下により撤回済み。再導入は別途明示合意まで行わない。既存の性能診断・A/Bレンダラー比較は維持する。
 
-- **World固定参照の一元管理：** Play・Builderの `dependencies.json` を正本とし、`scripts/world-pin.mjs` で固定URLを生成・検証する。初期移行はActions PASS（Builderはユーザー確認）。仮SHAによる移行テストと一時ブランチ `world-pin-update/**` の生成専用Actionsを追加。生成結果の確認後にmainへ統合する設計で、自動main更新はしない。追加後のmain ActionsはPlay・Builder全3件成功。仮SHAの一時ブランチで両リポジトリのリモート生成Actions成功、製品入口の生成SHAとmainの固定SHA維持を確認。開発ルール第8節に反映。実在する別Worldコミットへの更新・Safariは未確認。一時検証ブランチは削除手段がないため残存。Engine・SP2の固定参照は維持。
+- **World固定参照の一元管理：** Play・Builderの `dependencies.json` を正本とし、`scripts/world-pin.mjs` で固定URLを生成・検証する。初期移行はActions PASS（Builderはユーザー確認）。仮SHAによる移行テストと一時ブランチ `world-pin-update/**` の生成専用Actionsを追加。生成結果の確認後にmainへ統合する設計で、自動main更新はしない。追加後のmain ActionsはPlay・Builder全3件成功。仮SHAの一時ブランチで両リポジトリのリモート生成Actions成功、製品入口の生成SHAとmainの固定SHA維持を確認。開発ルール第8節に反映。実在する別Worldコミット `65cf9a5` への更新はPlay・Builder双方で生成差分確認、main Actions・Pagesデプロイ成功、テナント領域のユーザー実機PASS。Builderの生成前の一時コミットでは固定参照不一致チェックが失敗したが、生成後のmainは成功。一時検証・生成ブランチは残存。Engine・SP2の固定参照は維持。
 
 ## 2. 今後の4つの開発方針
 
