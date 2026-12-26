@@ -14,18 +14,20 @@
 
 実機入口：[Play](https://shuma-fujita.github.io/komorebi-play/komorebi3d/dev.html) / [Builder](https://shuma-fujita.github.io/komorebi-builder/komorebi3d/dev.html) / [Builder mock](https://shuma-fujita.github.io/komorebi-builder/komorebi3d/mock.html)。
 
-- **Play/Builder連携：** Builder単体起動を維持し、Playはハンマーで編集機能を任意接続する。通常Play起動時はBuilderを読み込まない。BuilderはPlayに依存しない。認証復帰・接続失敗時の通常起動への復帰を維持。選択建物・所属店舗のみ取得し、編集・差分保存・通知はBuilder、局所更新はWorldが担当する。
-- **共通描画・ロゴ：** 通常マップと編集プレビューは起動主体のWorldの建物生成・座標・Registry状態を共有し、編集状態・描画リソースは独立。Registryの重複初期化を避ける。旧互換入口は削除済み。Play `2526958`、Builder `162df60` の連携修正はActions成功・ユーザー実機PASS（定量FPS未測定）。
+- **Play/Builder連携：** Builder単体起動を維持し、Playはハンマーで編集機能を任意接続する。通常Play起動時はBuilderを読み込まず、BuilderはPlayに依存しない。選択建物・所属店舗のみで独立した編集プレビューを生成し、編集・差分保存・通知はBuilder、共通生成・局所更新はWorldが担当する。通常編集では通常地図を保持して描画停止・再開し、再取得・再生成しない。OAuth復帰データの保存成功後、リダイレクト直前だけ地図・プレビュー資源を解放する。復帰時は通常地図を起動せず対象ビルを復元し、編集終了時に通常地図を生成する。永続地図キャッシュは追加しない。認証復帰・接続失敗時の通常起動への復帰を維持。
+- **共通描画・ロゴ：** 通常マップと編集プレビューは起動主体のWorldの建物生成・座標・Registry状態を共有し、編集状態・描画資源は独立。Registryは通常地図なしでも初期化し、重複取得しない。建物自身にロゴがある場合は建物ロゴ＋テナント小窓を自動判定し、テナント区画設定やOAuthで描画方式を切り替えない。2026-12-26、ロゴ表示一致・通常編集時の地図保持・OAuth復帰・通常地図への復帰はPlay `f69335a` / Builder `a5de144` までActions・Pages成功、ユーザー実機PASS。端末別・長時間・定量FPSは未検証。
 - **描画基盤：** A=WebGL、B=Three.js。太陽・月の独立z-fail影、半透明・グローは遮蔽物から除外。位置バイアス・GPU深度補正を撤去し、near自動制御維持。補正なし版・FPS表示・World共通表示は実機PASS。
-- **地表面の裏面描画：** Worldの共通地表面属性とGraphics A/Bの半透明裏面描画を接続。地表面の裏面は80%透過、表面・建物・樹木・物理状態は維持。Play `c40a4df` は地表面透過のユーザー実機PASS。天体消失は後続の共通遮蔽修正で解消。Builder `708e56a` の実機確認は未実施。
-- **天体の視覚遮蔽：** 地球内部に入る仮想描画カメラでは楕円体による天体の視覚遮蔽を無効化する。地球外部の遮蔽・物理照明・通常メッシュの深度処理は維持。Engine `47d4040` / World `b4ffbc6` / Play `7652559` はユーザー実機PASS。日没後の太陽も観察できる外観を採用。地下探索の製品方針追加ではない。定量FPS・全条件の網羅は未確認。
+- **地表面の裏面描画：** World共通地表面属性とGraphics A/Bの半透明裏面描画を接続。裏面は80%透過、表面・建物・樹木・物理状態は維持。Play実機PASS、Builder単独の当該機能は実機未確認。
+- **天体の視覚遮蔽：** 地球内部に入る仮想描画カメラでは楕円体による天体の視覚遮蔽を無効化する。地球外部の遮蔽・物理照明・通常メッシュの深度処理は維持。日没後の太陽も観察できる外観はPlay実機PASS。地下探索の製品方針追加ではない。定量FPS・全条件の網羅は未確認。
 - **店舗・ロゴ：** OSM ID・元タグを保持し、所属・階数・入口・ファサードは共通処理。Commons P154 / Registry v2、Reverse・背景色・発光（昼夜連動・局所グロー）を維持。設定の正本は World `main/komorebi3d/maps/logo-mappings.json`（v3）。Worldは取得・検証・判定・描画、Builderはロゴ紐付けの編集・保存（World Contents書き込み権限のあるPAT）を担当。コードはSHA固定、データは最新main参照。発光・特殊ファサード・タグ設定はJSON直接編集とし、Builderは既存設定を保持する。紐付け優先順位は店舗ID > brand > brand未設定時name > タグ完全一致（複数一致時はキー辞書順）。Registry移行完了まで残存PNG9枚・CORS経路を維持。SafariのPAT自動入力は実機PASS、責務分離後の実機保存・表示は未確認。
 
-- **テナント領域の基準軸：** 最長外壁方式を廃止し、World `tenant-layout.js` で外壁方向を90°周期・許容誤差±5°でグループ化し、外壁長合計が最大のグループの長さ加重円周平均を採用する。支持が拮抗する場合は方向のまとまり、次いで代表角度で決定する。建物外形・Node間隔による面積配分・直交分割・Way優先処理は維持。World `65cf9a5` / Play `58bc591` / Builder `c06fb56` はActions成功、Play・Builder Pagesデプロイ成功、ユーザー実機PASS（2026-12-26）。端末別・全形状の網羅、定量FPS、配信ページ自身のSHAは未確認。
+- **テナント領域の基準軸：** World `tenant-layout.js` で外壁方向を90°周期・許容誤差±5°でグループ化し、外壁長合計が最大のグループの長さ加重円周平均を採用する。支持が拮抗する場合は方向のまとまり、次いで代表角度で決定。建物外形・Node間隔による面積配分・直交分割・Way優先処理は維持。Play・BuilderのActions・Pages成功、ユーザー実機PASS（2026-12-26）。全形状・端末別・定量FPSは未確認。
 
 - **遮蔽カリング研究：** Devkitに個別メッシュFAST研究（[v15](https://shuma-fujita.github.io/chappy-devkit/graphics-research/occlusion-lab.html?v=15)）を保持。製品への試験導入はFPS低下により撤回済み。再導入は別途明示合意まで行わない。既存の性能診断・A/Bレンダラー比較は維持する。
 
-- **World固定参照の一元管理：** Play・Builderの `dependencies.json` を正本とし、`scripts/world-pin.mjs` で固定URLを生成・検証する。初期移行はActions PASS（Builderはユーザー確認）。仮SHAによる移行テストと一時ブランチ `world-pin-update/**` の生成専用Actionsを追加。生成結果の確認後にmainへ統合する設計で、自動main更新はしない。追加後のmain ActionsはPlay・Builder全3件成功。仮SHAの一時ブランチで両リポジトリのリモート生成Actions成功、製品入口の生成SHAとmainの固定SHA維持を確認。開発ルール第8節に反映。実在する別Worldコミット `65cf9a5` への更新はPlay・Builder双方で生成差分確認、main Actions・Pagesデプロイ成功、テナント領域のユーザー実機PASS。Builderの生成前の一時コミットでは固定参照不一致チェックが失敗したが、生成後のmainは成功。一時検証・生成ブランチは残存。Engine・SP2の固定参照は維持。
+- **World固定参照の一元管理：** Play・Builderの `dependencies.json` を正本とし、`scripts/world-pin.mjs` または一時ブランチ `world-pin-update/**` の生成専用Actionsで固定URLを生成・検証する。生成差分を確認してmainへ統合し、自動main更新はしない。両リポジトリの生成・Actions・Pages・実機連携は確認済み。一時検証・生成ブランチは残存。Engine・SP2固定参照を維持。
+
+- **OSM編集・保存：** 現行製品は新規node・既存要素を `komorebi3d:osm-changes:v3:<type>/<id>` に統一。WGS84位置、仮IDの一意性、送信開始時の復旧情報・二重送信防止、正式IDへの切替時の保存・読み戻しを維持。旧v1/v2データは自動移行・一括削除しない。新規nodeの平面図編集・本番送信・成功時のOSM要素/changesetリンク・正式IDの局所置換を実装済み。ユーザーのGU本番登録 node/14520886401・表示の実機PASS報告あり。既存要素更新は原本または検証済み確定情報から確認JSON/XMLを生成し、確認時・送信直前のOSM GETは行わない。version等が不足する場合は送信禁止。visible省略は許容し、false/不正値は拒否。送信成功時の正確なタグ・version・形状を `confirmedSource` に保持し、原本未反映時の再編集に利用する。ローソンストア100松戸東口店の元タグ・visible対応は2026-12-26実機PASS。GUの確定元情報を使う再編集とOAuth復帰後の元情報欠落は未解決・未再検証（第3節）。
 
 ## 2. 今後の4つの開発方針
 
@@ -97,10 +99,10 @@
 
 ### 未完了機能・保守
 
-- **最優先の継続工程：OSM保存形式の統一（ユーザー承認済み）。** 新規nodeの位置とタグを別レコードに分けず、既存更新と共通の `komorebi3d:osm-changes:v3:<type>/<id>` を使用する。仮IDは建物間で一意、正式IDへの切替は保存・読み戻し成功後に旧キー削除。WGS84位置を正本とし、Worldが統合・所属・描画・Geofabrik反映後の解放、Builderが編集・保存・送信、Playは接続のみ。World main `6cafe29` まで基盤・保存関数・起動時統合・新規nodeの局所更新を追加。`754e97d`、`875d4ed`、`bf51a31`、`eb9c8c0` はActions成功。最新 `6cafe29` のActionsは success。次は既存要素のv3リアルタイム更新、所属なしnode・起動時重複/削除の検証、送信中の復旧情報と二重送信防止、Builder保存経路・OAuth復帰・管理パネルの接続、Play/Builderのmanifest更新、実機検証。現時点で製品の保存経路は未切替。既存GUのv1/v2データは自動移行・削除しない。ユーザーによるGU本番登録 node/14520886401 と表示修正後の実機PASS報告あり（Geofabrik吸収未確認）。固定Engine・地図原本は変更しない。
+- **OSM元情報・versionの欠落：** OAuth直接復帰後に元OSM情報またはversion不足で更新を拒否する報告あり。原本が未反映の新規GU node/14520886401 に対する `confirmedSource` を用いた再編集修正はコード反映・Actions/Pages成功、実機未確認。元情報保持・復帰・差分解決を最新コードと実機で切り分ける。欠落時の送信禁止・HTTP409競合検知・OSM GETなしを維持。
 
-- **平面図からの新規node登録：** Builder mock `6add1a8` はActions静的・地図チェック、Pages公開、実機UX確認PASS。既存平面図操作、仮名 node A/B…、所属階のビル一覧、level初期設定、仮名非送信、未登録nodeの再読み込み時破棄を維持。製品では既存タグ編集・送信確認・OAuthを共用し、新規作成と正式IDへの局所置換を追加する。本番送信の製品開放は未実施。2026-12-25にBuilder `a1fef2d` / Play `e918429` で新規仮nodeのOAuth復帰（仮ID・位置・タグ・確認画面・所属建物）に対応。Builder `37c17a7` / Play `b666055` で新規node送信成功時のOSM要素・changesetリンクを確認画面／編集復帰後／再読込後に表示（成功ケースのみ）。新規node送信フラグは引き続き無効、Safari実機の往復確認と本番送信は未実施。
-- **OSM編集（API読み取り0回化）：** World `ac721b2` のPBF変換・地図元情報保存、Builder `de95f6a` の元情報からの確認JSON/XML生成、Play `b0f3c73` のWorld共有をコード反映。確認時・送信直前のOSM GETは不要。元のOSM情報が欠ける旧地図JSONでは送信を禁止する。最新/前回地図JSONは保護のため未再生成で、再生成・Safari実機・本番送信検証は未実施（本番実送信は別途明示承認が必要）。タグ削除UI、TEST changeset source/created_by は別途確認。
+- **OSM差分の吸収・解放：** Geofabrikの新世代に確定変更が反映された場合の安全な差分解放、所属なしnode・重複/削除、送信中断からの復旧を確認する。GU登録のGeofabrik吸収は未確認。旧データの自動移行・削除は行わない。
+- **OSM編集の追加検証：** タグ削除UI、changeset source/created_by、個別のOAuth・送信条件、確定保存、接続ファイル削除時の通常Play起動を必要に応じて確認。本番実送信・確定保存は別途明示承認が必要。
 - **ロゴ移行：** Registry移行完了後に残存PNG・専用ブランド処理/設定/CORS経路を廃止する。P154欠損時の白看板抑制は保留。
 - **性能改善：** 影FPS最適化・診断撤去は必要時に検討する。
 
@@ -113,8 +115,8 @@
 | 対象 | 確認内容 |
 | --- | --- |
 | 性能・安定性 | 新新/旧旧・切替・編集・長時間・端末/A/Bの網羅 |
-| ロゴ・外観 | 壁面照明、ロゴ・入口・屋根・Reverse・東横INN青色ライン等。建物ロゴの方向別配置・テナント小窓の変更後のiPhone実機外観・A/B描画差・定量FPS |
-| OSM編集 | Safariを含むOAuth個別検証、物理的な接続ファイル削除試験、本番OSM実送信（新規nodeを含む）・確定保存・Geofabrik反映。本番送信・確定保存は明示承認が必要 |
+| ロゴ・外観 | 壁面照明、ロゴ・入口・屋根・Reverse・東横INN青色ライン等、方向別の建物ロゴ配置、端末/A/Bの網羅、Registry紐付け編集の保存・表示 |
+| OSM編集 | 元情報・versionの欠落、確定元情報による再編集、Geofabrik吸収・解放、個別のOAuth・送信条件、接続ファイル削除試験。通常編集・OAuth復帰・ロゴ一致は実機PASS済み。本番実送信・確定保存は明示承認が必要 |
 | Devkit | パネル本番確認 |
 
 ## 4. 現在の保護対象・開発上の制約
@@ -122,7 +124,7 @@
 共通の開発ルールは [docs/rules/](rules/README.md) に従う。
 
 - **保護対象：** 旧komorebiの配信・旧ソース、固定Engine参照、保護テスト、森、最新/前回地図原本、JSONログ、SP2研究資産。変更は明示承認を得る。自動切り戻し・強制pushは禁止。
-- **OSM編集・保存：** 本番OSM実送信・確定保存は明示合意まで禁止。TEST/PROD分離、PKCE、HTTP409競合検知、自動再送信なし。現行製品の保存キー `komorebi3d:osm-tag-changes:v2:<type>/<id>`（v3統一へ移行開発中）、初回baseTags・累積changesを保持。旧データの自動移行・一括削除禁止。OAuth復帰は同一state・30分以内・一度限り。
+- **OSM編集・保存：** 本番OSM実送信・確定保存は明示合意まで禁止。TEST/PROD分離、PKCE、HTTP409競合検知、自動再送信なし。現行製品の保存キーは `komorebi3d:osm-changes:v3:<type>/<id>`。初回baseTags・累積changesと確認済みの元情報を保持し、旧データの自動移行・一括削除禁止。OAuth復帰は同一state・30分以内・一度限り。
 - **製品固有の禁止事項：** 巨大地面メッシュの独立オブジェクト分割、公開時ゲームHTML自動上書き、移行済み旧PNG・名前識別・LOGO_BRANDSの復活は禁止。
 - **Devkit：** 任意の補助ツールであり、本体に依存させない。
 - **参照・配信：** 固定参照・最新main・配信SHAを区別する。
